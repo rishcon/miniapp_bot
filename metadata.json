@@ -1,0 +1,6 @@
+{
+  "name": "SPORTIQ",
+  "description": "Спортивная аналитическая платформа в формате Telegram Mini App для анализа матчей, отчётов и статистики.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

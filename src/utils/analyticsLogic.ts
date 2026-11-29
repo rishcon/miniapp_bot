@@ -1,0 +1,505 @@
+import {
+  EventHistoryItem,
+  ExpressHistoryItem,
+  ExpressLeg,
+  ExpressPrediction,
+  ExternalOpinion,
+  ExternalSourceCategory,
+  GenderCategory,
+  HistoryFilters,
+  HistoryStatus,
+  MatchFilters,
+  MatchItem,
+  MatchScheduleStatus,
+  PredictionOutcomeType,
+  PredictionStatus,
+  SportId,
+} from '../types/analytics';
+
+export const SPORT_LABELS: Record<SportId, string> = {
+  football: 'Футбол',
+  hockey: 'Хоккей',
+  volleyball: 'Волейбол',
+  basketball: 'Баскетбол',
+  tennis: 'Теннис',
+};
+
+export const SPORT_SCOPE_NOTES: Record<SportId, string> = {
+  football: 'Только мужские турниры',
+  hockey: 'Только мужские турниры',
+  volleyball: 'Мужские и женские турниры',
+  basketball: 'Мужские и женские турниры',
+  tennis: 'Мужчины и женщины, только одиночный разряд',
+};
+
+export const GENDER_LABELS: Record<GenderCategory, string> = {
+  men: 'Мужчины',
+  women: 'Женщины',
+};
+
+export const MATCH_STATUS_LABELS: Record<MatchScheduleStatus, string> = {
+  upcoming: 'Предстоит',
+  live: 'Идёт',
+  finished: 'Завершён',
+  postponed: 'Перенесён',
+};
+
+export const PREDICTION_STATUS_LABELS: Record<PredictionStatus, string> = {
+  pending_analysis: 'Ожидает анализа',
+  preliminary: 'Предварительный',
+  awaiting_recheck: 'Ожидает повторной проверки',
+  confirmed: 'Подтверждён',
+  changed: 'Изменён',
+  cancelled: 'Отменён',
+  insufficient_data: 'Недостаточно данных',
+};
+
+export const OUTCOME_TYPE_LABELS: Record<PredictionOutcomeType, string> = {
+  win: 'Победа',
+  handicap: 'Фора',
+  total: 'Тотал',
+  individual_total: 'Индивидуальный тотал',
+};
+
+export const HISTORY_STATUS_LABELS: Record<HistoryStatus, string> = {
+  pending: 'Ожидается результат',
+  won: 'Успешно',
+  lost: 'Неуспешно',
+  cancelled: 'Отменено',
+  refund: 'Возврат',
+};
+
+export const EXTERNAL_SOURCE_CATEGORY_LABELS: Record<ExternalSourceCategory, string> = {
+  ru_sites: 'Русскоязычные сайты',
+  foreign_sites: 'Зарубежные сайты',
+  youtube: 'YouTube',
+};
+
+export function getCurrentDateInTimezone(
+  timezone = 'Asia/Almaty',
+  now: Date = new Date(),
+): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
+
+    const year = parts.find((p) => p.type === 'year')?.value;
+    const month = parts.find((p) => p.type === 'month')?.value;
+    const day = parts.find((p) => p.type === 'day')?.value;
+    if (year && month && day) {
+      return `${year}-${month}-${day}`;
+    }
+  } catch {
+    // Fallback below
+  }
+  return now.toISOString().slice(0, 10);
+}
+
+/**
+ * Единое правило расчёта общего статуса экспресса по статусам входящих событий.
+ * Гарантирует отсутствие расхождений между карточками событий и общим отчётом.
+ */
+export function deriveExpressStatus(legs: Pick<ExpressLeg, 'status'>[]): PredictionStatus {
+  if (legs.length === 0) return 'insufficient_data';
+  if (legs.some((l) => l.status === 'cancelled')) return 'cancelled';
+  if (legs.some((l) => l.status === 'insufficient_data')) return 'insufficient_data';
+  if (legs.some((l) => l.status === 'pending_analysis')) return 'pending_analysis';
+  if (legs.some((l) => l.status === 'changed')) return 'changed';
+  if (legs.some((l) => l.status === 'awaiting_recheck')) return 'awaiting_recheck';
+  if (legs.some((l) => l.status === 'preliminary')) return 'preliminary';
+  return 'confirmed';
+}
+
+export function formatCalculatedProbability(
+  probabilityPct?: number | null,
+): string {
+  if (
+    probabilityPct === null ||
+    probabilityPct === undefined ||
+    Number.isNaN(probabilityPct)
+  ) {
+    return 'Недостаточно данных';
+  }
+  return `${probabilityPct.toFixed(1)}%`;
+}
+
+export function getExpressesByDate(
+  expresses: ExpressPrediction[],
+  date: string,
+  enabledSports?: SportId[],
+): ExpressPrediction[] {
+  return expresses
+    .filter((exp) => {
+      if (exp.date !== date) return false;
+      if (enabledSports && enabledSports.length > 0) {
+        return exp.legs.some((leg) => enabledSports.includes(leg.sport));
+      }
+      return true;
+    })
+    .sort((a, b) => a.title.localeCompare(b.title, 'ru'));
+}
+
+export function validateExpressRules(
+  expresses: ExpressPrediction[],
+  matches?: MatchItem[],
+): {
+  valid: boolean;
+  errors: string[];
+} {
+  const errors: string[] = [];
+  const byDate = new Map<string, Set<string>>();
+  const matchById = matches
+    ? new Map(matches.map((m) => [m.id, m]))
+    : undefined;
+
+  for (const exp of expresses) {
+    if (exp.legs.length < 2 || exp.legs.length > 3) {
+      errors.push(`${exp.title}: ожидается 2–3 события, получено ${exp.legs.length}`);
+    }
+    if (exp.totalOdds < 3.0) {
+      errors.push(`${exp.title}: общий коэффициент ${exp.totalOdds} ниже 3.00`);
+    }
+
+    const expectedStatus = deriveExpressStatus(exp.legs);
+    if (exp.status !== expectedStatus) {
+      errors.push(
+        `${exp.title}: общий статус (${exp.status}) не согласован со статусами событий (${expectedStatus})`,
+      );
+    }
+
+    const usedMatches = byDate.get(exp.date) ?? new Set<string>();
+    for (const leg of exp.legs) {
+      if (usedMatches.has(leg.matchId)) {
+        errors.push(`Повторяющийся матч ${leg.matchId} в экспрессах за ${exp.date}`);
+      }
+      usedMatches.add(leg.matchId);
+
+      if (matchById) {
+        const linked = matchById.get(leg.matchId);
+        if (linked && linked.prediction.status !== leg.status) {
+          errors.push(
+            `${exp.title} / ${leg.matchId}: статус события (${leg.status}) не совпадает со статусом матча (${linked.prediction.status})`,
+          );
+        }
+      }
+    }
+    byDate.set(exp.date, usedMatches);
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
+export function isAllowedCatalogMatch(match: MatchItem): boolean {
+  if (match.sport === 'football' && match.gender !== 'men') return false;
+  if (match.sport === 'hockey' && match.gender !== 'men') return false;
+  const tournamentLower = match.tournament.toLowerCase();
+  const roundLower = match.round.toLowerCase();
+  if (
+    tournamentLower.includes('товарищ') ||
+    tournamentLower.includes('благотворит') ||
+    roundLower.includes('товарищ') ||
+    roundLower.includes('благотворит')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function filterMatches(
+  matches: MatchItem[],
+  filters: MatchFilters,
+  enabledSports?: SportId[],
+  enabledTournaments?: string[],
+): MatchItem[] {
+  return matches.filter((match) => {
+    if (!isAllowedCatalogMatch(match)) return false;
+
+    if (enabledSports && enabledSports.length > 0 && filters.sport === 'all') {
+      if (!enabledSports.includes(match.sport)) {
+        return false;
+      }
+    }
+    if (
+      enabledTournaments &&
+      enabledTournaments.length > 0 &&
+      filters.tournament === 'all'
+    ) {
+      if (!enabledTournaments.includes(match.tournament)) {
+        return false;
+      }
+    }
+    if (filters.sport !== 'all' && match.sport !== filters.sport) {
+      return false;
+    }
+    if (filters.tournament !== 'all' && match.tournament !== filters.tournament) {
+      return false;
+    }
+    if (filters.date !== 'all' && match.date !== filters.date) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export interface TournamentGroup {
+  tournament: string;
+  sport: SportId;
+  country: string;
+  countryCode?: string;
+  leagueLogoUrl?: string;
+  matches: MatchItem[];
+}
+
+export function groupMatchesByTournament(matches: MatchItem[]): TournamentGroup[] {
+  const map = new Map<string, TournamentGroup>();
+  const sorted = [...matches].sort((a, b) => a.startTimeIso.localeCompare(b.startTimeIso));
+
+  for (const match of sorted) {
+    const key = `${match.sport}::${match.tournament}`;
+    const existing = map.get(key);
+    if (existing) {
+      existing.matches.push(match);
+    } else {
+      map.set(key, {
+        tournament: match.tournament,
+        sport: match.sport,
+        country: match.country,
+        countryCode: getCountryCode(match.country, match.countryCode),
+        leagueLogoUrl: match.leagueLogoUrl,
+        matches: [match],
+      });
+    }
+  }
+  return Array.from(map.values());
+}
+
+const COUNTRY_NAME_TO_CODE: Record<string, string> = {
+  англия: 'gb-eng',
+  великобритания: 'gb',
+  россия: 'ru',
+  германия: 'de',
+  италия: 'it',
+  испания: 'es',
+  'саудовская аравия': 'sa',
+  беларусь: 'by',
+  польша: 'pl',
+  франция: 'fr',
+  сша: 'us',
+  канада: 'ca',
+  турция: 'tr',
+  греция: 'gr',
+  европа: 'eu',
+};
+
+export function getCountryCode(
+  country?: string,
+  explicitCode?: string,
+): string | undefined {
+  if (explicitCode && explicitCode.trim()) {
+    return explicitCode.trim().toLowerCase();
+  }
+  if (!country) return undefined;
+  return COUNTRY_NAME_TO_CODE[country.trim().toLowerCase()];
+}
+
+export function groupExternalOpinionsByCategory(
+  sources: ExternalOpinion[],
+): Record<ExternalSourceCategory, ExternalOpinion[]> {
+  return {
+    ru_sites: sources.filter((s) => s.category === 'ru_sites'),
+    foreign_sites: sources.filter((s) => s.category === 'foreign_sites'),
+    youtube: sources.filter((s) => s.category === 'youtube'),
+  };
+}
+
+export function filterExpressHistory(
+  items: ExpressHistoryItem[],
+  filters: HistoryFilters,
+): ExpressHistoryItem[] {
+  return items.filter((item) => {
+    if (
+      filters.sport !== 'all' &&
+      !item.legs.some((leg) => leg.sport === filters.sport)
+    ) {
+      return false;
+    }
+    if (filters.dateFrom && item.date < filters.dateFrom) {
+      return false;
+    }
+    if (filters.dateTo && item.date > filters.dateTo) {
+      return false;
+    }
+    if (filters.status !== 'all' && item.status !== filters.status) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function filterEventHistory(
+  items: EventHistoryItem[],
+  filters: HistoryFilters,
+): EventHistoryItem[] {
+  return items.filter((item) => {
+    if (filters.sport !== 'all' && item.sport !== filters.sport) {
+      return false;
+    }
+    if (filters.dateFrom && item.date < filters.dateFrom) {
+      return false;
+    }
+    if (filters.dateTo && item.date > filters.dateTo) {
+      return false;
+    }
+    if (filters.status !== 'all' && item.status !== filters.status) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export interface HistorySummaryStats {
+  totalAll: number;
+  completedTotal: number;
+  decidedTotal: number;
+  won: number;
+  lost: number;
+  refund: number;
+  pending: number;
+  cancelled: number;
+  accuracyPct: number | null;
+}
+
+/**
+ * Статистика завершённых прогнозов:
+ * отменённые (cancelled) и незавершённые (pending) события исключаются из расчётов.
+ * Процент точности рассчитывается исключительно по завершённым исходам (успешно / (успешно + неуспешно)).
+ */
+export function computeHistorySummaryStats(
+  statuses: HistoryStatus[],
+): HistorySummaryStats {
+  let won = 0;
+  let lost = 0;
+  let refund = 0;
+  let pending = 0;
+  let cancelled = 0;
+
+  for (const status of statuses) {
+    if (status === 'won') won += 1;
+    else if (status === 'lost') lost += 1;
+    else if (status === 'refund') refund += 1;
+    else if (status === 'pending') pending += 1;
+    else if (status === 'cancelled') cancelled += 1;
+  }
+
+  const decidedTotal = won + lost;
+  const accuracyPct =
+    decidedTotal > 0 ? Math.round((won / decidedTotal) * 1000) / 10 : null;
+
+  return {
+    totalAll: statuses.length,
+    completedTotal: won + lost + refund,
+    decidedTotal,
+    won,
+    lost,
+    refund,
+    pending,
+    cancelled,
+    accuracyPct,
+  };
+}
+
+export function getParticipantInitials(name: string): string {
+  const words = name
+    .replace(/[-–—]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return '—';
+  if (words.length === 1) {
+    return words[0].slice(0, 3).toUpperCase();
+  }
+  return words
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+}
+
+export function shiftIsoDate(dateStr: string, deltaDays: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+export function formatTimeInTimezone(isoString: string, timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat('ru-RU', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: timezone,
+    }).format(new Date(isoString));
+  } catch {
+    return new Intl.DateTimeFormat('ru-RU', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(isoString));
+  }
+}
+
+export function formatDateTimeInTimezone(isoString: string, timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat('ru-RU', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: timezone,
+    }).format(new Date(isoString));
+  } catch {
+    return new Intl.DateTimeFormat('ru-RU', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(isoString));
+  }
+}
+
+export function formatDisplayDate(dateStr: string): string {
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
+
+export function formatDayHeading(
+  dateStr: string,
+  todayStr: string = getCurrentDateInTimezone('Asia/Almaty'),
+): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const formatted = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(dt);
+
+  if (dateStr === todayStr) return `Сегодня, ${formatted}`;
+  if (dateStr === shiftIsoDate(todayStr, -1)) return `Вчера, ${formatted}`;
+  if (dateStr === shiftIsoDate(todayStr, 1)) return `Завтра, ${formatted}`;
+  return `${formatted} ${y}`;
+}
+
+export function formatRussianEventCount(count: number): string {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  if (mod100 >= 11 && mod100 <= 19) return `${count} событий`;
+  if (mod10 === 1) return `${count} событие`;
+  if (mod10 >= 2 && mod10 <= 4) return `${count} события`;
+  return `${count} событий`;
+}
