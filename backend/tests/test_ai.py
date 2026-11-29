@@ -182,3 +182,11 @@ def test_reasoning_omitted_when_not_configured(version) -> None:
     with SessionLocal() as db:
         explain_version(db, db.get(ExpressReportVersion, version), ai_settings(openai_reasoning_effort=""), client=fake)
     assert "reasoning" not in fake.calls[0]
+
+
+def test_fact_ids_removed_from_user_text() -> None:
+    from app.ai.explainer import clean_text
+
+    assert clean_text("Статус события предварительный (L1.status).") == "Статус события предварительный."
+    assert clean_text("Риск (E.limit1, L2.market) остаётся.") == "Риск остаётся."
+    assert clean_text("Коэффициент 1.75 у 1xBet.") == "Коэффициент 1.75 у 1xBet."
