@@ -21,11 +21,10 @@ npm run build      # production-сборка в dist/
 
 ## Публикация (GitHub Pages)
 
-При каждом push в `main` workflow [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) проверяет типы, запускает тесты, собирает приложение и публикует его по адресу:
+Pages публикуют ветку `gh-pages` (**Settings → Pages → Deploy from a branch → gh-pages**). Адрес: https://rishcon.github.io/miniapp_bot/
 
-https://rishcon.github.io/miniapp_bot/
-
-В настройках репозитория: **Settings → Pages → Source: GitHub Actions**.
+- Вручную: `npm run deploy` (проверка типов, тесты, сборка, push в `gh-pages`).
+- Автоматически: workflow [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) делает то же самое при push в `main`, если на аккаунте доступны GitHub Actions.
 
 ## Подключение к Telegram-боту
 

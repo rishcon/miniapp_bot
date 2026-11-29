@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/utils/analyticsLogic.test.ts",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "deploy": "bash scripts/deploy-pages.sh"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
