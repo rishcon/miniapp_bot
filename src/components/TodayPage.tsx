@@ -23,6 +23,10 @@ interface TodayPageProps {
   onSelectExpress: (expressId: string) => void;
   onSelectMatch: (matchId: string) => void;
   onRefresh: () => void;
+  /** Идёт загрузка экспрессов за выбранную дату. */
+  isLoadingExpresses?: boolean;
+  /** Ошибка загрузки экспрессов за выбранную дату. */
+  expressesError?: string | null;
 }
 
 export function TodayPage({
@@ -34,12 +38,14 @@ export function TodayPage({
   onSelectExpress,
   onSelectMatch,
   onRefresh,
+  isLoadingExpresses = false,
+  expressesError = null,
 }: TodayPageProps) {
-  const dayExpresses = getExpressesByDate(
-    expresses,
-    selectedDate,
-    settings.selectedSports,
-  );
+  const dayExpresses = getExpressesByDate(expresses, selectedDate, {
+    enabledSports: settings.selectedSports,
+    enabledCompetitionIds: settings.selectedCompetitionIds,
+    todayDate,
+  });
 
   const quickDates = [
     { label: 'Вчера', date: shiftIsoDate(todayDate, -1) },
@@ -126,7 +132,24 @@ export function TodayPage({
       </div>
 
       {/* Экспрессы дня с вертикальным отступом 24px (space-y-6) */}
-      {dayExpresses.length === 0 ? (
+      {isLoadingExpresses ? (
+        <div className="py-10 text-center text-[14px] text-[#6E6E73] dark:text-[#8E8E93]" role="status">
+          Загрузка отчётов…
+        </div>
+      ) : expressesError ? (
+        <div className="px-4 py-10 text-center space-y-2" role="alert">
+          <p className="text-[15px] font-medium text-[#111111] dark:text-[#F5F5F7]">
+            {expressesError}
+          </p>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="min-h-[40px] px-3 text-[14px] font-medium text-[#007AFF] dark:text-[#0A84FF]"
+          >
+            Повторить
+          </button>
+        </div>
+      ) : dayExpresses.length === 0 ? (
         <div className="px-4 py-10 text-center space-y-2">
           <IoCalendarOutline
             className="w-7 h-7 mx-auto text-[#8E8E93]"

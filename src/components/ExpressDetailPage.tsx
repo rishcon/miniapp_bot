@@ -26,6 +26,7 @@ import {
   CountryFlag,
   OddsValue,
   PlayerAvatar,
+  OddsSourceNote,
   PredictionStatusLabel,
   SportIcon,
   TeamLogo,
@@ -163,7 +164,7 @@ export function ExpressDetailPage({
               <h1 className="text-[20px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">
                 {express.title}
               </h1>
-              <PredictionStatusLabel status={express.status} />
+              <PredictionStatusLabel status={express.status} isChanged={express.isChanged} />
             </div>
 
             <div className="text-right shrink-0">
@@ -289,7 +290,8 @@ export function ExpressDetailPage({
                     <OddsValue odds={leg.odds} size="md" className="shrink-0" />
                   </div>
 
-                  <PredictionStatusLabel status={leg.status} />
+                  <PredictionStatusLabel status={leg.status} isChanged={leg.isChanged} />
+                  <OddsSourceNote quote={leg.oddsQuote} timezone={settings.timezone} />
                 </div>
 
                 <IoChevronForward

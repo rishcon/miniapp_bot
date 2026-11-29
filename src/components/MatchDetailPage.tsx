@@ -315,7 +315,7 @@ export function MatchDetailPage({
             >
               <div className="space-y-3 px-1">
                 <div className="flex items-center justify-between gap-2">
-                  <PredictionStatusLabel status={prediction.status} />
+                  <PredictionStatusLabel status={prediction.status} isChanged={prediction.isChanged} />
                   <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
                     {formatDateTimeInTimezone(prediction.generatedAt, settings.timezone)}
                   </span>

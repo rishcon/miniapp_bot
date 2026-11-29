@@ -101,7 +101,7 @@ export function MatchRow({
         </div>
 
         <div className="pt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <PredictionStatusLabel status={match.predictionStatus} compact />
+          <PredictionStatusLabel status={match.predictionStatus} isChanged={match.prediction.isChanged} compact />
         </div>
       </div>
 

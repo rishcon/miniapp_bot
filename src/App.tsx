@@ -13,22 +13,16 @@ import { ExpressDetailPage } from './components/ExpressDetailPage';
 import { HistoryPage } from './components/HistoryPage';
 import { MatchDetailPage } from './components/MatchDetailPage';
 import { MatchesPage } from './components/MatchesPage';
-import { SettingsPage } from './components/SettingsPage';
+import { SettingsPage, SettingsSaveState } from './components/SettingsPage';
 import { ErrorState, LoadingList } from './components/StateView';
 import { TodayPage } from './components/TodayPage';
 import { PullToRefresh } from './components/ui/PullToRefresh';
-import {
-  DEFAULT_USER_SETTINGS,
-  DEMO_DATA_SOURCES,
-  DEMO_EVENT_HISTORY,
-  DEMO_EXPRESS_HISTORY,
-  DEMO_EXPRESSES,
-  DEMO_MATCHES,
-} from './data/mockData';
+import { DEFAULT_USER_SETTINGS, DEMO_COMPETITIONS } from './data/mockData';
 import {
   ApiErrorCode,
   ApiHealthStatus,
   ApiServiceError,
+  BUILD_DATA_MODE,
   sportiqApi,
 } from './services/api';
 import {
@@ -42,6 +36,7 @@ import {
 } from './services/telegram';
 import {
   AppTab,
+  Competition,
   DataSourceHealth,
   EventHistoryItem,
   ExpressHistoryItem,
@@ -49,9 +44,22 @@ import {
   MatchItem,
   UserSettings,
 } from './types/analytics';
-import { getCurrentDateInTimezone } from './utils/analyticsLogic';
+import { getCurrentDateInTimezone, shiftIsoDate } from './utils/analyticsLogic';
+import { cacheSettings, loadStoredSettings } from './utils/settingsStorage';
 
-const SETTINGS_STORAGE_KEY = 'sportiq_settings_v4';
+/** Окно расписания матчей, загружаемое за один раз. */
+const MATCHES_DAYS_BACK = 1;
+const MATCHES_DAYS_AHEAD = 7;
+const HISTORY_DEFAULT_DAYS = 90;
+
+type LoadError = { code: ApiErrorCode; message: string };
+
+function toLoadError(error: unknown, fallback: string): LoadError {
+  if (error instanceof ApiServiceError) {
+    return { code: error.code, message: error.message };
+  }
+  return { code: 'server_error', message: fallback };
+}
 
 const NAV_ITEMS: Array<{
   id: AppTab;
@@ -65,29 +73,18 @@ const NAV_ITEMS: Array<{
   { id: 'settings', label: 'Настройки', ActiveIcon: IoSettings, InactiveIcon: IoSettingsOutline },
 ];
 
+const DEFAULT_SETTINGS: UserSettings = {
+  ...DEFAULT_USER_SETTINGS,
+  dataMode: BUILD_DATA_MODE,
+};
+
+/** В production режим данных задаётся сборкой и не меняется пользователем. */
+const ENFORCED_MODE = import.meta.env.DEV
+  ? undefined
+  : { dataMode: BUILD_DATA_MODE, apiBaseUrl: DEFAULT_USER_SETTINGS.apiBaseUrl };
+
 function loadSavedSettings(): UserSettings {
-  try {
-    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return DEFAULT_USER_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<UserSettings>;
-    const merged: UserSettings = {
-      ...DEFAULT_USER_SETTINGS,
-      ...parsed,
-      notifications: {
-        ...DEFAULT_USER_SETTINGS.notifications,
-        ...(parsed.notifications ?? {}),
-      },
-    };
-    // Публичная сборка работает только в демо-режиме: сервера ещё нет,
-    // а адрес API не должен задаваться пользователем.
-    if (!import.meta.env.DEV) {
-      merged.dataMode = DEFAULT_USER_SETTINGS.dataMode;
-      merged.apiBaseUrl = DEFAULT_USER_SETTINGS.apiBaseUrl;
-    }
-    return merged;
-  } catch {
-    return DEFAULT_USER_SETTINGS;
-  }
+  return loadStoredSettings(DEFAULT_SETTINGS, DEMO_COMPETITIONS, ENFORCED_MODE);
 }
 
 export default function App() {
@@ -113,22 +110,26 @@ export default function App() {
   const [selectedExpressId, setSelectedExpressId] = useState<string | null>(null);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
 
-  const [expresses, setExpresses] = useState<ExpressPrediction[]>(DEMO_EXPRESSES);
-  const [matches, setMatches] = useState<MatchItem[]>(DEMO_MATCHES);
-  const [expressHistory, setExpressHistory] =
-    useState<ExpressHistoryItem[]>(DEMO_EXPRESS_HISTORY);
-  const [eventHistory, setEventHistory] =
-    useState<EventHistoryItem[]>(DEMO_EVENT_HISTORY);
-  const [dataSources, setDataSources] = useState<DataSourceHealth[]>(
-    DEMO_DATA_SOURCES,
-  );
+  const [expresses, setExpresses] = useState<ExpressPrediction[]>([]);
+  const [isLoadingExpresses, setIsLoadingExpresses] = useState<boolean>(false);
+  const [expressesError, setExpressesError] = useState<string | null>(null);
+  const [matches, setMatches] = useState<MatchItem[]>([]);
+  const [catalog, setCatalog] = useState<Competition[]>([]);
+  const [expressHistory, setExpressHistory] = useState<ExpressHistoryItem[]>([]);
+  const [eventHistory, setEventHistory] = useState<EventHistoryItem[]>([]);
+  const [historyTruncated, setHistoryTruncated] = useState<boolean>(false);
+  const [historyRange, setHistoryRange] = useState<{ from: string; to: string }>(() => {
+    const today = getCurrentDateInTimezone(loadSavedSettings().timezone);
+    return { from: shiftIsoDate(today, -HISTORY_DEFAULT_DAYS), to: today };
+  });
+  const [dataSources, setDataSources] = useState<DataSourceHealth[]>([]);
   const [apiHealth, setApiHealth] = useState<ApiHealthStatus | null>(null);
+  const [saveState, setSaveState] = useState<SettingsSaveState>({ kind: 'idle' });
+  /** Последние настройки, подтверждённые сервером (для отката при ошибке). */
+  const confirmedSettingsRef = useRef<UserSettings>(settings);
 
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [apiError, setApiError] = useState<{
-    code: ApiErrorCode;
-    message: string;
-  } | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [apiError, setApiError] = useState<LoadError | null>(null);
   const [isTelegram, setIsTelegram] = useState<boolean>(false);
 
   // Автоматическое обновление текущей даты при смене суток или возвращении в приложение
@@ -236,44 +237,69 @@ export default function App() {
     };
   }, [selectedMatchId, selectedExpressId, isTelegram]);
 
+  /** Базовые данные: сессия, настройки с сервера, каталог, расписание, источники. */
   const loadAppData = useCallback(async () => {
     setIsLoading(true);
     setApiError(null);
     try {
-      const [
-        fetchedExpresses,
-        fetchedMatches,
-        fetchedExpressHistory,
-        fetchedEventHistory,
-        fetchedSources,
-        health,
-      ] = await Promise.all([
-        sportiqApi.fetchExpresses(currentTodayDate),
-        sportiqApi.fetchMatches(),
-        sportiqApi.fetchExpressHistory(),
-        sportiqApi.fetchEventHistory(),
-        sportiqApi.fetchDataSources(),
-        sportiqApi.checkHealth(),
-      ]);
-      setExpresses(fetchedExpresses);
-      setMatches(fetchedMatches);
-      setExpressHistory(fetchedExpressHistory);
-      setEventHistory(fetchedEventHistory);
+      if (sportiqApi.mode === 'fastapi' && !sportiqApi.hasSession()) {
+        await sportiqApi.authenticateTelegram(getTelegramWebApp()?.initData ?? '');
+        const serverSettings = await sportiqApi.fetchSettings();
+        if (serverSettings) {
+          confirmedSettingsRef.current = serverSettings;
+          setSettings(serverSettings);
+          cacheSettings(serverSettings);
+        }
+      }
+      const [fetchedCatalog, fetchedMatches, fetchedSources, health] =
+        await Promise.all([
+          sportiqApi.fetchCatalog(),
+          sportiqApi.fetchMatches({
+            dateFrom: shiftIsoDate(currentTodayDate, -MATCHES_DAYS_BACK),
+            dateTo: shiftIsoDate(currentTodayDate, MATCHES_DAYS_AHEAD),
+          }),
+          sportiqApi.fetchDataSources(),
+          sportiqApi.checkHealth(),
+        ]);
+      setCatalog(fetchedCatalog);
+      setMatches(fetchedMatches.items);
       setDataSources(fetchedSources);
       setApiHealth(health);
     } catch (error) {
-      if (error instanceof ApiServiceError) {
-        setApiError({ code: error.code, message: error.message });
-      } else {
-        setApiError({
-          code: 'server_error',
-          message: 'Не удалось загрузить данные.',
-        });
-      }
+      setApiError(toLoadError(error, 'Не удалось загрузить данные.'));
     } finally {
       setIsLoading(false);
     }
   }, [currentTodayDate]);
+
+  /** Экспрессы загружаются за выбранную дату, а не за «сегодня». */
+  const loadExpresses = useCallback(async (date: string) => {
+    setIsLoadingExpresses(true);
+    setExpressesError(null);
+    try {
+      setExpresses(await sportiqApi.fetchExpresses(date));
+    } catch (error) {
+      setExpresses([]);
+      setExpressesError(toLoadError(error, 'Не удалось загрузить отчёты.').message);
+    } finally {
+      setIsLoadingExpresses(false);
+    }
+  }, []);
+
+  /** История — только за выбранный период, без загрузки всего архива. */
+  const loadHistory = useCallback(async (from: string, to: string) => {
+    try {
+      const [exp, ev] = await Promise.all([
+        sportiqApi.fetchExpressHistory({ dateFrom: from, dateTo: to }),
+        sportiqApi.fetchEventHistory({ dateFrom: from, dateTo: to }),
+      ]);
+      setExpressHistory(exp.items);
+      setEventHistory(ev.items);
+      setHistoryTruncated(exp.nextCursor !== null || ev.nextCursor !== null);
+    } catch (error) {
+      setApiError(toLoadError(error, 'Не удалось загрузить историю.'));
+    }
+  }, []);
 
   useEffect(() => {
     sportiqApi.configure({
@@ -283,18 +309,54 @@ export default function App() {
     void loadAppData();
   }, [loadAppData, settings.apiBaseUrl, settings.dataMode]);
 
+  useEffect(() => {
+    if (isLoading || apiError) return;
+    void loadExpresses(selectedDate);
+  }, [loadExpresses, selectedDate, isLoading, apiError]);
+
+  useEffect(() => {
+    if (isLoading || apiError) return;
+    void loadHistory(historyRange.from, historyRange.to);
+  }, [loadHistory, historyRange, isLoading, apiError]);
+
+  const refreshAll = useCallback(async () => {
+    await loadAppData();
+    await Promise.all([
+      loadExpresses(selectedDate),
+      loadHistory(historyRange.from, historyRange.to),
+    ]);
+  }, [loadAppData, loadExpresses, loadHistory, selectedDate, historyRange]);
+
+  /**
+   * Настройки применяются сразу, но считаются сохранёнными только после
+   * подтверждения сервера. При ошибке — откат к подтверждённым.
+   */
   const handleUpdateSettings = (next: UserSettings) => {
     setSettings(next);
-    try {
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
+    cacheSettings(next);
+    sportiqApi.configure({ baseUrl: next.apiBaseUrl, dataMode: next.dataMode });
+    if (sportiqApi.mode === 'demo') {
+      confirmedSettingsRef.current = next;
+      return;
     }
-    sportiqApi.configure({
-      baseUrl: next.apiBaseUrl,
-      dataMode: next.dataMode,
-    });
-    void sportiqApi.saveSettings(next);
+    setSaveState({ kind: 'saving' });
+    sportiqApi
+      .saveSettings(next)
+      .then((confirmed) => {
+        confirmedSettingsRef.current = confirmed;
+        setSettings(confirmed);
+        cacheSettings(confirmed);
+        setSaveState({ kind: 'saved' });
+      })
+      .catch((error: unknown) => {
+        const reverted = confirmedSettingsRef.current;
+        setSettings(reverted);
+        cacheSettings(reverted);
+        setSaveState({
+          kind: 'error',
+          message: `Настройки не сохранены: ${toLoadError(error, 'ошибка сервера').message}`,
+        });
+      });
   };
 
   const handleCheckApiHealth = async () => {
@@ -381,9 +443,9 @@ export default function App() {
             <ErrorState
               code={apiError.code}
               message={apiError.message}
-              onRetry={() => void loadAppData()}
+              onRetry={() => void refreshAll()}
               onResetToDemo={
-                settings.dataMode === 'fastapi'
+                import.meta.env.DEV && settings.dataMode === 'fastapi'
                   ? () => handleUpdateSettings({ ...settings, dataMode: 'demo' })
                   : undefined
               }
@@ -404,37 +466,45 @@ export default function App() {
               onSelectMatch={handleSelectMatch}
             />
           ) : activeTab === 'today' ? (
-            <PullToRefresh onRefresh={loadAppData}>
+            <PullToRefresh onRefresh={refreshAll}>
               <TodayPage
                 expresses={expresses}
                 selectedDate={selectedDate}
                 todayDate={currentTodayDate}
                 settings={settings}
                 onChangeDate={setSelectedDate}
+                isLoadingExpresses={isLoadingExpresses}
+                expressesError={expressesError}
                 onSelectExpress={handleSelectExpress}
                 onSelectMatch={handleSelectMatch}
-                onRefresh={() => void loadAppData()}
+                onRefresh={() => void refreshAll()}
               />
             </PullToRefresh>
           ) : activeTab === 'matches' ? (
-            <PullToRefresh onRefresh={loadAppData}>
+            <PullToRefresh onRefresh={refreshAll}>
               <MatchesPage
                 matches={matches}
                 settings={settings}
                 onSelectMatch={handleSelectMatch}
-                onRefresh={() => void loadAppData()}
+                onRefresh={() => void refreshAll()}
               />
             </PullToRefresh>
           ) : activeTab === 'history' ? (
-            <PullToRefresh onRefresh={loadAppData}>
+            <PullToRefresh onRefresh={refreshAll}>
               <HistoryPage
                 expressHistory={expressHistory}
                 eventHistory={eventHistory}
                 todayDate={currentTodayDate}
                 availableMatchIds={availableMatchIds}
                 isDemoMode={settings.dataMode === 'demo'}
+                isTruncated={historyTruncated}
+                onRangeChange={(from, to) =>
+                  setHistoryRange((prev) =>
+                    prev.from === from && prev.to === to ? prev : { from, to },
+                  )
+                }
                 onSelectMatch={handleSelectMatch}
-                onRefresh={() => void loadAppData()}
+                onRefresh={() => void refreshAll()}
               />
             </PullToRefresh>
           ) : (
@@ -445,6 +515,8 @@ export default function App() {
               isTelegram={isTelegram}
               onUpdateSettings={handleUpdateSettings}
               onCheckApiHealth={() => void handleCheckApiHealth()}
+              catalog={catalog}
+              saveState={saveState}
             />
           )}
         </main>

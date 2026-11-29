@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   IoCheckmark,
   IoChevronForward,
@@ -46,6 +46,10 @@ interface HistoryPageProps {
   isDemoMode: boolean;
   onSelectMatch?: (matchId: string) => void;
   onRefresh: () => void;
+  /** Сервер вернул не все записи за период (есть следующая страница). */
+  isTruncated?: boolean;
+  /** Период фильтра изменился — загрузить историю за него с сервера. */
+  onRangeChange?: (dateFrom: string, dateTo: string) => void;
 }
 
 type SelectedHistoryDetail =
@@ -61,6 +65,8 @@ export function HistoryPage({
   isDemoMode,
   onSelectMatch,
   onRefresh,
+  isTruncated = false,
+  onRangeChange,
 }: HistoryPageProps) {
   const initialFilters: HistoryFilters = {
     sport: 'all',
@@ -73,6 +79,10 @@ export function HistoryPage({
   const [filters, setFilters] = useState<HistoryFilters>(initialFilters);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState<SelectedHistoryDetail>(null);
+
+  useEffect(() => {
+    onRangeChange?.(filters.dateFrom, filters.dateTo);
+  }, [filters.dateFrom, filters.dateTo, onRangeChange]);
 
   const filteredExpresses = useMemo(
     () =>
@@ -238,9 +248,16 @@ export function HistoryPage({
 
         <div className="space-y-0.5 text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93] px-1">
           <p className="tabular-nums">
-            Исключены: в ожидании ({stats.pending}), отменено ({stats.cancelled}).
+            Период {formatDisplayDate(filters.dateFrom)} – {formatDisplayDate(filters.dateTo)} ·
+            выборка для процента: {stats.decidedTotal}
+          </p>
+          <p className="tabular-nums">
+            Исключены: в ожидании ({stats.pending}), отменено ({stats.cancelled}), возвраты ({stats.refund}).
           </p>
           {isDemoMode && <p>{DEMO_RESULTS_BADGE}</p>}
+          {isTruncated && (
+            <p>Показаны не все записи за период: статистика рассчитана по загруженной части.</p>
+          )}
         </div>
       </section>
 

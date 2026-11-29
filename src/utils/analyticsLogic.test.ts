@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeHistorySummaryStats,
-  deriveExpressStatus,
+  computeTotalOdds,
+  deriveExpressIsChanged,
+  deriveExpressReadiness,
+  getNextScheduledCheck,
+  isOddsQuoteStale,
   filterEventHistory,
   filterExpressHistory,
   filterMatches,
@@ -34,15 +38,11 @@ test('DEMO_EXPRESSES meet business rules and match leg statuses strictly', () =>
   assert.equal(check.valid, true, check.errors.join('; '));
 
   assert.equal(
-    deriveExpressStatus([{ status: 'confirmed' }, { status: 'confirmed' }]),
+    deriveExpressReadiness([{ status: 'confirmed' }, { status: 'confirmed' }]),
     'confirmed',
   );
   assert.equal(
-    deriveExpressStatus([{ status: 'confirmed' }, { status: 'changed' }]),
-    'changed',
-  );
-  assert.equal(
-    deriveExpressStatus([{ status: 'confirmed' }, { status: 'cancelled' }]),
+    deriveExpressReadiness([{ status: 'confirmed' }, { status: 'cancelled' }]),
     'cancelled',
   );
 
@@ -55,7 +55,7 @@ test('Sport catalog excludes women football, women hockey, and friendlies', () =
 
   const footballOnly = filterMatches(DEMO_MATCHES, {
     sport: 'football',
-    tournament: 'all',
+    competitionId: 'all',
     date: 'all',
   });
   assert.ok(footballOnly.length >= 2);
@@ -63,7 +63,7 @@ test('Sport catalog excludes women football, women hockey, and friendlies', () =
 
   const hockeyOnly = filterMatches(DEMO_MATCHES, {
     sport: 'hockey',
-    tournament: 'all',
+    competitionId: 'all',
     date: 'all',
   });
   assert.ok(hockeyOnly.every((m) => m.sport === 'hockey' && m.gender === 'men'));
@@ -140,4 +140,132 @@ test('getCurrentDateInTimezone, shiftIsoDate, and formatDayHeading work cleanly'
   assert.equal(shiftIsoDate('2026-11-28', -1), '2026-11-27');
   assert.equal(formatDisplayDate('2026-11-28'), '28.11.2026');
   assert.ok(formatDayHeading('2026-11-28', '2026-11-28').startsWith('Сегодня'));
+});
+
+// ---------------------------------------------------------------------------
+// Исправления по разделу 3 ТЗ
+// ---------------------------------------------------------------------------
+
+const baseExpress = DEMO_EXPRESSES[0];
+
+function withLegs(
+  legs: typeof baseExpress.legs,
+  patch: Partial<typeof baseExpress> = {},
+): typeof baseExpress {
+  return {
+    ...baseExpress,
+    legs,
+    totalOdds: computeTotalOdds(legs),
+    status: deriveExpressReadiness(legs),
+    isChanged: deriveExpressIsChanged(legs),
+    ...patch,
+  };
+}
+
+test('readiness: «изменён» не скрывает ожидание повторной проверки', () => {
+  const legs = [
+    { status: 'confirmed' as const, isChanged: false },
+    { status: 'awaiting_recheck' as const, isChanged: true },
+  ];
+  assert.equal(deriveExpressReadiness(legs), 'awaiting_recheck');
+  assert.equal(deriveExpressIsChanged(legs), true);
+  // Подтверждён, только когда подтверждены все события
+  assert.equal(
+    deriveExpressReadiness([{ status: 'confirmed' }, { status: 'preliminary' }]),
+    'preliminary',
+  );
+  // Демо: экспресс №1 изменён, но ещё ждёт проверки
+  assert.equal(DEMO_EXPRESSES[0].status, 'awaiting_recheck');
+  assert.equal(DEMO_EXPRESSES[0].isChanged, true);
+});
+
+test('validateExpressRules: общий коэффициент равен произведению', () => {
+  const ok = withLegs(baseExpress.legs);
+  assert.equal(validateExpressRules([ok]).valid, true);
+
+  const wrong = withLegs(baseExpress.legs, { totalOdds: 5.0 });
+  const res = validateExpressRules([wrong]);
+  assert.equal(res.valid, false);
+  assert.ok(res.errors.some((e) => e.includes('произведению')));
+});
+
+test('validateExpressRules: не более двух экспрессов в сутки', () => {
+  const [a, b] = DEMO_EXPRESSES;
+  const legsC = b.legs.map((l) => ({ ...l, id: l.id + '-c', matchId: l.matchId + '-c' }));
+  const c = withLegs(legsC, { id: 'exp-3', title: 'Экспресс №3', date: a.date });
+  const res = validateExpressRules([a, b, c]);
+  assert.ok(res.errors.some((e) => e.includes('не более 2')), res.errors.join('; '));
+});
+
+test('validateExpressRules: повтор матча, неизвестный матч, отчёт после начала', () => {
+  const [a, b] = DEMO_EXPRESSES;
+  const dup = withLegs([b.legs[0], { ...a.legs[0], id: 'dup' }], { id: 'exp-dup', date: a.date });
+  assert.ok(
+    validateExpressRules([a, dup]).errors.some((e) => e.includes('Повторяющийся матч')),
+  );
+
+  const unknown = withLegs([{ ...a.legs[0], matchId: 'm-missing' }, a.legs[1]]);
+  assert.ok(
+    validateExpressRules([unknown], DEMO_MATCHES).errors.some((e) =>
+      e.includes('неизвестный матч'),
+    ),
+  );
+
+  const late = withLegs(a.legs, {
+    lastUpdatedIso: new Date(Date.parse(a.legs[0].startTimeIso) + 60_000).toISOString(),
+  });
+  assert.ok(validateExpressRules([late]).errors.some((e) => e.includes('предматчевым')));
+});
+
+test('getExpressesByDate: все события должны входить в выбранные спорт и турниры', () => {
+  const today = DEMO_BASE_TODAY;
+  // Хоккей выключен — экспресс №1 (с матчем КХЛ) скрыт, хотя футбол включён
+  const noHockey = getExpressesByDate(DEMO_EXPRESSES, today, {
+    enabledSports: ['football', 'basketball', 'volleyball', 'tennis'],
+    todayDate: today,
+  });
+  assert.deepEqual(noHockey.map((e) => e.id), ['exp-2']);
+
+  // Выключен турнир КХЛ — тот же результат по ID турнира
+  const allIds = DEMO_EXPRESSES.flatMap((e) => e.legs.map((l) => l.competitionId));
+  const noKhl = getExpressesByDate(DEMO_EXPRESSES, today, {
+    enabledCompetitionIds: allIds.filter((id) => id !== 'hk-khl'),
+    todayDate: today,
+  });
+  assert.deepEqual(noKhl.map((e) => e.id), ['exp-2']);
+
+  // Прошедшие отчёты не скрываются текущими настройками
+  const past = getExpressesByDate(DEMO_EXPRESSES, today, {
+    enabledSports: ['football'],
+    todayDate: shiftIsoDate(today, 1),
+  });
+  assert.equal(past.length, 2);
+});
+
+test('filterMatches: фильтр по ID турнира, а не по названию', () => {
+  const khl = filterMatches(DEMO_MATCHES, { sport: 'all', competitionId: 'hk-khl', date: 'all' });
+  assert.ok(khl.length > 0);
+  assert.ok(khl.every((m) => m.competitionId === 'hk-khl'));
+
+  const enabledOnlyNhl = filterMatches(
+    DEMO_MATCHES,
+    { sport: 'all', competitionId: 'all', date: 'all' },
+    undefined,
+    ['hk-nhl'],
+  );
+  assert.ok(enabledOnlyNhl.every((m) => m.competitionId === 'hk-nhl'));
+});
+
+test('isOddsQuoteStale и ближайшая проверка', () => {
+  const now = new Date('2026-11-29T12:00:00Z');
+  assert.equal(isOddsQuoteStale(undefined, now), true);
+  assert.equal(
+    isOddsQuoteStale({ bookmaker: 'b', source: 's', fetchedAt: '2026-11-29T11:30:00Z' }, now),
+    false,
+  );
+  assert.equal(
+    isOddsQuoteStale({ bookmaker: 'b', source: 's', fetchedAt: '2026-11-29T10:00:00Z' }, now),
+    true,
+  );
+  assert.ok(getNextScheduledCheck(DEMO_EXPRESSES[0]));
 });

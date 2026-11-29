@@ -1,4 +1,5 @@
 import {
+  DEMO_COMPETITIONS,
   DEMO_DATA_SOURCES,
   DEMO_EVENT_HISTORY,
   DEMO_EXPRESS_HISTORY,
@@ -7,6 +8,7 @@ import {
 } from '../data/mockData';
 import {
   ApiSimulationMode,
+  Competition,
   DataMode,
   DataSourceHealth,
   EventHistoryItem,
@@ -16,15 +18,32 @@ import {
   UserSettings,
 } from '../types/analytics';
 
-export type ApiErrorCode = 'offline' | 'server_error' | 'timeout' | 'not_found';
+export type ApiErrorCode =
+  | 'offline'
+  | 'timeout'
+  | 'unauthorized' // 401: нет сессии или она истекла
+  | 'forbidden' // 403: Telegram ID не в списке доступа
+  | 'not_found' // 404
+  | 'validation' // 400 / 422: некорректный запрос
+  | 'rate_limited' // 429
+  | 'server_error'; // 5xx и неожиданные ответы
 
 export class ApiServiceError extends Error {
   public readonly code: ApiErrorCode;
+  public readonly status?: number;
+  /** Для 429: через сколько секунд можно повторить. */
+  public readonly retryAfterSec?: number;
 
-  constructor(code: ApiErrorCode, message: string) {
+  constructor(
+    code: ApiErrorCode,
+    message: string,
+    options: { status?: number; retryAfterSec?: number } = {},
+  ) {
     super(message);
     this.name = 'ApiServiceError';
     this.code = code;
+    this.status = options.status;
+    this.retryAfterSec = options.retryAfterSec;
   }
 }
 
@@ -36,113 +55,284 @@ export interface ApiHealthStatus {
   message: string;
 }
 
+/** Страница списка с курсорной пагинацией. */
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+export interface DateRangeQuery {
+  dateFrom?: string; // YYYY-MM-DD
+  dateTo?: string; // YYYY-MM-DD
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface TelegramSession {
+  token: string;
+  expiresAt: string; // ISO 8601
+}
+
+const DEFAULT_PAGE_LIMIT = 100;
+const REQUEST_TIMEOUT_MS = 8000;
+
+/** Адрес API в production берётся только из сборки, а не из настроек пользователя. */
+const BUILD_API_BASE_URL: string =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
+  'http://localhost:8000';
+
+/** Режим данных сборки: demo | fastapi. В production пользователь его не меняет. */
+export const BUILD_DATA_MODE: DataMode =
+  import.meta.env?.VITE_DATA_MODE === 'fastapi' ? 'fastapi' : 'demo';
+
+const IS_DEV = Boolean(import.meta.env?.DEV);
+
+const STATUS_MESSAGES: Record<ApiErrorCode, string> = {
+  offline: 'Нет подключения к серверу аналитики.',
+  timeout: 'Сервер не ответил вовремя.',
+  unauthorized: 'Сессия истекла. Откройте приложение заново из Telegram.',
+  forbidden: 'Доступ к приложению закрыт для этого аккаунта Telegram.',
+  not_found: 'Данные не найдены.',
+  validation: 'Некорректный запрос.',
+  rate_limited: 'Слишком много запросов. Повторите позже.',
+  server_error: 'Сервер временно недоступен.',
+};
+
+function codeFromStatus(status: number): ApiErrorCode {
+  if (status === 401) return 'unauthorized';
+  if (status === 403) return 'forbidden';
+  if (status === 404) return 'not_found';
+  if (status === 400 || status === 422) return 'validation';
+  if (status === 429) return 'rate_limited';
+  return 'server_error';
+}
+
+function buildQuery(params: Record<string, string | number | null | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') {
+      search.set(key, String(value));
+    }
+  }
+  const query = search.toString();
+  return query ? `?${query}` : '';
+}
+
+function paginateLocally<T>(items: T[], query: DateRangeQuery): Page<T> {
+  const offset = query.cursor ? Number(query.cursor) || 0 : 0;
+  const limit = query.limit ?? DEFAULT_PAGE_LIMIT;
+  const slice = items.slice(offset, offset + limit);
+  const next = offset + limit < items.length ? String(offset + limit) : null;
+  return { items: slice, nextCursor: next };
+}
+
+function inRange(date: string, query: DateRangeQuery): boolean {
+  if (query.dateFrom && date < query.dateFrom) return false;
+  if (query.dateTo && date > query.dateTo) return false;
+  return true;
+}
+
 /**
- * Сервисный слой для переключения между демонстрационным режимом и Python FastAPI backend.
- * Без секретных ключей на клиенте и без прямых вызовов платных API.
+ * Сервисный слой: демонстрационный режим или FastAPI backend.
+ * Секретов на клиенте нет; авторизация — короткоживущая сессия,
+ * выданная сервером после проверки Telegram initData.
  */
 class SportiqApiService {
-  private baseUrl: string =
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
-    'http://localhost:8000';
-  private useRemoteBackend = false;
+  private baseUrl: string = BUILD_API_BASE_URL;
+  private useRemoteBackend = BUILD_DATA_MODE === 'fastapi';
   private simulationMode: ApiSimulationMode = 'normal';
+  private session: TelegramSession | null = null;
+
+  public get mode(): DataMode {
+    return this.useRemoteBackend ? 'fastapi' : 'demo';
+  }
 
   public configure(options: {
     baseUrl?: string;
     dataMode?: DataMode;
-    useRemoteBackend?: boolean;
     simulationMode?: ApiSimulationMode;
   }): void {
-    if (options.baseUrl !== undefined) {
-      this.baseUrl = options.baseUrl.replace(/\/+$/, '');
-    }
-    if (options.dataMode !== undefined) {
-      this.useRemoteBackend = options.dataMode === 'fastapi';
-    }
-    if (options.useRemoteBackend !== undefined) {
-      this.useRemoteBackend = options.useRemoteBackend;
+    // Произвольный адрес и режим допустимы только в режиме разработки.
+    if (IS_DEV) {
+      if (options.baseUrl !== undefined) {
+        this.baseUrl = options.baseUrl.replace(/\/+$/, '');
+      }
+      if (options.dataMode !== undefined) {
+        this.useRemoteBackend = options.dataMode === 'fastapi';
+      }
     }
     if (options.simulationMode !== undefined) {
       this.simulationMode = options.simulationMode;
     }
   }
 
+  public hasSession(): boolean {
+    return (
+      this.session !== null && Date.parse(this.session.expiresAt) > Date.now()
+    );
+  }
+
+  /** POST /api/v1/auth/telegram: сервер проверяет подпись initData и выдаёт сессию. */
+  public async authenticateTelegram(initData: string): Promise<void> {
+    if (!this.useRemoteBackend) return;
+    if (!initData) {
+      throw new ApiServiceError(
+        'unauthorized',
+        'Откройте приложение через Telegram-бота.',
+      );
+    }
+    this.session = await this.requestJson<TelegramSession>(
+      '/api/v1/auth/telegram',
+      { method: 'POST', body: JSON.stringify({ initData }) },
+      { auth: false },
+    );
+  }
+
   private async simulateLatencyAndFailures(): Promise<void> {
-    if (this.simulationMode === 'loading') {
-      await new Promise((resolve) => setTimeout(resolve, 650));
-    } else {
-      await new Promise((resolve) => setTimeout(resolve, 120));
-    }
-
+    await new Promise((resolve) =>
+      setTimeout(resolve, this.simulationMode === 'loading' ? 650 : 120),
+    );
     if (this.simulationMode === 'offline') {
-      throw new ApiServiceError('offline', 'Нет подключения к серверу аналитики.');
+      throw new ApiServiceError('offline', STATUS_MESSAGES.offline);
     }
-
     if (this.simulationMode === 'error') {
-      throw new ApiServiceError('server_error', 'Сервер временно недоступен.');
+      throw new ApiServiceError('server_error', STATUS_MESSAGES.server_error);
     }
   }
 
-  private async requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  private async requestJson<T>(
+    path: string,
+    init?: RequestInit,
+    { auth = true }: { auth?: boolean } = {},
+  ): Promise<T> {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...((init?.headers as Record<string, string>) ?? {}),
+    };
+    if (auth) {
+      if (!this.hasSession()) {
+        clearTimeout(timeoutId);
+        throw new ApiServiceError('unauthorized', STATUS_MESSAGES.unauthorized);
+      }
+      headers.Authorization = `Bearer ${this.session!.token}`;
+    }
+
+    let response: Response;
     try {
-      const response = await fetch(`${this.baseUrl}${path}`, {
+      response = await fetch(`${this.baseUrl}${path}`, {
         ...init,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(init?.headers ?? {}),
-        },
+        headers,
         signal: controller.signal,
       });
-
-      if (!response.ok) {
-        throw new ApiServiceError('server_error', `Ошибка сервера (${response.status}).`);
-      }
-      return (await response.json()) as T;
     } catch (error) {
-      if (error instanceof ApiServiceError) throw error;
       if (error instanceof DOMException && error.name === 'AbortError') {
-        throw new ApiServiceError('timeout', 'Превышено время ожидания ответа.');
+        throw new ApiServiceError('timeout', STATUS_MESSAGES.timeout);
       }
-      throw new ApiServiceError('offline', 'Не удалось подключиться к серверу FastAPI.');
+      throw new ApiServiceError('offline', STATUS_MESSAGES.offline);
     } finally {
       clearTimeout(timeoutId);
     }
+
+    if (!response.ok) {
+      const code = codeFromStatus(response.status);
+      if (code === 'unauthorized') this.session = null;
+      const retryHeader = response.headers.get('Retry-After');
+      const retryAfterSec = retryHeader ? Number(retryHeader) || undefined : undefined;
+      // Текст ошибки сервера не показываем как есть: только известные сообщения.
+      throw new ApiServiceError(code, STATUS_MESSAGES[code], {
+        status: response.status,
+        retryAfterSec,
+      });
+    }
+
+    if (response.status === 204) return undefined as T;
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new ApiServiceError('server_error', 'Сервер вернул некорректный ответ.', {
+        status: response.status,
+      });
+    }
   }
 
-  public async fetchExpresses(date?: string): Promise<ExpressPrediction[]> {
+  /** Экспрессы за календарную дату пользователя (YYYY-MM-DD). */
+  public async fetchExpresses(date: string): Promise<ExpressPrediction[]> {
     await this.simulateLatencyAndFailures();
     if (this.useRemoteBackend) {
-      const query = date ? `?date=${encodeURIComponent(date)}` : '';
-      return this.requestJson<ExpressPrediction[]>(`/api/v1/expresses${query}`);
+      return this.requestJson<ExpressPrediction[]>(
+        `/api/v1/expresses${buildQuery({ date })}`,
+      );
     }
-    return DEMO_EXPRESSES;
+    return DEMO_EXPRESSES.filter((e) => e.date === date);
   }
 
-  public async fetchMatches(): Promise<MatchItem[]> {
+  public async fetchMatches(query: DateRangeQuery = {}): Promise<Page<MatchItem>> {
     await this.simulateLatencyAndFailures();
     if (this.useRemoteBackend) {
-      return this.requestJson<MatchItem[]>('/api/v1/matches');
+      return this.requestJson<Page<MatchItem>>(
+        `/api/v1/matches${buildQuery({
+          date_from: query.dateFrom,
+          date_to: query.dateTo,
+          limit: query.limit ?? DEFAULT_PAGE_LIMIT,
+          cursor: query.cursor,
+        })}`,
+      );
     }
-    return DEMO_MATCHES;
+    return paginateLocally(
+      DEMO_MATCHES.filter((m) => inRange(m.date, query)),
+      query,
+    );
   }
 
-  public async fetchExpressHistory(): Promise<ExpressHistoryItem[]> {
+  public async fetchExpressHistory(
+    query: DateRangeQuery = {},
+  ): Promise<Page<ExpressHistoryItem>> {
     await this.simulateLatencyAndFailures();
     if (this.useRemoteBackend) {
-      return this.requestJson<ExpressHistoryItem[]>('/api/v1/history/expresses');
+      return this.requestJson<Page<ExpressHistoryItem>>(
+        `/api/v1/history/expresses${buildQuery({
+          date_from: query.dateFrom,
+          date_to: query.dateTo,
+          limit: query.limit ?? DEFAULT_PAGE_LIMIT,
+          cursor: query.cursor,
+        })}`,
+      );
     }
-    return DEMO_EXPRESS_HISTORY;
+    return paginateLocally(
+      DEMO_EXPRESS_HISTORY.filter((e) => inRange(e.date, query)),
+      query,
+    );
   }
 
-  public async fetchEventHistory(): Promise<EventHistoryItem[]> {
+  public async fetchEventHistory(
+    query: DateRangeQuery = {},
+  ): Promise<Page<EventHistoryItem>> {
     await this.simulateLatencyAndFailures();
     if (this.useRemoteBackend) {
-      return this.requestJson<EventHistoryItem[]>('/api/v1/history/events');
+      return this.requestJson<Page<EventHistoryItem>>(
+        `/api/v1/history/events${buildQuery({
+          date_from: query.dateFrom,
+          date_to: query.dateTo,
+          limit: query.limit ?? DEFAULT_PAGE_LIMIT,
+          cursor: query.cursor,
+        })}`,
+      );
     }
-    return DEMO_EVENT_HISTORY;
+    return paginateLocally(
+      DEMO_EVENT_HISTORY.filter((e) => inRange(e.date, query)),
+      query,
+    );
+  }
+
+  public async fetchCatalog(): Promise<Competition[]> {
+    await this.simulateLatencyAndFailures();
+    if (this.useRemoteBackend) {
+      return this.requestJson<Competition[]>('/api/v1/catalog');
+    }
+    return DEMO_COMPETITIONS;
   }
 
   public async fetchDataSources(): Promise<DataSourceHealth[]> {
@@ -153,14 +343,22 @@ class SportiqApiService {
     return DEMO_DATA_SOURCES;
   }
 
+  /** GET /api/v1/settings: настройки пользователя с сервера (null в демо). */
+  public async fetchSettings(): Promise<UserSettings | null> {
+    if (!this.useRemoteBackend) return null;
+    return this.requestJson<UserSettings>('/api/v1/settings');
+  }
+
+  /**
+   * PUT /api/v1/settings. Возвращает настройки, подтверждённые сервером.
+   * Ошибка пробрасывается вызывающему коду — молча не теряется.
+   */
   public async saveSettings(settings: UserSettings): Promise<UserSettings> {
-    if (this.useRemoteBackend) {
-      return this.requestJson<UserSettings>('/api/v1/settings', {
-        method: 'PUT',
-        body: JSON.stringify(settings),
-      });
-    }
-    return settings;
+    if (!this.useRemoteBackend) return settings;
+    return this.requestJson<UserSettings>('/api/v1/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    });
   }
 
   public async checkHealth(): Promise<ApiHealthStatus> {
@@ -176,13 +374,15 @@ class SportiqApiService {
     }
 
     try {
-      await this.requestJson<{ status: string }>('/api/v1/health');
+      await this.requestJson<{ status: string }>('/api/v1/health', undefined, {
+        auth: false,
+      });
       return {
         connected: true,
         mode: 'fastapi',
         baseUrl: this.baseUrl,
         checkedAt,
-        message: 'Подключение к серверу FastAPI установлено',
+        message: 'Подключение к серверу установлено',
       };
     } catch (err) {
       return {
@@ -190,7 +390,7 @@ class SportiqApiService {
         mode: 'fastapi',
         baseUrl: this.baseUrl,
         checkedAt,
-        message: err instanceof Error ? err.message : 'Нет подключения к FastAPI',
+        message: err instanceof Error ? err.message : STATUS_MESSAGES.offline,
       };
     }
   }

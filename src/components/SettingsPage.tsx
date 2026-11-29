@@ -14,11 +14,11 @@ import {
 import {
   AVAILABLE_TIMEZONES,
   DEMO_DATA_BADGE,
-  TOURNAMENTS_BY_SPORT,
 } from '../data/mockData';
 import { ApiHealthStatus } from '../services/api';
 import { triggerHaptic } from '../services/telegram';
 import {
+  Competition,
   DataMode,
   DataSourceHealth,
   SportId,
@@ -39,7 +39,17 @@ interface SettingsPageProps {
   isTelegram: boolean;
   onUpdateSettings: (next: UserSettings) => void;
   onCheckApiHealth: () => void;
+  /** Каталог соревнований (с сервера или демо). */
+  catalog: Competition[];
+  /** Состояние сохранения настроек на сервере. */
+  saveState?: SettingsSaveState;
 }
+
+export type SettingsSaveState =
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'saved' }
+  | { kind: 'error'; message: string };
 
 type SettingsSubSection =
   | 'root'
@@ -92,6 +102,8 @@ export function SettingsPage({
   isTelegram,
   onUpdateSettings,
   onCheckApiHealth,
+  catalog,
+  saveState = { kind: 'idle' },
 }: SettingsPageProps) {
   const [subSection, setSubSection] = useState<SettingsSubSection>('root');
 
@@ -107,15 +119,15 @@ export function SettingsPage({
     });
   };
 
-  const toggleTournament = (tournament: string) => {
+  const toggleTournament = (competitionId: string) => {
     triggerHaptic('selection');
-    const exists = settings.selectedTournaments.includes(tournament);
+    const exists = settings.selectedCompetitionIds.includes(competitionId);
     const next = exists
-      ? settings.selectedTournaments.filter((t) => t !== tournament)
-      : [...settings.selectedTournaments, tournament];
+      ? settings.selectedCompetitionIds.filter((id) => id !== competitionId)
+      : [...settings.selectedCompetitionIds, competitionId];
     onUpdateSettings({
       ...settings,
-      selectedTournaments: next,
+      selectedCompetitionIds: next,
     });
   };
 
@@ -216,16 +228,17 @@ export function SettingsPage({
                 {SPORT_LABELS[sportId]}
               </p>
               <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
-                {TOURNAMENTS_BY_SPORT[sportId].map((tournament) => {
-                  const selected = settings.selectedTournaments.includes(tournament);
+                {catalog.filter((c) => c.sport === sportId && c.enabled).map((competition) => {
+                  const selected = settings.selectedCompetitionIds.includes(competition.id);
                   return (
                     <button
-                      key={tournament}
+                      key={competition.id}
                       type="button"
-                      onClick={() => toggleTournament(tournament)}
+                      aria-pressed={selected}
+                      onClick={() => toggleTournament(competition.id)}
                       className="w-full py-3 px-1 flex items-center justify-between gap-2 text-[15px] text-[#111111] dark:text-[#F5F5F7] min-h-[48px] text-left ios-pressable hover:opacity-75 transition-opacity"
                     >
-                      <span className="truncate">{tournament}</span>
+                      <span className="truncate">{competition.name}</span>
                       {selected && (
                         <IoCheckmark
                           className="w-4 h-4 text-[#007AFF] dark:text-[#0A84FF] shrink-0"
@@ -541,6 +554,22 @@ export function SettingsPage({
       <h1 className="text-[22px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">
         Настройки
       </h1>
+      {saveState.kind !== 'idle' && (
+        <p
+          role={saveState.kind === 'error' ? 'alert' : 'status'}
+          className={`-mt-4 text-[12px] ${
+            saveState.kind === 'error'
+              ? 'text-[#D93025] dark:text-[#FF453A]'
+              : 'text-[#6E6E73] dark:text-[#8E8E93]'
+          }`}
+        >
+          {saveState.kind === 'saving'
+            ? 'Сохранение…'
+            : saveState.kind === 'saved'
+              ? 'Настройки сохранены'
+              : saveState.message}
+        </p>
+      )}
 
       {/* Группа 1: Виды спорта, Чемпионаты, Уведомления */}
       <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
@@ -579,7 +608,9 @@ export function SettingsPage({
             </span>
           </span>
           <span className="flex items-center gap-1.5 text-[14px] text-[#6E6E73] dark:text-[#8E8E93] shrink-0">
-            <span className="tabular-nums">{settings.selectedTournaments.length}</span>
+            <span className="tabular-nums">
+              {catalog.filter((c) => c.enabled && settings.selectedCompetitionIds.includes(c.id)).length}
+            </span>
             <IoChevronForward className="w-4 h-4 text-[#C7C7CC] dark:text-[#48484A]" aria-hidden="true" />
           </span>
         </button>

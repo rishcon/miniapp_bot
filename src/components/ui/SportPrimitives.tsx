@@ -7,10 +7,12 @@ import {
   MdSportsTennis,
   MdSportsVolleyball,
 } from 'react-icons/md';
-import { HistoryStatus, PredictionStatus, SportId } from '../../types/analytics';
+import { HistoryStatus, OddsQuote, PredictionStatus, SportId } from '../../types/analytics';
 import {
+  formatTimeInTimezone,
   getCountryCode,
   getParticipantInitials,
+  isOddsQuoteStale,
   PREDICTION_STATUS_LABELS,
 } from '../../utils/analyticsLogic';
 
@@ -254,15 +256,29 @@ export function getPredictionStatusDotClass(status: PredictionStatus): string {
   }
 }
 
+/**
+ * Статус готовности + отдельная отметка об изменении.
+ * Изменение не заменяет статус: «Ожидает проверки · Изменён».
+ */
 export function PredictionStatusLabel({
   status,
+  isChanged = false,
   compact = false,
   className = '',
 }: {
   status: PredictionStatus;
+  isChanged?: boolean;
   compact?: boolean;
   className?: string;
 }) {
+  if (isChanged && status !== 'changed') {
+    return (
+      <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 ${className}`}>
+        <PredictionStatusLabel status={status} compact={compact} />
+        <PredictionStatusLabel status="changed" compact={compact} />
+      </span>
+    );
+  }
   const shortLabel =
     status === 'awaiting_recheck' && compact
       ? 'Ожидает проверки'
@@ -280,6 +296,36 @@ export function PredictionStatusLabel({
       />
       <span>{shortLabel}</span>
     </span>
+  );
+}
+
+/** Источник и время котировки; предупреждение, если котировка устарела или источник неизвестен. */
+export function OddsSourceNote({
+  quote,
+  timezone,
+  now = new Date(),
+}: {
+  quote?: OddsQuote;
+  timezone: string;
+  now?: Date;
+}) {
+  if (!quote) {
+    return (
+      <p className="text-[11px] text-[#B25000] dark:text-[#FF9F0A]">
+        Источник коэффициента не указан
+      </p>
+    );
+  }
+  const stale = isOddsQuoteStale(quote, now);
+  return (
+    <p
+      className={`text-[11px] tabular-nums ${
+        stale ? 'text-[#B25000] dark:text-[#FF9F0A]' : 'text-[#8E8E93]'
+      }`}
+    >
+      {quote.bookmaker} · {formatTimeInTimezone(quote.fetchedAt, timezone)}
+      {stale && ' · коэффициент мог устареть'}
+    </p>
   );
 }
 

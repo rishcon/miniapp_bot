@@ -11,8 +11,10 @@ import {
   MatchFilters,
   MatchItem,
   MatchScheduleStatus,
+  OddsQuote,
   PredictionOutcomeType,
   PredictionStatus,
+  ReadinessStatus,
   SportId,
 } from '../types/analytics';
 
@@ -100,18 +102,62 @@ export function getCurrentDateInTimezone(
 }
 
 /**
- * Единое правило расчёта общего статуса экспресса по статусам входящих событий.
- * Гарантирует отсутствие расхождений между карточками событий и общим отчётом.
+ * Готовность экспресса по готовности событий: берётся наименее готовое событие.
+ * Экспресс считается подтверждённым, только когда подтверждены все события.
+ * Факт изменения сюда не входит — см. deriveExpressIsChanged.
  */
-export function deriveExpressStatus(legs: Pick<ExpressLeg, 'status'>[]): PredictionStatus {
+export function deriveExpressReadiness(
+  legs: Pick<ExpressLeg, 'status'>[],
+): ReadinessStatus {
   if (legs.length === 0) return 'insufficient_data';
-  if (legs.some((l) => l.status === 'cancelled')) return 'cancelled';
-  if (legs.some((l) => l.status === 'insufficient_data')) return 'insufficient_data';
-  if (legs.some((l) => l.status === 'pending_analysis')) return 'pending_analysis';
-  if (legs.some((l) => l.status === 'changed')) return 'changed';
-  if (legs.some((l) => l.status === 'awaiting_recheck')) return 'awaiting_recheck';
-  if (legs.some((l) => l.status === 'preliminary')) return 'preliminary';
+  const order: ReadinessStatus[] = [
+    'cancelled',
+    'insufficient_data',
+    'pending_analysis',
+    'awaiting_recheck',
+    'preliminary',
+  ];
+  for (const status of order) {
+    if (legs.some((l) => l.status === status)) return status;
+  }
   return 'confirmed';
+}
+
+/** Экспресс изменён, если изменено хотя бы одно событие. */
+export function deriveExpressIsChanged(
+  legs: Pick<ExpressLeg, 'isChanged'>[],
+): boolean {
+  return legs.some((l) => l.isChanged === true);
+}
+
+/** Произведение коэффициентов событий, округлённое до сотых. */
+export function computeTotalOdds(legs: Pick<ExpressLeg, 'odds'>[]): number {
+  if (legs.length === 0) return 0;
+  const product = legs.reduce((acc, leg) => acc * leg.odds, 1);
+  return Math.round(product * 100) / 100;
+}
+
+export const ODDS_STALE_AFTER_MINUTES = 60;
+
+/** Котировка без источника или старше порога считается неактуальной. */
+export function isOddsQuoteStale(
+  quote: OddsQuote | undefined,
+  now: Date = new Date(),
+  maxAgeMinutes: number = ODDS_STALE_AFTER_MINUTES,
+): boolean {
+  if (!quote) return true;
+  const fetched = Date.parse(quote.fetchedAt);
+  if (Number.isNaN(fetched)) return true;
+  return now.getTime() - fetched > maxAgeMinutes * 60_000;
+}
+
+/** Ближайшая запланированная проверка экспресса (по этапам), если есть. */
+export function getNextScheduledCheck(express: ExpressPrediction): string | undefined {
+  const upcoming = express.verificationStages
+    .filter((st) => st.status !== 'completed' && st.scheduledAt)
+    .map((st) => st.scheduledAt as string)
+    .sort((a, b) => Date.parse(a) - Date.parse(b));
+  return upcoming[0] ?? (express.status === 'confirmed' ? undefined : express.recheckScheduledIso);
 }
 
 export function formatCalculatedProbability(
@@ -127,22 +173,55 @@ export function formatCalculatedProbability(
   return `${probabilityPct.toFixed(1)}%`;
 }
 
+export interface ExpressVisibilityOptions {
+  enabledSports?: SportId[];
+  enabledCompetitionIds?: string[];
+  /** Текущая дата пользователя. Отчёты за прошедшие дни показываются как были сформированы. */
+  todayDate?: string;
+}
+
+/**
+ * Экспрессы за дату. Для сегодня и будущих дат действуют текущие настройки:
+ * экспресс показывается, только если ВСЕ его события входят в выбранные виды
+ * спорта и соревнования. Прошедшие отчёты не скрываются задним числом.
+ */
 export function getExpressesByDate(
   expresses: ExpressPrediction[],
   date: string,
-  enabledSports?: SportId[],
+  options: ExpressVisibilityOptions = {},
 ): ExpressPrediction[] {
+  const { enabledSports, enabledCompetitionIds, todayDate } = options;
+  const isPast = todayDate !== undefined && date < todayDate;
   return expresses
     .filter((exp) => {
       if (exp.date !== date) return false;
+      if (isPast) return true;
       if (enabledSports && enabledSports.length > 0) {
-        return exp.legs.some((leg) => enabledSports.includes(leg.sport));
+        if (!exp.legs.every((leg) => enabledSports.includes(leg.sport))) return false;
+      }
+      if (enabledCompetitionIds) {
+        if (!exp.legs.every((leg) => enabledCompetitionIds.includes(leg.competitionId))) {
+          return false;
+        }
       }
       return true;
     })
     .sort((a, b) => a.title.localeCompare(b.title, 'ru'));
 }
 
+export const EXPRESS_RULES = {
+  minLegs: 2,
+  maxLegs: 3,
+  minTotalOdds: 3.0,
+  maxPerDay: 2,
+  /** Допуск между заявленным общим коэффициентом и произведением (округление). */
+  totalOddsTolerance: 0.01,
+} as const;
+
+/**
+ * Проверка набора экспрессов по правилам заказчика (раздел 5 ТЗ).
+ * Клиентская проверка для демо и тестов; публикацию валидирует сервер.
+ */
 export function validateExpressRules(
   expresses: ExpressPrediction[],
   matches?: MatchItem[],
@@ -152,23 +231,35 @@ export function validateExpressRules(
 } {
   const errors: string[] = [];
   const byDate = new Map<string, Set<string>>();
+  const countByDate = new Map<string, number>();
   const matchById = matches
     ? new Map(matches.map((m) => [m.id, m]))
     : undefined;
 
   for (const exp of expresses) {
-    if (exp.legs.length < 2 || exp.legs.length > 3) {
+    countByDate.set(exp.date, (countByDate.get(exp.date) ?? 0) + 1);
+
+    if (exp.legs.length < EXPRESS_RULES.minLegs || exp.legs.length > EXPRESS_RULES.maxLegs) {
       errors.push(`${exp.title}: ожидается 2–3 события, получено ${exp.legs.length}`);
     }
-    if (exp.totalOdds < 3.0) {
+    if (exp.totalOdds < EXPRESS_RULES.minTotalOdds) {
       errors.push(`${exp.title}: общий коэффициент ${exp.totalOdds} ниже 3.00`);
     }
+    const product = computeTotalOdds(exp.legs);
+    if (Math.abs(product - exp.totalOdds) > EXPRESS_RULES.totalOddsTolerance + 1e-9) {
+      errors.push(
+        `${exp.title}: общий коэффициент ${exp.totalOdds} не равен произведению коэффициентов событий (${product.toFixed(2)})`,
+      );
+    }
 
-    const expectedStatus = deriveExpressStatus(exp.legs);
+    const expectedStatus = deriveExpressReadiness(exp.legs);
     if (exp.status !== expectedStatus) {
       errors.push(
         `${exp.title}: общий статус (${exp.status}) не согласован со статусами событий (${expectedStatus})`,
       );
+    }
+    if (exp.isChanged !== deriveExpressIsChanged(exp.legs)) {
+      errors.push(`${exp.title}: признак изменения не согласован с событиями`);
     }
 
     const usedMatches = byDate.get(exp.date) ?? new Set<string>();
@@ -178,16 +269,38 @@ export function validateExpressRules(
       }
       usedMatches.add(leg.matchId);
 
+      if (Date.parse(exp.lastUpdatedIso) >= Date.parse(leg.startTimeIso)) {
+        errors.push(
+          `${exp.title} / ${leg.matchId}: отчёт обновлён после начала события и не может считаться предматчевым`,
+        );
+      }
+
       if (matchById) {
         const linked = matchById.get(leg.matchId);
-        if (linked && linked.prediction.status !== leg.status) {
+        if (!linked) {
+          errors.push(`${exp.title}: событие ссылается на неизвестный матч ${leg.matchId}`);
+          continue;
+        }
+        if (linked.prediction.status !== leg.status) {
           errors.push(
             `${exp.title} / ${leg.matchId}: статус события (${leg.status}) не совпадает со статусом матча (${linked.prediction.status})`,
           );
         }
+        if (linked.startTimeIso !== leg.startTimeIso) {
+          errors.push(`${exp.title} / ${leg.matchId}: время начала не совпадает с матчем`);
+        }
+        if (linked.sport !== leg.sport || linked.competitionId !== leg.competitionId) {
+          errors.push(`${exp.title} / ${leg.matchId}: вид спорта или турнир не совпадает с матчем`);
+        }
       }
     }
     byDate.set(exp.date, usedMatches);
+  }
+
+  for (const [date, count] of countByDate) {
+    if (count > EXPRESS_RULES.maxPerDay) {
+      errors.push(`За ${date} экспрессов: ${count}, допускается не более ${EXPRESS_RULES.maxPerDay}`);
+    }
   }
 
   return { valid: errors.length === 0, errors };
@@ -213,7 +326,7 @@ export function filterMatches(
   matches: MatchItem[],
   filters: MatchFilters,
   enabledSports?: SportId[],
-  enabledTournaments?: string[],
+  enabledCompetitionIds?: string[],
 ): MatchItem[] {
   return matches.filter((match) => {
     if (!isAllowedCatalogMatch(match)) return false;
@@ -223,19 +336,15 @@ export function filterMatches(
         return false;
       }
     }
-    if (
-      enabledTournaments &&
-      enabledTournaments.length > 0 &&
-      filters.tournament === 'all'
-    ) {
-      if (!enabledTournaments.includes(match.tournament)) {
+    if (enabledCompetitionIds && filters.competitionId === 'all') {
+      if (!enabledCompetitionIds.includes(match.competitionId)) {
         return false;
       }
     }
     if (filters.sport !== 'all' && match.sport !== filters.sport) {
       return false;
     }
-    if (filters.tournament !== 'all' && match.tournament !== filters.tournament) {
+    if (filters.competitionId !== 'all' && match.competitionId !== filters.competitionId) {
       return false;
     }
     if (filters.date !== 'all' && match.date !== filters.date) {
@@ -246,6 +355,7 @@ export function filterMatches(
 }
 
 export interface TournamentGroup {
+  competitionId: string;
   tournament: string;
   sport: SportId;
   country: string;
@@ -259,12 +369,13 @@ export function groupMatchesByTournament(matches: MatchItem[]): TournamentGroup[
   const sorted = [...matches].sort((a, b) => a.startTimeIso.localeCompare(b.startTimeIso));
 
   for (const match of sorted) {
-    const key = `${match.sport}::${match.tournament}`;
+    const key = match.competitionId;
     const existing = map.get(key);
     if (existing) {
       existing.matches.push(match);
     } else {
       map.set(key, {
+        competitionId: match.competitionId,
         tournament: match.tournament,
         sport: match.sport,
         country: match.country,

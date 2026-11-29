@@ -41,7 +41,7 @@ export function MatchesPage({
 }: MatchesPageProps) {
   const [filters, setFilters] = useState<MatchFilters>({
     sport: 'all',
-    tournament: 'all',
+    competitionId: 'all',
     date: 'all',
   });
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
@@ -61,7 +61,11 @@ export function MatchesPage({
       filters.sport === 'all'
         ? allowedMatches
         : allowedMatches.filter((m) => m.sport === filters.sport);
-    return Array.from(new Set(base.map((m) => m.tournament))).sort();
+    const byId = new Map<string, string>();
+    for (const m of base) byId.set(m.competitionId, m.tournament);
+    return Array.from(byId, ([id, name]) => ({ id, name })).sort((a, b) =>
+      a.name.localeCompare(b.name, 'ru'),
+    );
   }, [allowedMatches, filters.sport]);
 
   const filteredMatches = useMemo(
@@ -70,9 +74,9 @@ export function MatchesPage({
         allowedMatches,
         filters,
         settings.selectedSports,
-        settings.selectedTournaments,
+        settings.selectedCompetitionIds,
       ),
-    [allowedMatches, filters, settings.selectedSports, settings.selectedTournaments],
+    [allowedMatches, filters, settings.selectedSports, settings.selectedCompetitionIds],
   );
 
   const tournamentGroups = useMemo(
@@ -81,11 +85,13 @@ export function MatchesPage({
   );
 
   const activeFiltersCount =
-    (filters.date !== 'all' ? 1 : 0) + (filters.tournament !== 'all' ? 1 : 0);
+    (filters.date !== 'all' ? 1 : 0) + (filters.competitionId !== 'all' ? 1 : 0);
 
   const filterSummaryText = [
     filters.date === 'all' ? 'Все даты' : formatDisplayDate(filters.date),
-    filters.tournament === 'all' ? 'Все турниры' : filters.tournament,
+    filters.competitionId === 'all'
+      ? 'Все турниры'
+      : (tournaments.find((t) => t.id === filters.competitionId)?.name ?? 'Турнир'),
   ].join(' · ');
 
   return (
@@ -147,7 +153,7 @@ export function MatchesPage({
                 setFilters((prev) => ({
                   ...prev,
                   sport: tab.id,
-                  tournament: 'all',
+                  competitionId: 'all',
                 }));
               }}
               className={`min-h-[32px] text-[13px] font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors ios-pressable ${
@@ -190,7 +196,7 @@ export function MatchesPage({
             type="button"
             onClick={() => {
               triggerHaptic('selection');
-              setFilters({ sport: 'all', tournament: 'all', date: 'all' });
+              setFilters({ sport: 'all', competitionId: 'all', date: 'all' });
             }}
             className="min-h-[40px] px-3 text-[14px] font-medium text-[#007AFF] dark:text-[#0A84FF]"
           >
@@ -201,7 +207,7 @@ export function MatchesPage({
         <div className="space-y-6">
           {tournamentGroups.map((group) => (
             <section
-              key={`${group.sport}-${group.tournament}`}
+              key={group.competitionId}
               className="space-y-2"
             >
               <div className="px-1 py-1 flex items-center justify-between gap-2">
@@ -245,7 +251,7 @@ export function MatchesPage({
         onClose={() => setFilterSheetOpen(false)}
         onReset={() => {
           triggerHaptic('selection');
-          setFilters((prev) => ({ ...prev, date: 'all', tournament: 'all' }));
+          setFilters((prev) => ({ ...prev, date: 'all', competitionId: 'all' }));
         }}
         onApply={() => {
           triggerHaptic('light');
@@ -298,27 +304,27 @@ export function MatchesPage({
               type="button"
               onClick={() => {
                 triggerHaptic('selection');
-                setFilters((prev) => ({ ...prev, tournament: 'all' }));
+                setFilters((prev) => ({ ...prev, competitionId: 'all' }));
               }}
               className="w-full px-4 py-3 flex items-center justify-between text-[15px] text-[#111111] dark:text-[#F5F5F7] min-h-[46px]"
             >
               <span>Все турниры</span>
-              {filters.tournament === 'all' && (
+              {filters.competitionId === 'all' && (
                 <IoCheckmark className="w-4 h-4 text-[#007AFF] dark:text-[#0A84FF]" aria-hidden="true" />
               )}
             </button>
             {tournaments.map((t) => (
               <button
-                key={t}
+                key={t.id}
                 type="button"
                 onClick={() => {
                   triggerHaptic('selection');
-                  setFilters((prev) => ({ ...prev, tournament: t }));
+                  setFilters((prev) => ({ ...prev, competitionId: t.id }));
                 }}
                 className="w-full px-4 py-3 flex items-center justify-between text-[15px] text-[#111111] dark:text-[#F5F5F7] min-h-[46px] text-left"
               >
-                <span className="truncate pr-2">{t}</span>
-                {filters.tournament === t && (
+                <span className="truncate pr-2">{t.name}</span>
+                {filters.competitionId === t.id && (
                   <IoCheckmark className="w-4 h-4 text-[#007AFF] dark:text-[#0A84FF] shrink-0" aria-hidden="true" />
                 )}
               </button>

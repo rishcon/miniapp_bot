@@ -4,10 +4,12 @@ import { ExpressPrediction } from '../../types/analytics';
 import {
   formatRussianEventCount,
   formatTimeInTimezone,
+  getNextScheduledCheck,
   SPORT_LABELS,
 } from '../../utils/analyticsLogic';
 import {
   CountryFlag,
+  OddsSourceNote,
   OddsValue,
   PlayerAvatar,
   PredictionStatusLabel,
@@ -27,7 +29,9 @@ export function ExpressCard({
   timezone,
   onSelectExpress,
   onSelectMatch,
-}: ExpressCardProps) {
+  now = new Date(),
+}: ExpressCardProps & { now?: Date }) {
+  const nextCheck = getNextScheduledCheck(express);
   return (
     <section
       aria-label={express.title}
@@ -45,10 +49,15 @@ export function ExpressCard({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-            <PredictionStatusLabel status={express.status} />
+            <PredictionStatusLabel status={express.status} isChanged={express.isChanged} />
             <span className="tabular-nums whitespace-nowrap">
               Обновлено {formatTimeInTimezone(express.lastUpdatedIso, timezone)}
             </span>
+            {nextCheck && (
+              <span className="tabular-nums whitespace-nowrap">
+                Проверка в {formatTimeInTimezone(nextCheck, timezone)}
+              </span>
+            )}
           </div>
         </div>
 
@@ -135,10 +144,11 @@ export function ExpressCard({
                     <p className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7] leading-snug">
                       {leg.outcomeText}
                     </p>
-                    <PredictionStatusLabel status={leg.status} compact />
+                    <PredictionStatusLabel status={leg.status} isChanged={leg.isChanged} compact />
                   </div>
                   <OddsValue odds={leg.odds} size="md" className="shrink-0" />
                 </div>
+                <OddsSourceNote quote={leg.oddsQuote} timezone={timezone} now={now} />
               </div>
 
               <IoChevronForward

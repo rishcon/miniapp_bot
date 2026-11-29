@@ -13,6 +13,39 @@ export type PredictionStatus =
   | 'cancelled'
   | 'insufficient_data';
 
+/**
+ * Готовность анализа. Факт изменения хранится отдельно (isChanged),
+ * чтобы «изменён» не скрывал «ожидает повторной проверки».
+ * Значение 'changed' в PredictionStatus оставлено только для подписи.
+ */
+export type ReadinessStatus = Exclude<PredictionStatus, 'changed'>;
+
+export type CompetitionKind =
+  | 'league'
+  | 'cup'
+  | 'international_club'
+  | 'national_team'
+  | 'tour';
+
+/** Элемент каталога соревнований. Фильтрация идёт по id, а не по названию. */
+export interface Competition {
+  id: string;
+  sport: SportId;
+  name: string;
+  country: string;
+  countryCode?: string;
+  gender: GenderCategory;
+  kind: CompetitionKind;
+  enabled: boolean;
+}
+
+/** Котировка с указанием происхождения: без этого коэффициент не показывается как актуальный. */
+export interface OddsQuote {
+  bookmaker: string;
+  source: string;
+  fetchedAt: string; // ISO 8601 UTC
+}
+
 export type PredictionOutcomeType =
   | 'win'
   | 'handicap'
@@ -110,6 +143,8 @@ export interface NewsItem {
   id: string;
   title: string;
   source: string;
+  /** Ссылка на конкретную публикацию, а не на главную страницу сайта. */
+  url?: string;
   publishedAt: string;
   summary: string;
   kind: 'news' | 'interview';
@@ -126,6 +161,7 @@ export interface OddsPoint {
   outcomeLabel: string;
   odds: number;
   source: string;
+  bookmaker?: string;
 }
 
 export interface OddsHistoryInfo {
@@ -225,7 +261,8 @@ export interface PredictionSnapshot {
   outcomeType: PredictionOutcomeType;
   gamePeriod: string;
   odds: number | null;
-  status: PredictionStatus;
+  status: ReadinessStatus;
+  isChanged?: boolean;
   generatedAt: string;
   reasoning: string;
   limitations: string;
@@ -260,7 +297,8 @@ export interface MatchPredictionSummary {
   gamePeriod: string;
   odds: number | null;
   calculatedProbabilityPct?: number | null;
-  status: PredictionStatus;
+  status: ReadinessStatus;
+  isChanged?: boolean;
   generatedAt: string;
   recheckScheduledAt?: string;
   reasoning: string;
@@ -275,6 +313,7 @@ export interface MatchItem {
   sport: SportId;
   country: string;
   countryCode?: string;
+  competitionId: string;
   tournament: string;
   leagueLogoUrl?: string;
   round: string;
@@ -296,7 +335,7 @@ export interface MatchItem {
   city: string;
   status: MatchScheduleStatus;
   score?: string;
-  predictionStatus: PredictionStatus;
+  predictionStatus: ReadinessStatus;
   prediction: MatchPredictionSummary;
   analyticsAvailable: boolean;
   standings: StandingRow[];
@@ -338,6 +377,7 @@ export interface ExpressLeg {
   sport: SportId;
   country: string;
   countryCode?: string;
+  competitionId: string;
   tournament: string;
   leagueLogoUrl?: string;
   participantA: string;
@@ -353,8 +393,10 @@ export interface ExpressLeg {
   outcomeType: PredictionOutcomeType;
   gamePeriod: string;
   odds: number;
+  oddsQuote?: OddsQuote;
   calculatedProbabilityPct?: number | null;
-  status: PredictionStatus;
+  status: ReadinessStatus;
+  isChanged?: boolean;
 }
 
 export interface ExpressPrediction {
@@ -363,7 +405,8 @@ export interface ExpressPrediction {
   date: string; // YYYY-MM-DD
   totalOdds: number;
   calculatedProbabilityPct?: number | null;
-  status: PredictionStatus;
+  status: ReadinessStatus;
+  isChanged: boolean;
   lastUpdatedIso: string;
   recheckScheduledIso: string;
   summaryNote: string;
@@ -379,6 +422,7 @@ export interface ExpressHistoryLeg {
   matchId?: string;
   sport: SportId;
   countryCode?: string;
+  competitionId: string;
   tournament: string;
   leagueLogoUrl?: string;
   participantA: string;
@@ -409,6 +453,7 @@ export interface EventHistoryItem {
   matchId?: string;
   sport: SportId;
   countryCode?: string;
+  competitionId: string;
   tournament: string;
   leagueLogoUrl?: string;
   date: string; // YYYY-MM-DD
@@ -437,7 +482,8 @@ export interface DataSourceHealth {
 
 export interface UserSettings {
   selectedSports: SportId[];
-  selectedTournaments: string[];
+  /** Идентификаторы соревнований из каталога (Competition.id). */
+  selectedCompetitionIds: string[];
   notifications: {
     preliminaryReady: boolean;
     recheckReady: boolean;
@@ -452,7 +498,7 @@ export interface UserSettings {
 
 export interface MatchFilters {
   sport: SportId | 'all';
-  tournament: string | 'all';
+  competitionId: string | 'all';
   date: string | 'all';
 }
 
