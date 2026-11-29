@@ -11,7 +11,8 @@
     "test": "tsx --test src/utils/analyticsLogic.test.ts src/utils/settingsStorage.test.ts",
     "clean": "rm -rf dist",
     "deploy": "bash scripts/deploy-pages.sh",
-    "export:demo": "tsx scripts/export-demo-data.ts"
+    "export:demo": "tsx scripts/export-demo-data.ts",
+    "tunnel": "bash scripts/tunnel.sh"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

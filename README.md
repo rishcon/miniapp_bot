@@ -88,3 +88,13 @@ Docker: `docker compose -f deploy/docker-compose.yml --env-file backend/.env up 
 ```
 
 Сохраняются только матчи включённых турниров каталога; привязка турниров к лигам поставщика — `app/services/provider_mapping.py`, результат — [docs/coverage.md](docs/coverage.md). Каждый запуск пишется в таблицу `sync_runs` (статус, ошибки, остаток квоты). Резерв квоты (`API_SPORTS_RESERVE`) синхронизация не расходует.
+
+### Временный доступ из Telegram (туннель)
+
+Пока нет VPS, backend с этого компьютера можно открыть для Mini App через Cloudflare Quick Tunnel (`cloudflared` в `%USERPROFILE%\tools`):
+
+```bash
+npm run tunnel     # backend (ENV=demo) + туннель + сборка frontend на адрес туннеля + публикация
+```
+
+Работает, пока открыто окно и включён компьютер; адрес меняется при каждом запуске. После остановки вернуть демо-сборку: `npm run deploy`.
