@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Для GitHub Pages сайт живёт в подпапке репозитория (/miniapp_bot/).
+    // Значение задаётся в workflow через VITE_BASE; локально — корень.
+    base: process.env.VITE_BASE || '/',
     plugins: [
       react(),
       tailwindcss(),

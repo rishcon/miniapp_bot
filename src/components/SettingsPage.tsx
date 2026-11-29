@@ -372,6 +372,7 @@ export function SettingsPage({
       <div className="page-enter pb-4 space-y-4">
         <SubPageHeader title="Источники данных" onBack={() => setSubSection('root')} />
         <div className="px-4 space-y-6">
+          {import.meta.env.DEV && (
           <div className="space-y-2">
             <p className="px-1 text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">
               Режим работы
@@ -442,6 +443,7 @@ export function SettingsPage({
               </div>
             </div>
           </div>
+          )}
 
           <div className="space-y-2">
             <p className="px-1 text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">

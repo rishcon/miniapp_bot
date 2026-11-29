@@ -70,7 +70,7 @@ function loadSavedSettings(): UserSettings {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_USER_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<UserSettings>;
-    return {
+    const merged: UserSettings = {
       ...DEFAULT_USER_SETTINGS,
       ...parsed,
       notifications: {
@@ -78,6 +78,13 @@ function loadSavedSettings(): UserSettings {
         ...(parsed.notifications ?? {}),
       },
     };
+    // Публичная сборка работает только в демо-режиме: сервера ещё нет,
+    // а адрес API не должен задаваться пользователем.
+    if (!import.meta.env.DEV) {
+      merged.dataMode = DEFAULT_USER_SETTINGS.dataMode;
+      merged.apiBaseUrl = DEFAULT_USER_SETTINGS.apiBaseUrl;
+    }
+    return merged;
   } catch {
     return DEFAULT_USER_SETTINGS;
   }
