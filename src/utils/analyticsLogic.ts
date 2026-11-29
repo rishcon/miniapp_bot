@@ -44,6 +44,7 @@ export const MATCH_STATUS_LABELS: Record<MatchScheduleStatus, string> = {
   live: 'Идёт',
   finished: 'Завершён',
   postponed: 'Перенесён',
+  cancelled: 'Отменён',
 };
 
 export const PREDICTION_STATUS_LABELS: Record<PredictionStatus, string> = {

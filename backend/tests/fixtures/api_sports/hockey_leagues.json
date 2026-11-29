@@ -1,0 +1,168 @@
+{
+ "get": "leagues",
+ "parameters": [],
+ "errors": [],
+ "results": 5,
+ "response": [
+  {
+   "id": 35,
+   "name": "KHL",
+   "type": "League",
+   "logo": "https://media.api-sports.io/hockey/leagues/35.png",
+   "country": {
+    "id": 21,
+    "name": "Russia",
+    "code": "RU",
+    "flag": "https://media.api-sports.io/flags/ru.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-03",
+     "end": "2025-05-21"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-09-05",
+     "end": "2026-05-21"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-09-05",
+     "end": "2027-03-20"
+    }
+   ]
+  },
+  {
+   "id": 58,
+   "name": "AHL",
+   "type": "League",
+   "logo": "https://media.api-sports.io/hockey/leagues/58.png",
+   "country": {
+    "id": 31,
+    "name": "USA",
+    "code": "US",
+    "flag": "https://media.api-sports.io/flags/us.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-01",
+     "end": "2025-06-23"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-01",
+     "end": "2026-06-19"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-02",
+     "end": "2027-04-11"
+    }
+   ]
+  },
+  {
+   "id": 57,
+   "name": "NHL",
+   "type": "League",
+   "logo": "https://media.api-sports.io/hockey/leagues/57.png",
+   "country": {
+    "id": 31,
+    "name": "USA",
+    "code": "US",
+    "flag": "https://media.api-sports.io/flags/us.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-21",
+     "end": "2025-06-18"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-09-20",
+     "end": "2026-06-15"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-09-19",
+     "end": "2027-04-11"
+    }
+   ]
+  },
+  {
+   "id": 131,
+   "name": "Olympic Games",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/hockey/leagues/131.png",
+   "country": {
+    "id": 34,
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2018,
+     "current": false,
+     "start": "2015-11-05",
+     "end": "2018-02-25"
+    },
+    {
+     "season": 2022,
+     "current": false,
+     "start": "2019-11-07",
+     "end": "2022-02-20"
+    },
+    {
+     "season": 2026,
+     "current": false,
+     "start": "2023-12-14",
+     "end": "2026-02-22"
+    }
+   ]
+  },
+  {
+   "id": 111,
+   "name": "World Championship",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/hockey/leagues/111.png",
+   "country": {
+    "id": 34,
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-05-09",
+     "end": "2025-05-25"
+    },
+    {
+     "season": 2026,
+     "current": false,
+     "start": "2026-05-15",
+     "end": "2026-05-31"
+    },
+    {
+     "season": 2027,
+     "current": false,
+     "start": "2027-05-14",
+     "end": "2027-05-14"
+    }
+   ]
+  }
+ ]
+}

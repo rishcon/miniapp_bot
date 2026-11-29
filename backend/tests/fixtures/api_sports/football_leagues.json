@@ -1,0 +1,2199 @@
+{
+ "get": "leagues",
+ "parameters": [],
+ "errors": [],
+ "results": 27,
+ "paging": {
+  "current": 1,
+  "total": 1
+ },
+ "response": [
+  {
+   "league": {
+    "id": 4,
+    "name": "Euro Championship",
+    "type": "Cup",
+    "logo": "https://media.api-sports.io/football/leagues/4.png"
+   },
+   "country": {
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "year": 2016,
+     "start": "2016-06-10",
+     "end": "2016-07-10",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2020,
+     "start": "2019-03-21",
+     "end": "2021-07-11",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2024,
+     "start": "2024-06-14",
+     "end": "2024-07-14",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 62,
+    "name": "Ligue 2",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/62.png"
+   },
+   "country": {
+    "name": "France",
+    "code": "FR",
+    "flag": "https://media.api-sports.io/flags/fr.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-16",
+     "end": "2025-05-25",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-09",
+     "end": "2026-05-24",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-08",
+     "end": "2027-05-22",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 61,
+    "name": "Ligue 1",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/61.png"
+   },
+   "country": {
+    "name": "France",
+    "code": "FR",
+    "flag": "https://media.api-sports.io/flags/fr.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-16",
+     "end": "2025-05-29",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-15",
+     "end": "2026-05-29",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-21",
+     "end": "2027-05-29",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 39,
+    "name": "Premier League",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/39.png"
+   },
+   "country": {
+    "name": "England",
+    "code": "GB-ENG",
+    "flag": "https://media.api-sports.io/flags/gb-eng.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-16",
+     "end": "2025-05-25",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-15",
+     "end": "2026-05-24",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-21",
+     "end": "2027-05-30",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 78,
+    "name": "Bundesliga",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/78.png"
+   },
+   "country": {
+    "name": "Germany",
+    "code": "DE",
+    "flag": "https://media.api-sports.io/flags/de.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-23",
+     "end": "2025-05-26",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-22",
+     "end": "2026-05-25",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-28",
+     "end": "2027-05-22",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 135,
+    "name": "Serie A",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/135.png"
+   },
+   "country": {
+    "name": "Italy",
+    "code": "IT",
+    "flag": "https://media.api-sports.io/flags/it.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-17",
+     "end": "2025-05-25",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-23",
+     "end": "2026-05-24",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-22",
+     "end": "2027-05-30",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 88,
+    "name": "Eredivisie",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/88.png"
+   },
+   "country": {
+    "name": "Netherlands",
+    "code": "NL",
+    "flag": "https://media.api-sports.io/flags/nl.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-09",
+     "end": "2025-06-01",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-08",
+     "end": "2026-05-24",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-07",
+     "end": "2027-05-23",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 94,
+    "name": "Primeira Liga",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/94.png"
+   },
+   "country": {
+    "name": "Portugal",
+    "code": "PT",
+    "flag": "https://media.api-sports.io/flags/pt.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-09",
+     "end": "2025-06-01",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-08",
+     "end": "2026-05-28",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-07",
+     "end": "2027-05-16",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 140,
+    "name": "La Liga",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/140.png"
+   },
+   "country": {
+    "name": "Spain",
+    "code": "ES",
+    "flag": "https://media.api-sports.io/flags/es.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-15",
+     "end": "2025-05-25",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-15",
+     "end": "2026-05-24",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-15",
+     "end": "2027-05-30",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 1,
+    "name": "World Cup",
+    "type": "Cup",
+    "logo": "https://media.api-sports.io/football/leagues/1.png"
+   },
+   "country": {
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "year": 2018,
+     "start": "2018-06-14",
+     "end": "2018-07-15",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2022,
+     "start": "2022-11-20",
+     "end": "2022-12-18",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-06-11",
+     "end": "2026-07-19",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 7,
+    "name": "Asian Cup",
+    "type": "Cup",
+    "logo": "https://media.api-sports.io/football/leagues/7.png"
+   },
+   "country": {
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "year": 2019,
+     "start": "2019-01-05",
+     "end": "2019-02-01",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": false
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2023,
+     "start": "2024-01-12",
+     "end": "2024-02-10",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2027,
+     "start": "2027-01-07",
+     "end": "2027-01-20",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": false,
+       "lineups": false,
+       "statistics_fixtures": false,
+       "statistics_players": false
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 40,
+    "name": "Championship",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/40.png"
+   },
+   "country": {
+    "name": "England",
+    "code": "GB-ENG",
+    "flag": "https://media.api-sports.io/flags/gb-eng.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-09",
+     "end": "2025-05-23",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-08",
+     "end": "2026-05-23",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-14",
+     "end": "2027-05-01",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 41,
+    "name": "League One",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/41.png"
+   },
+   "country": {
+    "name": "England",
+    "code": "GB-ENG",
+    "flag": "https://media.api-sports.io/flags/gb-eng.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-09",
+     "end": "2025-05-25",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-01",
+     "end": "2026-05-24",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-15",
+     "end": "2027-05-08",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 203,
+    "name": "Süper Lig",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/203.png"
+   },
+   "country": {
+    "name": "Turkey",
+    "code": "TR",
+    "flag": "https://media.api-sports.io/flags/tr.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-09",
+     "end": "2025-06-01",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-08",
+     "end": "2026-05-17",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-14",
+     "end": "2027-05-23",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 79,
+    "name": "2. Bundesliga",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/79.png"
+   },
+   "country": {
+    "name": "Germany",
+    "code": "DE",
+    "flag": "https://media.api-sports.io/flags/de.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-02",
+     "end": "2025-05-27",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-01",
+     "end": "2026-05-26",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-07",
+     "end": "2027-05-23",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 2,
+    "name": "UEFA Champions League",
+    "type": "Cup",
+    "logo": "https://media.api-sports.io/football/leagues/2.png"
+   },
+   "country": {
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-07-09",
+     "end": "2025-05-31",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-07-08",
+     "end": "2026-05-30",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-07-07",
+     "end": "2027-01-27",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 253,
+    "name": "Major League Soccer",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/253.png"
+   },
+   "country": {
+    "name": "USA",
+    "code": "US",
+    "flag": "https://media.api-sports.io/flags/us.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-02-22",
+     "end": "2024-12-07",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-02-22",
+     "end": "2025-12-06",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-02-21",
+     "end": "2026-11-29",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 3,
+    "name": "UEFA Europa League",
+    "type": "Cup",
+    "logo": "https://media.api-sports.io/football/leagues/3.png"
+   },
+   "country": {
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-07-11",
+     "end": "2025-05-21",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-07-10",
+     "end": "2026-05-20",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-07-09",
+     "end": "2027-01-28",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 6,
+    "name": "Africa Cup of Nations",
+    "type": "Cup",
+    "logo": "https://media.api-sports.io/football/leagues/6.png"
+   },
+   "country": {
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "year": 2021,
+     "start": "2022-01-09",
+     "end": "2022-02-06",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2023,
+     "start": "2024-01-13",
+     "end": "2024-02-11",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-12-21",
+     "end": "2026-01-18",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 9,
+    "name": "Copa America",
+    "type": "Cup",
+    "logo": "https://media.api-sports.io/football/leagues/9.png"
+   },
+   "country": {
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "year": 2019,
+     "start": "2019-06-15",
+     "end": "2019-07-07",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2021,
+     "start": "2021-06-13",
+     "end": "2021-07-11",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2024,
+     "start": "2024-06-21",
+     "end": "2024-07-15",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 141,
+    "name": "Segunda División",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/141.png"
+   },
+   "country": {
+    "name": "Spain",
+    "code": "ES",
+    "flag": "https://media.api-sports.io/flags/es.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-15",
+     "end": "2025-06-21",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-15",
+     "end": "2026-06-20",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-14",
+     "end": "2027-06-06",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 136,
+    "name": "Serie B",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/136.png"
+   },
+   "country": {
+    "name": "Italy",
+    "code": "IT",
+    "flag": "https://media.api-sports.io/flags/it.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-16",
+     "end": "2025-06-20",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-22",
+     "end": "2026-05-29",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-21",
+     "end": "2027-05-14",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 207,
+    "name": "Super League",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/207.png"
+   },
+   "country": {
+    "name": "Switzerland",
+    "code": "CH",
+    "flag": "https://media.api-sports.io/flags/ch.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-07-20",
+     "end": "2025-05-30",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-07-25",
+     "end": "2026-05-21",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-07-25",
+     "end": "2027-02-07",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 235,
+    "name": "Premier League",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/235.png"
+   },
+   "country": {
+    "name": "Russia",
+    "code": "RU",
+    "flag": "https://media.api-sports.io/flags/ru.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-07-20",
+     "end": "2025-05-31",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-07-18",
+     "end": "2026-05-23",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-07-25",
+     "end": "2027-05-29",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 307,
+    "name": "Pro League",
+    "type": "League",
+    "logo": "https://media.api-sports.io/football/leagues/307.png"
+   },
+   "country": {
+    "name": "Saudi-Arabia",
+    "code": "SA",
+    "flag": "https://media.api-sports.io/flags/sa.svg"
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-08-22",
+     "end": "2025-05-26",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-08-28",
+     "end": "2026-05-21",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-08-13",
+     "end": "2027-05-29",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 5,
+    "name": "UEFA Nations League",
+    "type": "Cup",
+    "logo": "https://media.api-sports.io/football/leagues/5.png"
+   },
+   "country": {
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "year": 2022,
+     "start": "2022-06-01",
+     "end": "2024-03-24",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2024,
+     "start": "2024-09-05",
+     "end": "2026-03-31",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-09-24",
+     "end": "2027-03-30",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "league": {
+    "id": 848,
+    "name": "UEFA Europa Conference League",
+    "type": "Cup",
+    "logo": "https://media.api-sports.io/football/leagues/848.png"
+   },
+   "country": {
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "year": 2024,
+     "start": "2024-07-10",
+     "end": "2025-05-28",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2025,
+     "start": "2025-07-08",
+     "end": "2026-05-27",
+     "current": false,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": true,
+      "predictions": true,
+      "odds": false
+     }
+    },
+    {
+     "year": 2026,
+     "start": "2026-07-07",
+     "end": "2026-12-17",
+     "current": true,
+     "coverage": {
+      "fixtures": {
+       "events": true,
+       "lineups": true,
+       "statistics_fixtures": true,
+       "statistics_players": true
+      },
+      "standings": true,
+      "players": true,
+      "top_scorers": true,
+      "top_assists": true,
+      "top_cards": true,
+      "injuries": false,
+      "predictions": true,
+      "odds": true
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -3,6 +3,7 @@ import { triggerHaptic } from '../../services/telegram';
 import { MatchItem } from '../../types/analytics';
 import {
   formatDisplayDate,
+  MATCH_STATUS_LABELS,
   formatTimeInTimezone,
 } from '../../utils/analyticsLogic';
 import {
@@ -101,7 +102,14 @@ export function MatchRow({
         </div>
 
         <div className="pt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <PredictionStatusLabel status={match.predictionStatus} isChanged={match.prediction.isChanged} compact />
+          {match.analyticsAvailable || match.status === 'upcoming' ? (
+            <PredictionStatusLabel status={match.predictionStatus} isChanged={match.prediction.isChanged} compact />
+          ) : (
+            // Сыгранный/отменённый матч без анализа: показываем статус матча, а не «ожидает анализа»
+            <span className="text-[12px] font-medium text-[#6E6E73] dark:text-[#8E8E93]">
+              {MATCH_STATUS_LABELS[match.status]}
+            </span>
+          )}
         </div>
       </div>
 

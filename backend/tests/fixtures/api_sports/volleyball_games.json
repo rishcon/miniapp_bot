@@ -1,0 +1,326 @@
+{
+ "get": "games",
+ "parameters": {
+  "date": "2026-11-29",
+  "timezone": "UTC"
+ },
+ "errors": [],
+ "results": 5,
+ "response": [
+  {
+   "id": 214865,
+   "date": "2026-11-29T00:00:00+00:00",
+   "time": "00:00",
+   "timestamp": 1795910400,
+   "timezone": "UTC",
+   "week": "7",
+   "status": {
+    "long": "Finished",
+    "short": "FT"
+   },
+   "country": {
+    "id": 1,
+    "name": "Argentina",
+    "code": "AR",
+    "flag": "https://media.api-sports.io/flags/ar.svg"
+   },
+   "league": {
+    "id": 4,
+    "name": "LVA",
+    "type": "League",
+    "logo": "https://media.api-sports.io/volley/leagues/4.png",
+    "season": 2026
+   },
+   "teams": {
+    "home": {
+     "id": 3975,
+     "name": "Velez Sarsfield",
+     "logo": "https://media.api-sports.io/volley/teams/3975.png"
+    },
+    "away": {
+     "id": 4391,
+     "name": "Sonder Rosario",
+     "logo": "https://media.api-sports.io/volley/teams/4391.png"
+    }
+   },
+   "scores": {
+    "home": 2,
+    "away": 3
+   },
+   "periods": {
+    "first": {
+     "home": 27,
+     "away": 25
+    },
+    "second": {
+     "home": 25,
+     "away": 18
+    },
+    "third": {
+     "home": 25,
+     "away": 27
+    },
+    "fourth": {
+     "home": 20,
+     "away": 25
+    },
+    "fifth": {
+     "home": 13,
+     "away": 15
+    }
+   }
+  },
+  {
+   "id": 212005,
+   "date": "2026-11-29T08:30:00+00:00",
+   "time": "08:30",
+   "timestamp": 1795941000,
+   "timezone": "UTC",
+   "week": "10",
+   "status": {
+    "long": "Set 1",
+    "short": "S1"
+   },
+   "country": {
+    "id": 39,
+    "name": "Russia",
+    "code": "RU",
+    "flag": "https://media.api-sports.io/flags/ru.svg"
+   },
+   "league": {
+    "id": 132,
+    "name": "Superleague",
+    "type": "League",
+    "logo": "https://media.api-sports.io/volley/leagues/132.png",
+    "season": 2026
+   },
+   "teams": {
+    "home": {
+     "id": 1039,
+     "name": "Krasnoyarsk",
+     "logo": "https://media.api-sports.io/volley/teams/1039.png"
+    },
+    "away": {
+     "id": 1047,
+     "name": "Zenit St. Petersburg",
+     "logo": "https://media.api-sports.io/volley/teams/1047.png"
+    }
+   },
+   "scores": {
+    "home": 0,
+    "away": 0
+   },
+   "periods": {
+    "first": {
+     "home": 22,
+     "away": 15
+    },
+    "second": {
+     "home": null,
+     "away": null
+    },
+    "third": {
+     "home": null,
+     "away": null
+    },
+    "fourth": {
+     "home": null,
+     "away": null
+    },
+    "fifth": {
+     "home": null,
+     "away": null
+    }
+   }
+  },
+  {
+   "id": 217708,
+   "date": "2026-11-29T10:00:00+00:00",
+   "time": "10:00",
+   "timestamp": 1795946400,
+   "timezone": "UTC",
+   "week": "11",
+   "status": {
+    "long": "Not Started",
+    "short": "NS"
+   },
+   "country": {
+    "id": 49,
+    "name": "Turkey",
+    "code": "TR",
+    "flag": "https://media.api-sports.io/flags/tr.svg"
+   },
+   "league": {
+    "id": 174,
+    "name": "Sultanlar Ligi Women",
+    "type": "League",
+    "logo": "https://media.api-sports.io/volley/leagues/174.png",
+    "season": 2026
+   },
+   "teams": {
+    "home": {
+     "id": 1293,
+     "name": "Fenerbahce W",
+     "logo": "https://media.api-sports.io/volley/teams/1293.png"
+    },
+    "away": {
+     "id": 1296,
+     "name": "Ilbank W",
+     "logo": "https://media.api-sports.io/volley/teams/1296.png"
+    }
+   },
+   "scores": {
+    "home": null,
+    "away": null
+   },
+   "periods": {
+    "first": {
+     "home": null,
+     "away": null
+    },
+    "second": {
+     "home": null,
+     "away": null
+    },
+    "third": {
+     "home": null,
+     "away": null
+    },
+    "fourth": {
+     "home": null,
+     "away": null
+    },
+    "fifth": {
+     "home": null,
+     "away": null
+    }
+   }
+  },
+  {
+   "id": 218699,
+   "date": "2026-11-29T00:00:00+00:00",
+   "time": "00:00",
+   "timestamp": 1795910400,
+   "timezone": "UTC",
+   "week": "7",
+   "status": {
+    "long": "Finished",
+    "short": "FT"
+   },
+   "country": {
+    "id": 33,
+    "name": "Peru",
+    "code": "PE",
+    "flag": "https://media.api-sports.io/flags/pe.svg"
+   },
+   "league": {
+    "id": 110,
+    "name": "LNSV Women",
+    "type": "League",
+    "logo": "https://media.api-sports.io/volley/leagues/110.png",
+    "season": 2026
+   },
+   "teams": {
+    "home": {
+     "id": 887,
+     "name": "San Martin de Porres W",
+     "logo": "https://media.api-sports.io/volley/teams/887.png"
+    },
+    "away": {
+     "id": 3999,
+     "name": "Atenea W",
+     "logo": "https://media.api-sports.io/volley/teams/3999.png"
+    }
+   },
+   "scores": {
+    "home": 3,
+    "away": 0
+   },
+   "periods": {
+    "first": {
+     "home": 25,
+     "away": 16
+    },
+    "second": {
+     "home": 25,
+     "away": 17
+    },
+    "third": {
+     "home": 25,
+     "away": 18
+    },
+    "fourth": {
+     "home": null,
+     "away": null
+    },
+    "fifth": {
+     "home": null,
+     "away": null
+    }
+   }
+  },
+  {
+   "id": 218457,
+   "date": "2026-11-29T07:00:00+00:00",
+   "time": "07:00",
+   "timestamp": 1795935600,
+   "timezone": "UTC",
+   "week": null,
+   "status": {
+    "long": "Finished",
+    "short": "FT"
+   },
+   "country": {
+    "id": 10,
+    "name": "China",
+    "code": "CN",
+    "flag": "https://media.api-sports.io/flags/cn.svg"
+   },
+   "league": {
+    "id": 32,
+    "name": "CVL",
+    "type": "League",
+    "logo": "https://media.api-sports.io/volley/leagues/32.png",
+    "season": 2026
+   },
+   "teams": {
+    "home": {
+     "id": 218,
+     "name": "Beijing",
+     "logo": "https://media.api-sports.io/volley/teams/218.png"
+    },
+    "away": {
+     "id": 229,
+     "name": "Tianjin",
+     "logo": "https://media.api-sports.io/volley/teams/229.png"
+    }
+   },
+   "scores": {
+    "home": 1,
+    "away": 3
+   },
+   "periods": {
+    "first": {
+     "home": 17,
+     "away": 25
+    },
+    "second": {
+     "home": 25,
+     "away": 12
+    },
+    "third": {
+     "home": 21,
+     "away": 25
+    },
+    "fourth": {
+     "home": 15,
+     "away": 25
+    },
+    "fifth": {
+     "home": null,
+     "away": null
+    }
+   }
+  }
+ ]
+}

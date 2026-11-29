@@ -328,15 +328,17 @@ export function MatchDetailPage({
                   <OddsValue odds={prediction.odds} size="lg" />
                 </div>
 
-                <div className="text-[13px] text-[#6E6E73] dark:text-[#8E8E93]">
-                  {OUTCOME_TYPE_LABELS[prediction.outcomeType]} · {prediction.gamePeriod}
-                  {prediction.recheckScheduledAt
-                    ? ` · Следующая проверка в ${formatTimeInTimezone(
-                        prediction.recheckScheduledAt,
-                        settings.timezone,
-                      )}`
-                    : ''}
-                </div>
+                {match.analyticsAvailable && (
+                  <div className="text-[13px] text-[#6E6E73] dark:text-[#8E8E93]">
+                    {OUTCOME_TYPE_LABELS[prediction.outcomeType]} · {prediction.gamePeriod}
+                    {prediction.recheckScheduledAt
+                      ? ` · Следующая проверка в ${formatTimeInTimezone(
+                          prediction.recheckScheduledAt,
+                          settings.timezone,
+                        )}`
+                      : ''}
+                  </div>
+                )}
 
                 <p className="text-[14px] text-[#111111] dark:text-[#E5E5EA] leading-relaxed">
                   {prediction.reasoning}

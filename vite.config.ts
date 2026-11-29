@@ -41,7 +41,12 @@ export default defineConfig(() => {
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // backend/ (в т. ч. файл SQLite, который меняется на каждом запросе) и docs/
+      // не относятся к frontend: без исключения Vite перезагружает страницу по кругу.
+      watch:
+        process.env.DISABLE_HMR === 'true'
+          ? null
+          : { ignored: ['**/backend/**', '**/docs/**', '**/scripts/**'] },
     },
   };
 });

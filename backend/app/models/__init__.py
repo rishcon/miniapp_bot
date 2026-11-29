@@ -170,6 +170,41 @@ class DataSource(Base):
     last_sync: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ProviderMatchLink(Base):
+    """Внешний ID матча у поставщика → наш матч (уникальность исключает дубли)."""
+
+    __tablename__ = "provider_match_links"
+    __table_args__ = (UniqueConstraint("provider", "sport", "external_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40))
+    sport: Mapped[str] = mapped_column(String(20))
+    external_id: Mapped[str] = mapped_column(String(40))
+    match_id: Mapped[str] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"), index=True)
+    source_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SyncRun(Base):
+    """Журнал синхронизаций: время, результат, ошибки, остаток квоты (раздел 12 ТЗ)."""
+
+    __tablename__ = "sync_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40), index=True)
+    sport: Mapped[str] = mapped_column(String(20))
+    kind: Mapped[str] = mapped_column(String(40))  # games_by_date | leagues
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(20), default="running")  # ok | partial | error | skipped
+    items_received: Mapped[int] = mapped_column(Integer, default=0)
+    items_saved: Mapped[int] = mapped_column(Integer, default=0)
+    requests_made: Mapped[int] = mapped_column(Integer, default=0)
+    quota_remaining: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(Text)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
 class NotificationOutbox(Base):
     """Очередь уведомлений бота. idempotency_key исключает дубли при перезапуске."""
 

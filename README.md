@@ -75,3 +75,16 @@ VITE_DATA_MODE=fastapi VITE_API_BASE_URL=http://localhost:8000 npm run dev
 Доступ: `/api/v1/auth/telegram` проверяет подпись `initData` и срок `auth_date`, пускает только `ALLOWED_TELEGRAM_IDS` и выдаёт сессию на `SESSION_TTL_SEC`. Список ID проверяется на каждом запросе. При `ENV=prod` демо-записи в ответы не попадают, а запуск без `BOT_TOKEN`/`SESSION_SECRET`/`ALLOWED_TELEGRAM_IDS` невозможен.
 
 Docker: `docker compose -f deploy/docker-compose.yml --env-file backend/.env up -d --build` (web + bot, БД в томе).
+
+### Данные API-Sports
+
+Ключ — `API_SPORTS_KEY` в `backend/.env` (dashboard.api-football.com → My Access). Бесплатный тариф: 100 запросов в сутки и 10 в минуту **на каждый вид спорта**; `/status` тоже расходует квоту. Тенниса у API-Sports нет.
+
+```bash
+.venv/Scripts/python -m app.cli sync                    # расписание и счёт за сегодня (UTC): 1 запрос на вид спорта
+.venv/Scripts/python -m app.cli sync --date 2026-11-30 --sport football
+.venv/Scripts/python -m app.cli coverage --refresh      # матрица покрытия → docs/coverage.md (1 запрос на вид спорта)
+.venv/Scripts/python -m app.cli quota                   # остаток квоты по журналу, без запросов
+```
+
+Сохраняются только матчи включённых турниров каталога; привязка турниров к лигам поставщика — `app/services/provider_mapping.py`, результат — [docs/coverage.md](docs/coverage.md). Каждый запуск пишется в таблицу `sync_runs` (статус, ошибки, остаток квоты). Резерв квоты (`API_SPORTS_RESERVE`) синхронизация не расходует.

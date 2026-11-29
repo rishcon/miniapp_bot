@@ -51,6 +51,7 @@ import { cacheSettings, loadStoredSettings } from './utils/settingsStorage';
 const MATCHES_DAYS_BACK = 1;
 const MATCHES_DAYS_AHEAD = 7;
 const HISTORY_DEFAULT_DAYS = 90;
+const MAX_MATCH_PAGES = 10;
 
 type LoadError = { code: ApiErrorCode; message: string };
 
@@ -253,18 +254,32 @@ export default function App() {
           cacheSettings(merged);
         }
       }
+      const loadMatchWindow = async (): Promise<MatchItem[]> => {
+        // Окно расписания постранично; ограничение страниц защищает от бесконечной выдачи
+        const all: MatchItem[] = [];
+        let cursor: string | null = null;
+        for (let page = 0; page < MAX_MATCH_PAGES; page += 1) {
+          const res = await sportiqApi.fetchMatches({
+            dateFrom: shiftIsoDate(currentTodayDate, -MATCHES_DAYS_BACK),
+            dateTo: shiftIsoDate(currentTodayDate, MATCHES_DAYS_AHEAD),
+            limit: 200,
+            cursor,
+          });
+          all.push(...res.items);
+          cursor = res.nextCursor;
+          if (!cursor) break;
+        }
+        return all;
+      };
       const [fetchedCatalog, fetchedMatches, fetchedSources, health] =
         await Promise.all([
           sportiqApi.fetchCatalog(),
-          sportiqApi.fetchMatches({
-            dateFrom: shiftIsoDate(currentTodayDate, -MATCHES_DAYS_BACK),
-            dateTo: shiftIsoDate(currentTodayDate, MATCHES_DAYS_AHEAD),
-          }),
+          loadMatchWindow(),
           sportiqApi.fetchDataSources(),
           sportiqApi.checkHealth(),
         ]);
       setCatalog(fetchedCatalog);
-      setMatches(fetchedMatches.items);
+      setMatches(fetchedMatches);
       setDataSources(fetchedSources);
       setApiHealth(health);
     } catch (error) {

@@ -1,0 +1,1170 @@
+{
+ "get": "leagues",
+ "parameters": [],
+ "errors": [],
+ "results": 19,
+ "response": [
+  {
+   "id": 1,
+   "name": "NBL",
+   "type": "League",
+   "logo": "https://media.api-sports.io/basketball/leagues/1.png",
+   "country": {
+    "id": 1,
+    "name": "Australia",
+    "code": "AU",
+    "flag": "https://media.api-sports.io/flags/au.svg"
+   },
+   "seasons": [
+    {
+     "season": "2024-2025",
+     "start": "2024-09-19",
+     "end": "2025-03-23",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2025-2026",
+     "start": "2025-09-18",
+     "end": "2026-04-05",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2026-2027",
+     "start": "2026-09-19",
+     "end": "2027-02-14",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "NBL W",
+   "type": "League",
+   "logo": "https://media.api-sports.io/basketball/leagues/3.png",
+   "country": {
+    "id": 1,
+    "name": "Australia",
+    "code": "AU",
+    "flag": "https://media.api-sports.io/flags/au.svg"
+   },
+   "seasons": [
+    {
+     "season": "2024-2025",
+     "start": "2024-10-30",
+     "end": "2025-03-09",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2025-2026",
+     "start": "2025-10-18",
+     "end": "2026-03-01",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2026-2027",
+     "start": "2026-10-15",
+     "end": "2027-01-31",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 202,
+   "name": "Champions League",
+   "type": "cup",
+   "logo": "https://media.api-sports.io/basketball/leagues/202.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": " ",
+    "flag": "https://media.api-sports.io/flags/ .svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "start": "2024-09-17",
+     "end": "2025-05-11",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": 2025,
+     "start": "2025-09-19",
+     "end": "2026-05-09",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": 2026,
+     "start": "2026-09-14",
+     "end": "2026-12-23",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 194,
+   "name": "Eurocup",
+   "type": "cup",
+   "logo": "https://media.api-sports.io/basketball/leagues/194.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": " ",
+    "flag": "https://media.api-sports.io/flags/ .svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "start": "2024-09-24",
+     "end": "2025-04-11",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": 2025,
+     "start": "2025-09-30",
+     "end": "2026-04-28",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": 2026,
+     "start": "2026-09-29",
+     "end": "2027-01-13",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 120,
+   "name": "Euroleague",
+   "type": "cup",
+   "logo": "https://media.api-sports.io/basketball/leagues/120.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "start": "2024-10-03",
+     "end": "2025-05-25",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": 2025,
+     "start": "2025-09-30",
+     "end": "2026-05-24",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": 2026,
+     "start": "2026-09-24",
+     "end": "2027-04-16",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 359,
+   "name": "Euroleague Women",
+   "type": "cup",
+   "logo": "https://media.api-sports.io/basketball/leagues/359.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": " ",
+    "flag": "https://media.api-sports.io/flags/ .svg"
+   },
+   "seasons": [
+    {
+     "season": "2024-2025",
+     "start": "2024-09-17",
+     "end": "2025-04-13",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2025-2026",
+     "start": "2025-09-17",
+     "end": "2026-04-19",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2026-2027",
+     "start": "2026-09-23",
+     "end": "2026-12-02",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "name": "LFB W",
+   "type": "League",
+   "logo": "https://media.api-sports.io/basketball/leagues/10.png",
+   "country": {
+    "id": 4,
+    "name": "France",
+    "code": "FR",
+    "flag": "https://media.api-sports.io/flags/fr.svg"
+   },
+   "seasons": [
+    {
+     "season": "2024-2025",
+     "start": "2024-09-28",
+     "end": "2025-05-16",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2025-2026",
+     "start": "2025-10-01",
+     "end": "2026-05-17",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2026-2027",
+     "start": "2026-09-26",
+     "end": "2027-03-21",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "LNB",
+   "type": "League",
+   "logo": "https://media.api-sports.io/basketball/leagues/2.png",
+   "country": {
+    "id": 4,
+    "name": "France",
+    "code": "FR",
+    "flag": "https://media.api-sports.io/flags/fr.svg"
+   },
+   "seasons": [
+    {
+     "season": "2024-2025",
+     "start": "2024-09-20",
+     "end": "2025-06-24",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2025-2026",
+     "start": "2025-09-26",
+     "end": "2026-06-23",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2026-2027",
+     "start": "2026-09-25",
+     "end": "2027-05-09",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 52,
+   "name": "Lega A",
+   "type": "League",
+   "logo": "https://media.api-sports.io/basketball/leagues/52.png",
+   "country": {
+    "id": 23,
+    "name": "Italy",
+    "code": "IT",
+    "flag": "https://media.api-sports.io/flags/it.svg"
+   },
+   "seasons": [
+    {
+     "season": "2024-2025",
+     "start": "2024-09-28",
+     "end": "2025-06-17",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2025-2026",
+     "start": "2025-10-04",
+     "end": "2026-06-18",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2026-2027",
+     "start": "2026-09-26",
+     "end": "2027-05-09",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 53,
+   "name": "Serie A1 W",
+   "type": "League",
+   "logo": "https://media.api-sports.io/basketball/leagues/53.png",
+   "country": {
+    "id": 23,
+    "name": "Italy",
+    "code": "IT",
+    "flag": "https://media.api-sports.io/flags/it.svg"
+   },
+   "seasons": [
+    {
+     "season": "2024-2025",
+     "start": "2024-09-28",
+     "end": "2025-05-13",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2025-2026",
+     "start": "2025-10-04",
+     "end": "2026-04-26",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2026-2027",
+     "start": "2026-10-03",
+     "end": "2027-03-14",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 117,
+   "name": "ACB",
+   "type": "League",
+   "logo": "https://media.api-sports.io/basketball/leagues/117.png",
+   "country": {
+    "id": 45,
+    "name": "Spain",
+    "code": "ES",
+    "flag": "https://media.api-sports.io/flags/es.svg"
+   },
+   "seasons": [
+    {
+     "season": "2024-2025",
+     "start": "2024-09-28",
+     "end": "2025-06-25",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2025-2026",
+     "start": "2025-10-04",
+     "end": "2026-06-24",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2026-2027",
+     "start": "2026-09-26",
+     "end": "2027-05-21",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 104,
+   "name": "Super Ligi",
+   "type": "League",
+   "logo": "https://media.api-sports.io/basketball/leagues/104.png",
+   "country": {
+    "id": 48,
+    "name": "Turkey",
+    "code": "TR",
+    "flag": "https://media.api-sports.io/flags/tr.svg"
+   },
+   "seasons": [
+    {
+     "season": "2024-2025",
+     "start": "2024-10-04",
+     "end": "2025-06-25",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": false,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2025-2026",
+     "start": "2025-09-26",
+     "end": "2026-06-19",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2026-2027",
+     "start": "2026-09-25",
+     "end": "2027-05-07",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "name": "NBA",
+   "type": "League",
+   "logo": "https://media.api-sports.io/basketball/leagues/12.png",
+   "country": {
+    "id": 5,
+    "name": "USA",
+    "code": "US",
+    "flag": "https://media.api-sports.io/flags/us.svg"
+   },
+   "seasons": [
+    {
+     "season": "2024-2025",
+     "start": "2024-10-04",
+     "end": "2025-06-23",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2025-2026",
+     "start": "2025-10-02",
+     "end": "2026-06-14",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": "2026-2027",
+     "start": "2026-10-03",
+     "end": "2027-04-12",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 282,
+   "name": "AmeriCup",
+   "type": "cup",
+   "logo": "https://media.api-sports.io/basketball/leagues/282.png",
+   "country": {
+    "id": 62,
+    "name": "World",
+    "code": " ",
+    "flag": "https://media.api-sports.io/flags/ .svg"
+   },
+   "seasons": [
+    {
+     "season": 2017,
+     "start": "2017-08-25",
+     "end": "2017-09-04",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": false,
+        "players": false
+       }
+      },
+      "standings": false,
+      "players": false,
+      "odds": false
+     }
+    },
+    {
+     "season": 2022,
+     "start": "2020-02-20",
+     "end": "2022-09-11",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": false,
+        "players": false
+       }
+      },
+      "standings": false,
+      "players": false,
+      "odds": false
+     }
+    },
+    {
+     "season": 2023,
+     "start": "2023-02-22",
+     "end": "2025-09-01",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 283,
+   "name": "AmeriCup Women",
+   "type": "cup",
+   "logo": "https://media.api-sports.io/basketball/leagues/283.png",
+   "country": {
+    "id": 62,
+    "name": "World",
+    "code": " ",
+    "flag": "https://media.api-sports.io/flags/ .svg"
+   },
+   "seasons": [
+    {
+     "season": 2021,
+     "start": "2021-06-11",
+     "end": "2021-06-20",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": false,
+        "players": false
+       }
+      },
+      "standings": false,
+      "players": false,
+      "odds": false
+     }
+    },
+    {
+     "season": 2023,
+     "start": "2023-07-01",
+     "end": "2023-07-10",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": 2025,
+     "start": "2025-06-28",
+     "end": "2025-07-07",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 192,
+   "name": "Olympic Games",
+   "type": "cup",
+   "logo": "https://media.api-sports.io/basketball/leagues/192.png",
+   "country": {
+    "id": 62,
+    "name": "World",
+    "code": " ",
+    "flag": "https://media.api-sports.io/flags/ .svg"
+   },
+   "seasons": [
+    {
+     "season": 2016,
+     "start": "2016-07-04",
+     "end": "2016-08-21",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": false,
+        "players": false
+       }
+      },
+      "standings": false,
+      "players": false,
+      "odds": false
+     }
+    },
+    {
+     "season": 2020,
+     "start": "2021-06-29",
+     "end": "2021-08-07",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": false,
+        "players": false
+       }
+      },
+      "standings": false,
+      "players": false,
+      "odds": false
+     }
+    },
+    {
+     "season": 2024,
+     "start": "2023-08-12",
+     "end": "2024-08-10",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 193,
+   "name": "Olympic Games Women",
+   "type": "cup",
+   "logo": "https://media.api-sports.io/basketball/leagues/193.png",
+   "country": {
+    "id": 62,
+    "name": "World",
+    "code": " ",
+    "flag": "https://media.api-sports.io/flags/ .svg"
+   },
+   "seasons": [
+    {
+     "season": 2020,
+     "start": "2020-02-06",
+     "end": "2021-08-08",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": false,
+        "players": false
+       }
+      },
+      "standings": false,
+      "players": false,
+      "odds": false
+     }
+    },
+    {
+     "season": 2024,
+     "start": "2023-11-09",
+     "end": "2024-08-11",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    },
+    {
+     "season": 2028,
+     "start": "2026-08-17",
+     "end": "2026-08-23",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 281,
+   "name": "World Cup",
+   "type": "cup",
+   "logo": "https://media.api-sports.io/basketball/leagues/281.png",
+   "country": {
+    "id": 62,
+    "name": "World",
+    "code": " ",
+    "flag": "https://media.api-sports.io/flags/ .svg"
+   },
+   "seasons": [
+    {
+     "season": 2019,
+     "start": "2017-08-02",
+     "end": "2019-09-15",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": false,
+        "players": false
+       }
+      },
+      "standings": false,
+      "players": false,
+      "odds": false
+     }
+    },
+    {
+     "season": 2023,
+     "start": "2020-02-20",
+     "end": "2023-09-10",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": false,
+        "players": false
+       }
+      },
+      "standings": true,
+      "players": false,
+      "odds": false
+     }
+    },
+    {
+     "season": 2027,
+     "start": "2024-02-22",
+     "end": "2027-03-01",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 284,
+   "name": "World Cup Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/basketball/leagues/284.png",
+   "country": {
+    "id": 62,
+    "name": "World",
+    "code": " ",
+    "flag": "https://media.api-sports.io/flags/ .svg"
+   },
+   "seasons": [
+    {
+     "season": 2022,
+     "start": "2022-02-10",
+     "end": "2022-10-01",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": false,
+        "players": false
+       }
+      },
+      "standings": true,
+      "players": false,
+      "odds": false
+     }
+    },
+    {
+     "season": 2026,
+     "start": "2024-08-19",
+     "end": "2026-09-13",
+     "coverage": {
+      "games": {
+       "statistics": {
+        "teams": true,
+        "players": true
+       }
+      },
+      "standings": true,
+      "players": true,
+      "odds": false
+     }
+    }
+   ]
+  }
+ ]
+}

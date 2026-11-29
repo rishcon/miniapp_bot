@@ -41,6 +41,13 @@ class Settings(BaseSettings):
 
     timezone_default: str = "Asia/Almaty"
 
+    # Поставщики данных. Ключи только на сервере.
+    api_sports_key: str = ""
+    # Дневной лимит запросов на каждый API (бесплатный тариф API-Sports — 100)
+    api_sports_daily_limit: int = 100
+    # Сколько запросов оставлять в резерве, не расходуя на синхронизацию
+    api_sports_reserve: int = 10
+
     @field_validator("allowed_telegram_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:

@@ -2,7 +2,7 @@ export type SportId = 'football' | 'hockey' | 'volleyball' | 'basketball' | 'ten
 
 export type GenderCategory = 'men' | 'women';
 
-export type MatchScheduleStatus = 'upcoming' | 'live' | 'finished' | 'postponed';
+export type MatchScheduleStatus = 'upcoming' | 'live' | 'finished' | 'postponed' | 'cancelled';
 
 export type PredictionStatus =
   | 'pending_analysis'

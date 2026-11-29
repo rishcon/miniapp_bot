@@ -1,0 +1,1186 @@
+{
+ "get": "leagues",
+ "parameters": [],
+ "errors": [],
+ "results": 37,
+ "response": [
+  {
+   "id": 3,
+   "name": "Liga Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/3.png",
+   "country": {
+    "id": 1,
+    "name": "Argentina",
+    "code": "AR",
+    "flag": "https://media.api-sports.io/flags/ar.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-01-19",
+     "end": "2024-04-22"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-01-18",
+     "end": "2025-04-17"
+    },
+    {
+     "season": 2026,
+     "current": false,
+     "start": "2026-01-17",
+     "end": "2026-04-19"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "LVA",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/4.png",
+   "country": {
+    "id": 1,
+    "name": "Argentina",
+    "code": "AR",
+    "flag": "https://media.api-sports.io/flags/ar.svg"
+   },
+   "seasons": [
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2024-11-14",
+     "end": "2025-04-16"
+    },
+    {
+     "season": 2026,
+     "current": false,
+     "start": "2025-11-06",
+     "end": "2026-04-13"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-29",
+     "end": "2027-02-15"
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "name": "SuperLiga",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/25.png",
+   "country": {
+    "id": 8,
+    "name": "Brazil",
+    "code": "BR",
+    "flag": "https://media.api-sports.io/flags/br.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-20",
+     "end": "2025-05-04"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-21",
+     "end": "2026-05-10"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-24",
+     "end": "2027-04-02"
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "name": "Superliga Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/24.png",
+   "country": {
+    "id": 8,
+    "name": "Brazil",
+    "code": "BR",
+    "flag": "https://media.api-sports.io/flags/br.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-16",
+     "end": "2025-05-01"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-20",
+     "end": "2026-05-03"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-17",
+     "end": "2027-03-22"
+    }
+   ]
+  },
+  {
+   "id": 255,
+   "name": "CEV Cup",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/255.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-08",
+     "end": "2025-04-09"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-11-12",
+     "end": "2026-04-22"
+    },
+    {
+     "season": 2026,
+     "current": false,
+     "start": "2026-12-08",
+     "end": "2027-01-05"
+    }
+   ]
+  },
+  {
+   "id": 256,
+   "name": "CEV Cup Women",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/256.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2022,
+     "current": false,
+     "start": "2022-12-13",
+     "end": "2023-04-12"
+    },
+    {
+     "season": 2023,
+     "current": false,
+     "start": "2023-11-07",
+     "end": "2024-03-20"
+    },
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-11-05",
+     "end": "2025-04-01"
+    }
+   ]
+  },
+  {
+   "id": 254,
+   "name": "Challenge Cup",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/254.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-20",
+     "end": "2025-03-19"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-11-11",
+     "end": "2026-04-01"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-11-10",
+     "end": "2027-01-05"
+    }
+   ]
+  },
+  {
+   "id": 257,
+   "name": "Challenge Cup Women",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/257.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-10",
+     "end": "2025-03-11"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-28",
+     "end": "2026-03-18"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-27",
+     "end": "2026-12-03"
+    }
+   ]
+  },
+  {
+   "id": 248,
+   "name": "Champions League",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/248.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-10",
+     "end": "2025-05-18"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-21",
+     "end": "2026-05-17"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-20",
+     "end": "2027-02-17"
+    }
+   ]
+  },
+  {
+   "id": 251,
+   "name": "Champions League Women",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/251.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-22",
+     "end": "2026-05-03"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-20",
+     "end": "2027-02-03"
+    }
+   ]
+  },
+  {
+   "id": 244,
+   "name": "European Championships",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/244.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2021,
+     "current": false,
+     "start": "2020-08-30",
+     "end": "2021-09-19"
+    },
+    {
+     "season": 2023,
+     "current": false,
+     "start": "2022-08-03",
+     "end": "2023-09-16"
+    },
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-08-17",
+     "end": "2026-09-26"
+    }
+   ]
+  },
+  {
+   "id": 245,
+   "name": "European Championships Women",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/245.png",
+   "country": {
+    "id": 55,
+    "name": "Europe",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2021,
+     "current": false,
+     "start": "2021-05-06",
+     "end": "2021-09-04"
+    },
+    {
+     "season": 2023,
+     "current": false,
+     "start": "2022-08-20",
+     "end": "2023-09-03"
+    },
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-08-17",
+     "end": "2026-09-06"
+    }
+   ]
+  },
+  {
+   "id": 63,
+   "name": "Ligue A",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/63.png",
+   "country": {
+    "id": 18,
+    "name": "France",
+    "code": "FR",
+    "flag": "https://media.api-sports.io/flags/fr.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-27",
+     "end": "2025-05-17"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-21",
+     "end": "2026-05-08"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-17",
+     "end": "2027-03-20"
+    }
+   ]
+  },
+  {
+   "id": 65,
+   "name": "Ligue A Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/65.png",
+   "country": {
+    "id": 18,
+    "name": "France",
+    "code": "FR",
+    "flag": "https://media.api-sports.io/flags/fr.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-28",
+     "end": "2025-05-03"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-11",
+     "end": "2026-05-01"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-03",
+     "end": "2027-03-13"
+    }
+   ]
+  },
+  {
+   "id": 66,
+   "name": "1. Bundesliga",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/66.png",
+   "country": {
+    "id": 19,
+    "name": "Germany",
+    "code": "DE",
+    "flag": "https://media.api-sports.io/flags/de.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-20",
+     "end": "2025-05-03"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-21",
+     "end": "2026-05-06"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-20",
+     "end": "2027-03-20"
+    }
+   ]
+  },
+  {
+   "id": 67,
+   "name": "1. Bundesliga Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/67.png",
+   "country": {
+    "id": 19,
+    "name": "Germany",
+    "code": "DE",
+    "flag": "https://media.api-sports.io/flags/de.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-28",
+     "end": "2025-04-26"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-10",
+     "end": "2026-04-22"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-10",
+     "end": "2027-03-13"
+    }
+   ]
+  },
+  {
+   "id": 89,
+   "name": "Serie A1 Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/89.png",
+   "country": {
+    "id": 25,
+    "name": "Italy",
+    "code": "IT",
+    "flag": "https://media.api-sports.io/flags/it.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-05",
+     "end": "2025-04-22"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-06",
+     "end": "2026-04-22"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-03",
+     "end": "2027-03-14"
+    }
+   ]
+  },
+  {
+   "id": 97,
+   "name": "SuperLega",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/97.png",
+   "country": {
+    "id": 25,
+    "name": "Italy",
+    "code": "IT",
+    "flag": "https://media.api-sports.io/flags/it.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-28",
+     "end": "2025-05-10"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-20",
+     "end": "2026-05-06"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-17",
+     "end": "2027-02-28"
+    }
+   ]
+  },
+  {
+   "id": 252,
+   "name": "SV.League",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/252.png",
+   "country": {
+    "id": 26,
+    "name": "Japan",
+    "code": "JP",
+    "flag": "https://media.api-sports.io/flags/jp.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-11",
+     "end": "2025-05-05"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-24",
+     "end": "2026-05-17"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-17",
+     "end": "2027-04-18"
+    }
+   ]
+  },
+  {
+   "id": 253,
+   "name": "SV.League Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/253.png",
+   "country": {
+    "id": 26,
+    "name": "Japan",
+    "code": "JP",
+    "flag": "https://media.api-sports.io/flags/jp.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-12",
+     "end": "2025-05-03"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-10",
+     "end": "2026-04-26"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-11-15",
+     "end": "2027-03-28"
+    }
+   ]
+  },
+  {
+   "id": 113,
+   "name": "PlusLiga",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/113.png",
+   "country": {
+    "id": 34,
+    "name": "Poland",
+    "code": "PL",
+    "flag": "https://media.api-sports.io/flags/pl.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-13",
+     "end": "2025-05-10"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-20",
+     "end": "2026-05-10"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-16",
+     "end": "2027-03-28"
+    }
+   ]
+  },
+  {
+   "id": 120,
+   "name": "TAURON Liga Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/120.png",
+   "country": {
+    "id": 34,
+    "name": "Poland",
+    "code": "PL",
+    "flag": "https://media.api-sports.io/flags/pl.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-26",
+     "end": "2025-04-22"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-09",
+     "end": "2026-04-29"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-02",
+     "end": "2027-03-14"
+    }
+   ]
+  },
+  {
+   "id": 132,
+   "name": "Superleague",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/132.png",
+   "country": {
+    "id": 39,
+    "name": "Russia",
+    "code": "RU",
+    "flag": "https://media.api-sports.io/flags/ru.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-04",
+     "end": "2025-04-22"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-18",
+     "end": "2026-05-20"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-16",
+     "end": "2027-03-16"
+    }
+   ]
+  },
+  {
+   "id": 133,
+   "name": "Superleague Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/133.png",
+   "country": {
+    "id": 39,
+    "name": "Russia",
+    "code": "RU",
+    "flag": "https://media.api-sports.io/flags/ru.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-09-14",
+     "end": "2025-04-19"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-04",
+     "end": "2026-05-20"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-03",
+     "end": "2027-03-15"
+    }
+   ]
+  },
+  {
+   "id": 151,
+   "name": "Volleyball League",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/151.png",
+   "country": {
+    "id": 43,
+    "name": "South-Korea",
+    "code": "KR",
+    "flag": "https://media.api-sports.io/flags/kr.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-19",
+     "end": "2025-04-05"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-20",
+     "end": "2026-04-10"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-31",
+     "end": "2027-04-02"
+    }
+   ]
+  },
+  {
+   "id": 152,
+   "name": "Volleyball League Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/152.png",
+   "country": {
+    "id": 43,
+    "name": "South-Korea",
+    "code": "KR",
+    "flag": "https://media.api-sports.io/flags/kr.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-19",
+     "end": "2025-04-08"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-18",
+     "end": "2026-04-05"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-31",
+     "end": "2027-04-02"
+    }
+   ]
+  },
+  {
+   "id": 155,
+   "name": "SuperLiga",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/155.png",
+   "country": {
+    "id": 44,
+    "name": "Spain",
+    "code": "ES",
+    "flag": "https://media.api-sports.io/flags/es.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-05",
+     "end": "2025-05-02"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-25",
+     "end": "2026-05-15"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-17",
+     "end": "2027-03-20"
+    }
+   ]
+  },
+  {
+   "id": 156,
+   "name": "Superliga Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/156.png",
+   "country": {
+    "id": 44,
+    "name": "Spain",
+    "code": "ES",
+    "flag": "https://media.api-sports.io/flags/es.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-05",
+     "end": "2025-05-04"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-09",
+     "end": "2026-05-03"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-03",
+     "end": "2027-03-20"
+    }
+   ]
+  },
+  {
+   "id": 172,
+   "name": "Efeler Ligi",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/172.png",
+   "country": {
+    "id": 49,
+    "name": "Turkey",
+    "code": "TR",
+    "flag": "https://media.api-sports.io/flags/tr.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-06",
+     "end": "2025-04-30"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-25",
+     "end": "2026-04-28"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-17",
+     "end": "2026-12-26"
+    }
+   ]
+  },
+  {
+   "id": 174,
+   "name": "Sultanlar Ligi Women",
+   "type": "League",
+   "logo": "https://media.api-sports.io/volley/leagues/174.png",
+   "country": {
+    "id": 49,
+    "name": "Turkey",
+    "code": "TR",
+    "flag": "https://media.api-sports.io/flags/tr.svg"
+   },
+   "seasons": [
+    {
+     "season": 2024,
+     "current": false,
+     "start": "2024-10-05",
+     "end": "2025-04-22"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-10-11",
+     "end": "2026-04-20"
+    },
+    {
+     "season": 2026,
+     "current": true,
+     "start": "2026-10-03",
+     "end": "2026-12-22"
+    }
+   ]
+  },
+  {
+   "id": 183,
+   "name": "Nations League",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/183.png",
+   "country": {
+    "id": 52,
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-06-11",
+     "end": "2025-08-03"
+    },
+    {
+     "season": 2026,
+     "current": false,
+     "start": "2026-06-10",
+     "end": "2026-08-02"
+    },
+    {
+     "season": 2027,
+     "current": false,
+     "start": "2027-06-08",
+     "end": "2027-07-14"
+    }
+   ]
+  },
+  {
+   "id": 184,
+   "name": "Nations League Women",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/184.png",
+   "country": {
+    "id": 52,
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-06-04",
+     "end": "2025-07-27"
+    },
+    {
+     "season": 2026,
+     "current": false,
+     "start": "2026-06-03",
+     "end": "2026-07-26"
+    },
+    {
+     "season": 2027,
+     "current": false,
+     "start": "2027-06-01",
+     "end": "2027-07-07"
+    }
+   ]
+  },
+  {
+   "id": 189,
+   "name": "Olympic Games",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/189.png",
+   "country": {
+    "id": 52,
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2016,
+     "current": false,
+     "start": "2015-10-09",
+     "end": "2016-08-21"
+    },
+    {
+     "season": 2020,
+     "current": false,
+     "start": "2019-08-09",
+     "end": "2021-08-07"
+    },
+    {
+     "season": 2023,
+     "current": false,
+     "start": "2023-09-30",
+     "end": "2024-08-10"
+    }
+   ]
+  },
+  {
+   "id": 190,
+   "name": "Olympic Games Women",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/190.png",
+   "country": {
+    "id": 52,
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2016,
+     "current": false,
+     "start": "2016-01-04",
+     "end": "2016-08-21"
+    },
+    {
+     "season": 2019,
+     "current": false,
+     "start": "2019-08-01",
+     "end": "2021-08-08"
+    },
+    {
+     "season": 2023,
+     "current": false,
+     "start": "2023-09-16",
+     "end": "2024-08-11"
+    }
+   ]
+  },
+  {
+   "id": 185,
+   "name": "World Championship",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/185.png",
+   "country": {
+    "id": 52,
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2018,
+     "current": false,
+     "start": "2016-05-13",
+     "end": "2018-09-30"
+    },
+    {
+     "season": 2022,
+     "current": false,
+     "start": "2022-08-26",
+     "end": "2022-09-11"
+    },
+    {
+     "season": 2026,
+     "current": false,
+     "start": "2025-09-12",
+     "end": "2025-09-28"
+    }
+   ]
+  },
+  {
+   "id": 186,
+   "name": "World Championship Women",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/186.png",
+   "country": {
+    "id": 52,
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2018,
+     "current": false,
+     "start": "2016-05-23",
+     "end": "2018-10-20"
+    },
+    {
+     "season": 2022,
+     "current": false,
+     "start": "2022-09-23",
+     "end": "2022-10-15"
+    },
+    {
+     "season": 2025,
+     "current": false,
+     "start": "2025-08-22",
+     "end": "2025-09-07"
+    }
+   ]
+  },
+  {
+   "id": 194,
+   "name": "World League",
+   "type": "Cup",
+   "logo": "https://media.api-sports.io/volley/leagues/194.png",
+   "country": {
+    "id": 52,
+    "name": "World",
+    "code": null,
+    "flag": null
+   },
+   "seasons": [
+    {
+     "season": 2015,
+     "current": false,
+     "start": "2015-05-16",
+     "end": "2015-07-19"
+    },
+    {
+     "season": 2016,
+     "current": false,
+     "start": "2016-06-16",
+     "end": "2016-07-17"
+    },
+    {
+     "season": 2017,
+     "current": false,
+     "start": "2017-06-02",
+     "end": "2017-07-09"
+    }
+   ]
+  }
+ ]
+}

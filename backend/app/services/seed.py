@@ -28,6 +28,7 @@ from app.models import (
     Match,
 )
 from app.services.catalog_data import CATALOG
+from app.services.provider_mapping import API_SPORTS
 
 DEMO_FILE = Path(__file__).resolve().parent.parent / "seed" / "demo_data.json"
 
@@ -40,12 +41,17 @@ def seed_catalog(db: Session) -> int:
     for cid, sport, name, country, code, gender, kind, enabled, note in CATALOG:
         row = existing.get(cid)
         if row is None:
-            db.add(Competition(id=cid, sport=sport, name=name, country=country, country_code=code,
-                               gender=gender, kind=kind, enabled=enabled, note=note,
-                               provider_ids={}, coverage={}))
+            row = Competition(id=cid, provider_ids={}, coverage={})
+            db.add(row)
+        row.sport, row.name, row.country, row.country_code = sport, name, country, code
+        row.gender, row.kind, row.enabled, row.note = gender, kind, enabled, note
+        # Привязка к API-Sports из provider_mapping; другие поставщики не затираются
+        ids = dict(row.provider_ids or {})
+        if cid in API_SPORTS:
+            ids["api-sports"] = API_SPORTS[cid]
         else:
-            row.sport, row.name, row.country, row.country_code = sport, name, country, code
-            row.gender, row.kind, row.enabled, row.note = gender, kind, enabled, note
+            ids.pop("api-sports", None)
+        row.provider_ids = ids
     db.commit()
     return len(CATALOG)
 

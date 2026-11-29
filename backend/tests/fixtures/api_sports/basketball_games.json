@@ -1,0 +1,243 @@
+{
+ "get": "games",
+ "parameters": {
+  "date": "2026-11-29",
+  "timezone": "UTC"
+ },
+ "errors": [],
+ "results": 4,
+ "response": [
+  {
+   "id": 519816,
+   "date": "2026-11-29T01:00:00+00:00",
+   "time": "01:00",
+   "timestamp": 1795914000,
+   "timezone": "UTC",
+   "stage": null,
+   "week": null,
+   "venue": "United Center",
+   "status": {
+    "long": "Game Finished",
+    "short": "FT",
+    "timer": null
+   },
+   "league": {
+    "id": 12,
+    "name": "NBA",
+    "type": "League",
+    "season": "2026-2027",
+    "logo": "https://media.api-sports.io/basketball/leagues/12.png"
+   },
+   "country": {
+    "id": 5,
+    "name": "USA",
+    "code": "US",
+    "flag": "https://media.api-sports.io/flags/us.svg"
+   },
+   "teams": {
+    "home": {
+     "id": 136,
+     "name": "Chicago Bulls",
+     "logo": "https://media.api-sports.io/basketball/teams/136.png"
+    },
+    "away": {
+     "id": 143,
+     "name": "Indiana Pacers",
+     "logo": "https://media.api-sports.io/basketball/teams/143.png"
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": 21,
+     "quarter_2": 29,
+     "quarter_3": 28,
+     "quarter_4": 30,
+     "over_time": null,
+     "total": 108
+    },
+    "away": {
+     "quarter_1": 32,
+     "quarter_2": 26,
+     "quarter_3": 26,
+     "quarter_4": 23,
+     "over_time": null,
+     "total": 107
+    }
+   }
+  },
+  {
+   "id": 502720,
+   "date": "2026-11-29T09:00:00+00:00",
+   "time": "09:00",
+   "timestamp": 1795942800,
+   "timezone": "UTC",
+   "stage": null,
+   "week": "4",
+   "venue": "Karisma Arena",
+   "status": {
+    "long": "Not Started",
+    "short": "NS",
+    "timer": null
+   },
+   "league": {
+    "id": 281,
+    "name": "World Cup",
+    "type": "cup",
+    "season": 2027,
+    "logo": "https://media.api-sports.io/basketball/leagues/281.png"
+   },
+   "country": {
+    "id": 62,
+    "name": "World",
+    "code": " ",
+    "flag": "https://media.api-sports.io/flags/ .svg"
+   },
+   "teams": {
+    "home": {
+     "id": 3055,
+     "name": "Iran",
+     "logo": "https://media.api-sports.io/basketball/teams/3055.png"
+    },
+    "away": {
+     "id": 3023,
+     "name": "Philippines",
+     "logo": "https://media.api-sports.io/basketball/teams/3023.png"
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": null,
+     "quarter_2": null,
+     "quarter_3": null,
+     "quarter_4": null,
+     "over_time": null,
+     "total": null
+    },
+    "away": {
+     "quarter_1": null,
+     "quarter_2": null,
+     "quarter_3": null,
+     "quarter_4": null,
+     "over_time": null,
+     "total": null
+    }
+   }
+  },
+  {
+   "id": 515502,
+   "date": "2026-11-29T00:00:00+00:00",
+   "time": "00:00",
+   "timestamp": 1795910400,
+   "timezone": "UTC",
+   "stage": null,
+   "week": null,
+   "venue": null,
+   "status": {
+    "long": "Game Finished",
+    "short": "FT",
+    "timer": null
+   },
+   "league": {
+    "id": 116,
+    "name": "NCAA",
+    "type": "League",
+    "season": "2026-2027",
+    "logo": "https://media.api-sports.io/basketball/leagues/116.png"
+   },
+   "country": {
+    "id": 5,
+    "name": "USA",
+    "code": "US",
+    "flag": "https://media.api-sports.io/flags/us.svg"
+   },
+   "teams": {
+    "home": {
+     "id": 1820,
+     "name": "Army",
+     "logo": "https://media.api-sports.io/basketball/teams/1820.png"
+    },
+    "away": {
+     "id": 2093,
+     "name": "Rider",
+     "logo": "https://media.api-sports.io/basketball/teams/2093.png"
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": 0,
+     "quarter_2": 37,
+     "quarter_3": 0,
+     "quarter_4": 28,
+     "over_time": null,
+     "total": 65
+    },
+    "away": {
+     "quarter_1": 0,
+     "quarter_2": 26,
+     "quarter_3": 0,
+     "quarter_4": 38,
+     "over_time": null,
+     "total": 64
+    }
+   }
+  },
+  {
+   "id": 515507,
+   "date": "2026-11-29T00:00:00+00:00",
+   "time": "00:00",
+   "timestamp": 1795910400,
+   "timezone": "UTC",
+   "stage": null,
+   "week": null,
+   "venue": null,
+   "status": {
+    "long": "Game Finished",
+    "short": "FT",
+    "timer": null
+   },
+   "league": {
+    "id": 116,
+    "name": "NCAA",
+    "type": "League",
+    "season": "2026-2027",
+    "logo": "https://media.api-sports.io/basketball/leagues/116.png"
+   },
+   "country": {
+    "id": 5,
+    "name": "USA",
+    "code": "US",
+    "flag": "https://media.api-sports.io/flags/us.svg"
+   },
+   "teams": {
+    "home": {
+     "id": 226,
+     "name": "Charleston Southern",
+     "logo": "https://media.api-sports.io/basketball/teams/226.png"
+    },
+    "away": {
+     "id": 2016,
+     "name": "Morehead State",
+     "logo": "https://media.api-sports.io/basketball/teams/2016.png"
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": 0,
+     "quarter_2": 38,
+     "quarter_3": 0,
+     "quarter_4": 50,
+     "over_time": null,
+     "total": 88
+    },
+    "away": {
+     "quarter_1": 0,
+     "quarter_2": 46,
+     "quarter_3": 0,
+     "quarter_4": 40,
+     "over_time": null,
+     "total": 86
+    }
+   }
+  }
+ ]
+}
