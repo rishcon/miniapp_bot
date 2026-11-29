@@ -135,7 +135,7 @@ def seed_demo(db: Session, today: date, source: Path = DEMO_FILE) -> dict[str, i
 
     for s in data["sources"]:
         row = db.get(DataSource, s["id"]) or DataSource(id=s["id"])
-        row.name, row.scope, row.status = s["name"], s["scope"], s["status"]
+        row.name, row.scope, row.status, row.is_demo = s["name"], s["scope"], s["status"], True
         row.last_sync = _parse_dt(s["lastSync"]) if s.get("lastSync") else None
         db.merge(row)
 

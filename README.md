@@ -141,3 +141,23 @@ Worker делает это автоматически после сборки и
 - **Движение коэффициентов** — из своих снимков `odds_snapshots`, без запросов.
 - **Полнота входных данных** — фактический процент полученных блоков вместо заглушки.
 - **Турнирная таблица** — «Недоступно»: нужен платный тариф или расчёт по накопленным результатам.
+
+### Google Sports (SerpApi)
+
+Дополняет данные, которых нет на бесплатном тарифе API-Sports: **турнирные таблицы**, матчи лиги (форма и календарь), **лидеры турнира** (голы, передачи, карточки). Поддержка `engine=google_sports` по документации — футбол, баскетбол, хоккей; волейбола и тенниса нет. Резервный поиск фактов (травмы, составы и т. п.) — `engine=google`, только для событий экспрессов без новостей и травм; сниппет не считается подтверждённым фактом.
+
+- **Квота** (бесплатно 250/мес): дневной лимит `SERPAPI_DAILY_LIMIT`, месячный с резервом `SERPAPI_MONTHLY_RESERVE`, остаток по бесплатному Account API; расход хранится в `serpapi_requests` (переживает перезапуск), одинаковые запросы не выполняются одновременно. `no_cache` не используется.
+- **Кеш** в SQLite со сроками `SERPAPI_TTL_*`. Нет квоты — показываются сохранённые данные с пометкой «устарели» и временем обновления.
+- **kgmid турниров** — из Wikidata (свойство «Freebase ID», бесплатно) с проверкой страны и вида спорта. Команды сопоставляются только внутри турнира; неоднозначные — `serp-review` → ручное подтверждение `serp-link`. Матчи связываются по турниру, командам и времени (±3 ч); счёт API-Sports не заменяется, расхождение фиксируется.
+- **Снимки** таблиц и статистики только добавляются (`standings_snapshots`, `competition_stats`) — для исследований без информации из будущего.
+- Worker: цикл раз в `SERPAPI_SYNC_INTERVAL_MIN`, не больше 2 запросов за цикл; приоритет — выбранные пользователем турниры с ближайшими матчами → турниры экспрессов → популярные → прочие.
+
+```bash
+.venv/Scripts/python -m app.cli serp-check                       # ключ и остаток (бесплатно)
+.venv/Scripts/python -m app.cli serp-discover --competition fb-eng-premier-league
+.venv/Scripts/python -m app.cli serp-standings --competition fb-esp-la-liga [--games] [--stats] [--dry-run]
+.venv/Scripts/python -m app.cli serp-sync --max-requests 2 [--sport hockey] [--stats] [--no-search] [--dry-run]
+.venv/Scripts/python -m app.cli serp-review                      # что требует ручной проверки
+.venv/Scripts/python -m app.cli serp-link --type team --ref hockey:373 --kgmid /m/0c17df
+.venv/Scripts/python -m app.cli serp-coverage                    # → docs/coverage-google.md
+```

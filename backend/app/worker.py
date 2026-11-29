@@ -200,6 +200,26 @@ def schedule_ahead(clients: dict[str, ApiSportsClient], settings: Settings, now:
             sync_games_by_date(db, client, (now - timedelta(days=1)).date(), settings.timezone_default)
 
 
+def google_sports_step(settings: Settings, now: datetime) -> None:
+    """Google Sports (SerpApi): таблицы, матчи, при запасе квоты — лидеры и резервный поиск.
+    Без ключа или при SERPAPI_ENABLED=false — пропуск; ошибки не останавливают остальные шаги."""
+    if not (settings.serpapi_enabled and settings.serpapi_key):
+        return
+    if not _due("serp_cycle", settings.serpapi_sync_interval_min, now):
+        return
+    from app.providers.serpapi import SerpApiClient
+    from app.services.google_sports_sync import budget, run_sync
+
+    with SessionLocal() as db, SerpApiClient(settings.serpapi_key) as client:
+        b = budget(db, settings, now)
+        if not b.allowed:
+            logger.info("Google Sports: пропуск — %s", b.reason)
+            return
+        rich = b.month_used < (settings.serpapi_monthly_limit - settings.serpapi_monthly_reserve) // 3
+        report = run_sync(db, settings, client, max_requests=2, include_stats=rich)
+        logger.info("Google Sports: запросов %s; %s", report.requests, "; ".join(report.lines[-4:]))
+
+
 def enrich_step(clients: dict[str, ApiSportsClient], now: datetime) -> None:
     """Статистика и контекст карточек ближайших матчей — раз в 30 минут."""
     from app.providers.open_meteo import OpenMeteoClient
@@ -254,7 +274,9 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
             context_step(settings, now)
         except Exception:  # noqa: BLE001
             logger.exception("Шаг context (новости, погода) завершился ошибкой")
-        for step, fn in (("schedule", lambda: schedule_ahead(clients, settings, now)), ("enrich", lambda: enrich_step(clients, now))):
+        for step, fn in (("schedule", lambda: schedule_ahead(clients, settings, now)),
+                         ("google_sports", lambda: google_sports_step(settings, now)),
+                         ("enrich", lambda: enrich_step(clients, now))):
             try:
                 fn()
             except Exception:  # noqa: BLE001

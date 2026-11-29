@@ -50,7 +50,7 @@
 
 **Не сделано / ограничено:**
 - Нет VPS: без включённого компьютера приложение в боте показывает ошибку подключения. Вернуть демо-сборку без сервера: `npm run deploy`.
-- Турнирная таблица текущего сезона, полная форма за сезон, календарь дальше завтра — недоступны на бесплатном тарифе API-Sports.
+- Турнирные таблицы теперь берутся из **Google Sports (SerpApi)** для футбола/хоккея/баскетбола (проверено: Ла Лига, КХЛ); у API-Sports Free таблица текущего сезона закрыта. Остальные турниры подключаются постепенно в пределах квоты 250/мес. Полная форма за сезон и календарь дальше завтра на API-Sports Free недоступны — частично дополняются матчами Google Sports.
 - Единая лига ВТБ и коэффициенты Olimpbet/Winline — нет источника. Теннисные экспрессы market-v1 ещё не реализованы: Tennis API пока даёт данные и контекст матчей.
 - Новости и погода **на выбор исхода не влияют** (только показываются и объясняются ИИ). Своя прогнозная модель — этап 3 ТЗ.
 - Docker-образ ни разу не собирался (Docker Desktop у пользователя был не запущен).
@@ -93,11 +93,15 @@ frontend (корень репо)          backend/ (Python 3.12)
 | `services/tennis_sync.py` | Незавершённая синхронизация тенниса, кеши профилей/рейтингов, парная нагрузка и обогащение карточек |
 | `ai/explainer.py`, `ai/news.py` | ИИ: объяснение экспресса по фактам; извлечение сведений из новостей; проверки ответов |
 | `services/catalog_data.py`, `services/provider_mapping.py` | Каталог из раздела 4 ТЗ и привязка к ID лиг API-Sports |
+| `providers/serpapi.py` | Клиент SerpApi (google_sports, google, Account API); ключ не попадает в логи (`RedactApiKey`) |
+| `providers/wikidata.py` | Поиск kgmid турниров по Wikidata (P646), бесплатно |
+| `services/google_sports_sync.py` | Квота/кеш SerpApi, kgmid, таблицы, матчи, лидеры, сопоставление команд и матчей, приоритеты, отчёт покрытия |
+| `services/google_search.py` | Резервный поиск фактов (engine=google) → публикации «google-search» → ИИ-извлечение |
 | `services/coverage.py` | Матрица покрытия → [docs/coverage.md](docs/coverage.md) |
 | `worker.py` | Фоновый цикл раз в минуту, состояние в БД (переживает перезапуск) |
 | `cli.py` | Ручные команды (см. раздел 4) |
 
-**Таблицы:** `users`, `user_settings`, `competitions`, `matches` (ключевые поля + `payload` JSON в формате `MatchItem` фронта), `provider_match_links`, `express_reports` + `express_report_versions` (неизменяемые версии) + `express_items`, `history_expresses`, `history_events`, `odds_snapshots`, `sync_runs` (журнал всех запусков и остатка квоты), `notification_outbox` (идемпотентные ключи), `ai_explanations`, `publications`, `team_aliases`, `news_extractions`, `geo_cache`, `weather_snapshots`, `head_to_head_cache`, `data_sources`, `tennis_player_cache`, `tennis_ranking_cache`. Миграции: `backend/migrations/versions/` (9 шт.).
+**Таблицы:** `users`, `user_settings`, `competitions`, `matches` (ключевые поля + `payload` JSON в формате `MatchItem` фронта), `provider_match_links`, `express_reports` + `express_report_versions` (неизменяемые версии) + `express_items`, `history_expresses`, `history_events`, `odds_snapshots`, `sync_runs` (журнал всех запусков и остатка квоты), `notification_outbox` (идемпотентные ключи), `ai_explanations`, `publications`, `team_aliases`, `news_extractions`, `geo_cache`, `weather_snapshots`, `head_to_head_cache`, `data_sources`, `tennis_player_cache`, `tennis_ranking_cache`, `serpapi_requests` (журнал и кеш SerpApi), `external_entity_links` (kgmid ↔ внутренние ID), `standings_snapshots`, `external_games`, `competition_stats`; у `data_sources` флаг `is_demo`. Миграции: `backend/migrations/versions/` (10 шт.).
 
 **Скрипты:** [scripts/deploy-pages.sh](scripts/deploy-pages.sh) (`npm run deploy`), [scripts/tunnel.sh](scripts/tunnel.sh) (`npm run tunnel`), [scripts/export-demo-data.ts](scripts/export-demo-data.ts). Docker: `backend/Dockerfile`, `deploy/docker-compose.yml` (не проверялись).
 
@@ -137,6 +141,7 @@ GitHub Actions на аккаунте **заблокированы по билл�
 - Данные: `API_SPORTS_KEY`, `API_SPORTS_RESERVE`, `ODDS_BUDGET_PER_SPORT`, `GAMES_SYNC_INTERVAL_MIN`; теннис: `TENNIS_API_KEY`, `TENNIS_API_HOST`, `TENNIS_API_DAILY_LIMIT`, `TENNIS_API_RESERVE`, `TENNIS_SYNC_INTERVAL_MIN`.
 - Экспрессы: `ODDS_BOOKMAKERS` (1xBet), `EXPRESS_MIN_TOTAL_ODDS` (3.0), `EXPRESS_MAX_PER_DAY` (2), `EXPRESS_LEG_MIN_ODDS`/`MAX_ODDS` (1.40/2.10), `EXPRESS_MIN_BOOKMAKERS` (3), `EXPRESS_MIN_LEAD_HOURS` (8), `RECHECK_MINUTES` (30), `ODDS_CHANGE_THRESHOLD` (0.15), `BUILD_LOCAL_TIMES` (07:00,12:00 по Алматы).
 - ИИ: `OPENAI_API_KEY`, `OPENAI_MODEL` (gpt-5-mini), `OPENAI_REASONING_EFFORT` (low), `AI_MAX_OUTPUT_TOKENS`, `AI_DAILY_CALL_LIMIT` (по умолчанию 80; **у пользователя в `.env` стоит 40** — предложено поднять).
+- SerpApi: `SERPAPI_KEY`, `SERPAPI_ENABLED`, `SERPAPI_MONTHLY_LIMIT` (250), `SERPAPI_MONTHLY_RESERVE` (30), `SERPAPI_DAILY_LIMIT` (7), `SERPAPI_HL`/`SERPAPI_GL`, `SERPAPI_SYNC_INTERVAL_MIN`, `SERPAPI_TTL_*` (часы).
 - Frontend (Vite, без секретов): `VITE_DATA_MODE`, `VITE_API_BASE_URL`, `VITE_BASE`.
 
 Все ключи у пользователя заданы (проверено по наличию, значения не читались вслух).
@@ -156,6 +161,16 @@ GitHub Actions на аккаунте **заблокированы по билл�
 - **Букмекеры:** 1xBet есть во всех 4 видах спорта. **Olimpbet и Winline отсутствуют.** Есть Pinnacle, Marathonbet, Bet365, Betano, Fonbet и др.
 - Покрытие каталога: 95 из 121 включённого турнира найдено. Нет: Единая лига ВТБ, теннис (весь), ЧЕ по баскетболу (жен.), чемпионаты Южной Америки и NORCECA по волейболу. Неоднозначные (намеренно не привязаны): женские баскетбольные лиги Турции и России. Подробно — [docs/coverage.md](docs/coverage.md).
 - Названия команд у поставщика на английском; город стадиона иногда неверный (у «Валенсии» — Valdivia).
+
+**SerpApi / Google Sports** (проверено 29.11.2026 ключом пользователя, бесплатный план 250/мес, обновление 29.12):
+- `engine=google_sports`: `sp` ∈ ft/bs/bb/cr/af/ih/rg (волейбола и тенниса нет), `type` league/team/game, `tab` gm/sn/pl/br/st/rn/ov.
+- Ла Лига `/m/09gqx`: таблица (sn) — 20 строк, MP/W/D/L/GF/GA/GD/Pts/Last 5; матчи (gm) — `league_results.game_groups`, первая команда — хозяева (сверено по стадионам и с API-Sports); лидеры (st) — Goals/Assists/Yellow cards/Red cards; **игроки (pl) для футбольной лиги — «нет результатов»**.
+- КХЛ `/m/03ykpkx`: таблица — groups → divisions, **без `rank` и названий групп**; поля GP/W/L/OTL/Pts/GF/GA/Diff.
+- Волейбол через `engine=google`: `sports_results` есть, но таблица пустая — структурированных данных нет.
+- Account API бесплатный, но показывает списание с задержкой; кешированные SerpApi поиски бесплатны (кеш SerpApi 1 ч). Ответ Account API содержит api_key и e-mail — сохраняются только поля квоты.
+- **httpx логирует URL запросов на INFO, а ключ SerpApi передаётся в URL** → установлен фильтр `RedactApiKey`, в CLI httpx понижен до WARNING. 29.11 ключ один раз попал в вывод сессии — пользователю рекомендована смена ключа.
+- kgmid турниров — Wikidata P646 (Freebase ID): «La Liga» → /m/09gqx, «KHL» → /m/03ykpkx. Wikimedia требует User-Agent с контактом (указан URL репозитория), иначе 403.
+- Команды: API-Sports часто называет хоккейные клубы городами (Magnitogorsk, Cherepovets), Google — клубами (Metallurg Mg, Severstal) → такие пары только вручную (`serp-review` / `serp-link`).
 
 **Open-Meteo** (без ключа): геокодинг с `countryCode`, прогноз почасовой, `wind_speed_unit=ms`, `timezone=UTC`. Фильтр страны из каталога отсекает ошибки поставщика по городам.
 
@@ -191,6 +206,8 @@ GitHub Actions на аккаунте **заблокированы по билл�
 - `sync_runs.params["matchId"].as_string()` — JSON-запросы SQLite работают через SQLAlchemy.
 - SQLite возвращает naive datetime — везде приводить к UTC (`_utc()` хелперы).
 - `SessionLocal` создан с `autoflush=False`: новые записи не видны последующему `SELECT`, пока явно не вызвать `db.flush()`/`db.commit()`. Это сломало привязку предстоящих парных матчей к новым одиночным матчам в `sync_tennis_upcoming`.
+- Vite 8 не даёт запустить второй dev-сервер в том же проекте (`vite:command-lock`) — для проверок собирать `vite build --mode development` в отдельную папку и раздавать статически.
+- CORS различает `localhost` и `127.0.0.1` — открывать страницу по тому же имени, что в `CORS_ORIGINS`.
 - В `backend/.env` пользователь может переопределять значения по умолчанию (пример: `AI_DAILY_CALL_LIMIT=40`).
 
 ## 9. Открытые вопросы к заказчику
@@ -203,6 +220,8 @@ GitHub Actions на аккаунте **заблокированы по билл�
 6. YouTube (нужен ключ Google Cloud), денежные объёмы (Betfair Exchange API — доступность в Казахстане не проверена).
 
 ## 10. Следующие шаги (приоритет)
+
+0. Google Sports: пользователю — сменить ключ SerpApi (утёк в вывод 29.11) и перезапустить `npm run tunnel`, чтобы worker и backend загрузили новый код; проверить хоккейные матчи (gm) и НХЛ/НБА на реальном запросе; вручную подтвердить 14 команд КХЛ через `serp-review`/`serp-link`.
 
 1. В день с ATP/WTA/Grand Slam проверить сохранение первого реального матча, обогащение профилей/H2H и последующий официальный результат. Следить за остатком `python -m app.cli quota`.
 2. VPS: Docker Compose + Caddy (HTTPS), перенос SQLite, постоянный `WEBAPP_URL`, бот и worker как сервисы; убрать зависимость от туннеля.
@@ -291,3 +310,41 @@ GitHub Actions на аккаунте **заблокированы по билл�
 **Находки и решения:** в журнале текущего API нет новых пользовательских запросов авторизации; старая страница/адрес в кеше Telegram — гипотеза, ещё не подтверждённая повторным входом. Отдельный запуск бота не нужен.
 **Не сделано / открыто:** требуется повторный вход через обновлённую кнопку меню. Перезапуск бота вернёт URL из `WEBAPP_URL` без параметра версии.
 **Коммиты:** нет.
+
+### 2026-11-29 — Codex — сверка реализации с полным ТЗ
+**Запрос пользователя:** честно перечислить, что сделано и не сделано по всему ТЗ.
+**Сделано:** сверены разделы 1–15 ТЗ с текущей картой проекта и ключевыми маршрутами, сервисами экспрессов, тенниса и интерфейсом; подготовлен отчёт без изменения кода.
+**Файлы:** `AGENTS.md` (запись журнала); просмотрены `SPORTIQ_TZ_full.md`, `backend/app/api/v1.py`, `backend/app/services/express.py`, `backend/app/services/lifecycle.py`, `src/components/`.
+**Проверки:** статический обзор; тесты и живой вход в Telegram в этом проходе не выполнялись.
+**Находки и решения:** расчётная модель и влияние контекстных факторов на отбор отсутствуют; теннисный кеш рейтинга не равен экрану рейтинга; фильтр пола отсутствует в `/matches`; сквозная приёмка и работа пользователя после последней ошибки не подтверждены.
+**Не сделано / открыто:** реализация пробелов ТЗ и повторная проверка входа пользователем.
+**Коммиты:** нет.
+
+### 2026-11-29 — Codex — аудит бесплатного API-Football
+**Запрос пользователя:** проверить актуальные возможности Free и полноту подключения в SPORTIQ.
+**Сделано:** сопоставлены официальные страницы тарифов и покрытия API-Football с клиентом `api_sports.py`, worker и сервисами; проверен журнал реальных ответов текущего ключа без расхода квоты.
+**Файлы:** `AGENTS.md` (запись журнала); исходный код не изменён.
+**Проверки:** официальный сайт указывает Free $0, 100 запросов/сутки, все endpoints с ограничением доступных сезонов; в `sync_runs` есть успешные football fixtures/odds и ответ `errors.plan` на дату вне окна 28–30.11.2026.
+**Находки и решения:** подключены fixtures, leagues, odds по матчу, lineups, injuries, H2H и status; standings, подробная статистика, players/coaches, events, predictions и другие заявленные endpoints не интегрированы. Ограничения Free на ключе уже проявлялись для текущего сезона и дат; фактическое наличие данных зависит от лиги и матча.
+**Не сделано / открыто:** для полной матрицы доступности каждого endpoint/лиги потребуются дополнительные реальные запросы; тариф не менялся.
+**Коммиты:** нет.
+
+### 2026-11-29 — Codex — оценка Google Sports API
+**Запрос пользователя:** что даст подключение Google Sports API.
+**Сделано:** изучены официальные страницы SerpApi Google Sports и SearchApi Google Sports, условия SerpApi; дано сравнение с потребностями SPORTIQ.
+**Файлы:** `AGENTS.md` (запись журнала); код не менялся.
+**Проверки:** документация и публичные примеры, без ключа и реального API-запроса.
+**Находки и решения:** Google Sports API у найденных поставщиков — сторонний доступ к спортивным блокам поиска Google, а не официальный фид Google; возможны календарь, результаты и таблицы, но полнота составов и детальной статистики не доказана; идентификаторы отличаются от API-Sports.
+**Не сделано / открыто:** нужен точный сервис/ссылка пользователя и тест покрытия нужных лиг перед интеграцией.
+**Коммиты:** нет.
+
+### 2026-11-29 — Claude Opus 5.5 (Claude Code) — интеграция SerpApi Google Sports
+**Запрос пользователя:** подключить SerpApi Google Sports API (бесплатно 250/мес) для таблиц, матчей, статистики, резервного поиска фактов; строгий контроль квоты, кеш, сопоставление kgmid, CLI, тесты; первая проверка — Ла Лига, не больше 5 запросов.
+**Сделано:** `providers/serpapi.py`, `providers/wikidata.py`, `services/google_sports_sync.py`, `services/google_search.py`; модели и миграция `2a07f8e42cf3` (+ `data_sources.is_demo`, демо-источники скрыты при `ENV=prod`); интеграция в `match_context.py` (таблица вместо жёсткого «недоступно», лидеры, форма/календарь из матчей Google без дубликатов, конкретная причина отсутствия); цикл в `worker.py` (≤2 запроса за цикл); CLI `serp-check/discover/standings/sync/coverage/review/link`; ограничение «подтверждено» для сниппетов поиска в `ai/news.py`; frontend — таблица с эмблемами/Н/мячами/группами, блок «Лидеры турнира», пометка «Google Sports» в последних матчах; README, `.env.example`, `docs/coverage-google.md`.
+**Файлы:** новые — `backend/app/providers/serpapi.py`, `backend/app/providers/wikidata.py`, `backend/app/services/google_sports_sync.py`, `backend/app/services/google_search.py`, `backend/migrations/versions/2a07f8e42cf3_serpapi_google_sports.py`, `backend/tests/test_google_sports.py`, `backend/tests/fixtures/serpapi/*`, `docs/coverage-google.md`; изменены — `config.py`, `models/__init__.py`, `services/match_context.py`, `worker.py`, `cli.py`, `api/v1.py`, `services/seed.py`, `ai/news.py`, `.env.example`, `src/types/analytics.ts`, `src/components/MatchDetailPage.tsx`, `README.md`.
+**Проверки:** pytest 105/105 (15 новых + тест маскировки ключа); `npm run lint`, `npm test` 17/17, `npm run build` — ок; скриншот вкладки «Статистика» (Валенсия — Осасуна) — таблица и лидеры отображаются.
+**Расход SerpApi:** 6 платных запросов (Ла Лига sn/gm/st/pl, КХЛ sn, поиск по волейболу); остаток по Account API — 244 из 250.
+**Находки и решения:** порядок команд в футболе «хозяева первыми» подтверждён; у КХЛ нет места/названий групп; вкладка игроков для футбольной лиги пуста; волейбол — пустая таблица. Найдены и исправлены ошибки сопоставления (общий город «Barcelona»; перезапись сильной связи слабой) — есть тесты. Ключ SerpApi однажды попал в вывод через INFO-лог httpx — добавлен фильтр и тест.
+**Не сделано / открыто:** работающие у пользователя backend/worker со старым кодом — нужен перезапуск `npm run tunnel`; 14 команд КХЛ и 2 Ла Лиги ждут ручного подтверждения; хоккейные/баскетбольные матчи (gm), НХЛ/НБА, теннис через поиск — не проверены (дневной лимит).
+**Коммиты:** нет.
+

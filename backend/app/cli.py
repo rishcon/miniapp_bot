@@ -12,6 +12,13 @@
   python -m app.cli ai-check                # проверить ключ OpenAI и доступность модели (без генерации)
   python -m app.cli backfill --days 1 --ahead 1    # даты вне сегодня (бесплатно — только вчера и завтра)
   python -m app.cli enrich                  # статистика и контекст карточек ближайших матчей
+  python -m app.cli serp-check              # ключ и остаток квоты SerpApi (бесплатно, без поиска)
+  python -m app.cli serp-discover --competition ID [--name "La Liga"]   # kgmid турнира через Wikidata
+  python -m app.cli serp-standings --competition ID [--season KGMID] [--dry-run] [--force]
+  python -m app.cli serp-sync [--max-requests N] [--sport S] [--competition ID] [--stats] [--no-search] [--dry-run]
+  python -m app.cli serp-coverage           # отчёт → docs/coverage-google.md
+  python -m app.cli serp-review             # неоднозначные соответствия kgmid (ручная проверка)
+  python -m app.cli serp-link --type team --ref hockey:373 --kgmid /m/0c17df   # подтвердить вручную
 """
 
 from __future__ import annotations
@@ -62,6 +69,8 @@ def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # URL запросов SerpApi содержат api_key
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
 
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -86,6 +95,31 @@ def main() -> None:
     backfill.add_argument("--sport", choices=sorted(HOSTS), action="append")
     sub.add_parser("enrich")
     sub.add_parser("tennis-rankings")
+    sub.add_parser("serp-check")
+    sd = sub.add_parser("serp-discover")
+    sd.add_argument("--competition", action="append", help="ID турнира каталога; без аргумента — приоритетные")
+    sd.add_argument("--name", help="название для поиска в Wikidata (по умолчанию — из API-Sports)")
+    ss = sub.add_parser("serp-standings")
+    ss.add_argument("--competition", required=True)
+    ss.add_argument("--season", help="season_kgmid")
+    ss.add_argument("--games", action="store_true", help="также матчи турнира")
+    ss.add_argument("--stats", action="store_true", help="также лидеры турнира")
+    ss.add_argument("--force", action="store_true", help="игнорировать кеш (квота всё равно проверяется)")
+    ss.add_argument("--dry-run", action="store_true")
+    sy = sub.add_parser("serp-sync")
+    sy.add_argument("--max-requests", type=int, default=None)
+    sy.add_argument("--sport", choices=["football", "basketball", "hockey"])
+    sy.add_argument("--competition", action="append")
+    sy.add_argument("--stats", action="store_true")
+    sy.add_argument("--no-search", action="store_true")
+    sy.add_argument("--dry-run", action="store_true")
+    sub.add_parser("serp-coverage")
+    sub.add_parser("serp-review")
+    sl = sub.add_parser("serp-link")
+    sl.add_argument("--type", required=True, choices=["competition", "team", "match", "season", "player"])
+    sl.add_argument("--ref", required=True, help="ID турнира / «спорт:ID команды API-Sports» / ID матча")
+    sl.add_argument("--kgmid", required=True)
+    sl.add_argument("--name")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -257,6 +291,122 @@ def main() -> None:
 
             with _tennis_client() as tc:
                 print(f"Обновлено записей рейтинга: {sync_tennis_rankings(db, tc, settings, force=True)}")
+
+
+        elif args.command.startswith("serp-"):
+            _serp(db, settings, args)
+
+
+def _serp_client(settings):  # noqa: ANN001, ANN202
+    from app.providers.serpapi import SerpApiClient
+
+    if not settings.serpapi_key:
+        raise SystemExit("SERPAPI_KEY не задан в backend/.env")
+    return SerpApiClient(settings.serpapi_key)
+
+
+def _serp(db, settings, args) -> None:  # noqa: ANN001
+    from app.models import Competition
+    from app.providers.wikidata import WikidataClient
+    from app.services import google_sports_sync as gs
+
+    if args.command == "serp-check":
+        with _serp_client(settings) as c:
+            info = gs.refresh_account(db, c, force=True) or {}
+        b = gs.budget(db, settings)
+        print(f"Ключ принят. План: {info.get('plan_name')}, осталось {info.get('plan_searches_left')} из {info.get('searches_per_month')}, "
+              f"обновление {info.get('plan_renewal_date')}")
+        print(f"Учёт SPORTIQ: сегодня {b.today_used}/{settings.serpapi_daily_limit}, месяц {b.month_used}/"
+              f"{settings.serpapi_monthly_limit} (резерв {settings.serpapi_monthly_reserve}). Можно запрашивать: "
+              f"{'да' if b.allowed else 'нет — ' + b.reason}. SERPAPI_ENABLED={settings.serpapi_enabled}")
+
+    elif args.command == "serp-discover":
+        ids = args.competition or [c.id for _, c in gs.priority_competitions(db)]
+        with WikidataClient() as w:
+            for cid in ids:
+                comp = db.get(Competition, cid)
+                if comp is None:
+                    print(f"{cid}: нет в каталоге"); continue
+                link = gs.discover_competition(db, comp, w, args.name)
+                cands = ", ".join(f"{c['label']}={c['kgmid']}" for c in link.evidence.get("candidates", [])[:3])
+                print(f"{cid}: {link.external_id or '—'} [{link.status}] запрос «{link.evidence.get('query')}»; кандидаты: {cands}")
+
+    elif args.command == "serp-standings":
+        comp = db.get(Competition, args.competition)
+        if comp is None:
+            raise SystemExit("нет такого турнира в каталоге")
+        if not gs.competition_kgmid(db, comp):
+            with WikidataClient() as w:
+                link = gs.discover_competition(db, comp, w)
+            print(f"kgmid: {link.external_id} [{link.status}]")
+        client = None if args.dry_run else _serp_client(settings)
+        try:
+            if client is not None:
+                gs.refresh_account(db, client)
+            snap, got = gs.refresh_standings(db, client, comp, settings, force=args.force, dry_run=args.dry_run, season_kgmid=args.season)
+            print(f"Таблица: {got.origin}" + (f" — {got.reason}" if got.reason else ""))
+            if snap:
+                for g in snap.groups:
+                    print(f"  {g['name'] or 'Таблица'} (сезон {snap.season_name}):")
+                    for r in g["rows"][:30]:
+                        print(f"   {r['position']!s:>2}. {r['participant']!s:<24} И{r['played']} В{r['wins']} Н{r['draws'] if r['draws'] is not None else '-'} "
+                              f"П{r['losses']} {r['goalsFor']}:{r['goalsAgainst']} О{r['points']}")
+            if args.games:
+                n, got = gs.refresh_games(db, client, comp, settings, force=args.force, dry_run=args.dry_run)
+                print(f"Матчи: {got.origin}, {n}" + (f" — {got.reason}" if got.reason else ""))
+            if args.stats:
+                st, got = gs.refresh_stats(db, client, comp, settings, force=args.force, dry_run=args.dry_run)
+                print(f"Лидеры: {got.origin}" + (f" — {got.reason}" if got.reason else "") + (f": {[g['category'] for g in st.data]}" if st else ""))
+        finally:
+            if client is not None:
+                client.close()
+
+    elif args.command == "serp-sync":
+        client = None if args.dry_run else _serp_client(settings)
+        try:
+            report = gs.run_sync(db, settings, client, max_requests=args.max_requests, dry_run=args.dry_run,
+                                 competition_ids=args.competition, sport=args.sport, include_stats=args.stats,
+                                 search_fallback=not args.no_search)
+        finally:
+            if client is not None:
+                client.close()
+        print(chr(10).join(report.lines) or "Нечего обновлять")
+        print(f"Платных запросов в прогоне: {report.requests}")
+
+    elif args.command == "serp-review":
+        from sqlalchemy import select
+
+        from app.models import ExternalEntityLink
+
+        rows = db.scalars(select(ExternalEntityLink).where(ExternalEntityLink.status.in_(("ambiguous", "error")))
+                          .order_by(ExternalEntityLink.entity_type, ExternalEntityLink.sport)).all()
+        print(f"На ручную проверку: {len(rows)}")
+        for r in rows:
+            comp = r.evidence.get("competition") or (r.internal_ref if r.entity_type == "competition" else "")
+            ours = gs.our_teams(db, comp) if r.entity_type == "team" and comp else {}
+            hint = ", ".join(f"{r.sport}:{tid}={name}" for tid, name in sorted(ours.items(), key=lambda x: x[1]))[:300]
+            print(f"- {r.entity_type} {r.name} kgmid={r.external_id} ({comp}) правило={r.evidence.get('rule')}"
+                  + (f"\n    наши команды: {hint}" if hint else ""))
+
+    elif args.command == "serp-link":
+        from sqlalchemy import select
+
+        from app.models import ExternalEntityLink
+
+        if args.type == "team":
+            stale = db.scalar(select(ExternalEntityLink).where(ExternalEntityLink.entity_type == "team",
+                                                              ExternalEntityLink.internal_ref.like("%:unmatched:" + args.kgmid)))
+            if stale is not None:
+                db.delete(stale)
+        row = gs._link(db, args.type, args.ref, args.kgmid, args.name, None, "confirmed", {"rule": "manual"})
+        db.commit()
+        print(f"Подтверждено вручную: {row.entity_type} {row.internal_ref} → {row.external_id}")
+
+    elif args.command == "serp-coverage":
+        out = DOCS / "coverage-google.md"
+        DOCS.mkdir(exist_ok=True)
+        out.write_text(gs.render_coverage(db, settings), encoding="utf-8")
+        print(f"Отчёт: {out}")
 
 
 def _print_ai_log(db) -> None:  # noqa: ANN001

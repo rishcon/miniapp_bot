@@ -168,6 +168,7 @@ class DataSource(Base):
     scope: Mapped[str] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(20))
     last_sync: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class ProviderMatchLink(Base):
@@ -225,6 +226,95 @@ class SyncRun(Base):
     quota_remaining: Mapped[int | None] = mapped_column(Integer)
     error: Mapped[str | None] = mapped_column(Text)
     details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class SerpApiRequest(Base):
+    """Журнал и постоянный кеш запросов SerpApi (без ключа). billed — консервативно учитывается в квоте."""
+
+    __tablename__ = "serpapi_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cache_key: Mapped[str] = mapped_column(String(64), index=True)
+    engine: Mapped[str] = mapped_column(String(30))
+    purpose: Mapped[str] = mapped_column(String(40))  # standings | games | stats | search
+    params: Mapped[dict[str, Any]] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(20), index=True)  # pending | ok | empty | error
+    billed: Mapped[bool] = mapped_column(Boolean, default=True)
+    http_status: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(Text)
+    response: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ExternalEntityLink(Base):
+    """Соответствие внутренней сущности и Google Knowledge Graph ID (kgmid).
+    status: confirmed — проверено по стране/виду спорта/турниру; probable — однозначное, но не точное
+    совпадение названия; ambiguous — несколько кандидатов, нужна ручная проверка."""
+
+    __tablename__ = "external_entity_links"
+    __table_args__ = (UniqueConstraint("provider", "entity_type", "internal_ref"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(30))  # google
+    entity_type: Mapped[str] = mapped_column(String(20))  # competition | season | team | player | match
+    internal_ref: Mapped[str] = mapped_column(String(120))  # competition id / "football:165" / match id
+    external_id: Mapped[str | None] = mapped_column(String(80), index=True)
+    name: Mapped[str | None] = mapped_column(String(200))
+    sport: Mapped[str | None] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class StandingsSnapshot(Base):
+    """Снимок турнирной таблицы. Только добавляется: история пригодна для исследований
+    без использования информации из будущего (fetched_at — момент знания)."""
+
+    __tablename__ = "standings_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    competition_id: Mapped[str] = mapped_column(ForeignKey("competitions.id"), index=True)
+    source: Mapped[str] = mapped_column(String(40))  # google_sports
+    season_name: Mapped[str | None] = mapped_column(String(40))
+    season_kgmid: Mapped[str | None] = mapped_column(String(80))
+    groups: Mapped[list[Any]] = mapped_column(JSON)
+    request_id: Mapped[int | None] = mapped_column(ForeignKey("serpapi_requests.id"))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ExternalGame(Base):
+    """Матч из Google Sports. Связан с нашим матчем (match_id), если совпали турнир, команды и время;
+    несвязанные используются только для формы и календаря, без создания дубликатов."""
+
+    __tablename__ = "external_games"
+    __table_args__ = (UniqueConstraint("source", "external_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String(40))
+    external_id: Mapped[str] = mapped_column(String(80))
+    competition_id: Mapped[str] = mapped_column(ForeignKey("competitions.id"), index=True)
+    match_id: Mapped[str | None] = mapped_column(ForeignKey("matches.id", ondelete="SET NULL"), index=True)
+    start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    status: Mapped[str] = mapped_column(String(20))
+    data: Mapped[dict[str, Any]] = mapped_column(JSON)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CompetitionStat(Base):
+    """Статистика турнира (лидеры по голам, передачам, карточкам и т. п.) — снимки."""
+
+    __tablename__ = "competition_stats"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    competition_id: Mapped[str] = mapped_column(ForeignKey("competitions.id"), index=True)
+    source: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(30))  # leaders
+    data: Mapped[list[Any]] = mapped_column(JSON)
+    request_id: Mapped[int | None] = mapped_column(ForeignKey("serpapi_requests.id"))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class HeadToHeadCache(Base):

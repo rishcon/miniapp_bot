@@ -1,0 +1,636 @@
+{
+ "search_metadata": {
+  "id": "6b0c27f3bccefc34c924f7a0",
+  "status": "Success",
+  "created_at": "2026-11-29 13:26:11 UTC",
+  "processed_at": "2026-11-29 13:26:11 UTC",
+  "total_time_taken": 0.78
+ },
+ "search_parameters": {
+  "engine": "google_sports",
+  "kgmid": "/m/09gqx",
+  "sp": "ft",
+  "type": "league",
+  "tab": "st",
+  "gl": "us",
+  "hl": "en"
+ },
+ "league_results": {
+  "stats": {
+   "groups": [
+    {
+     "title": "Goals",
+     "players": [
+      {
+       "rank": 1,
+       "name": "Raphinha",
+       "thumbnail": "https://encrypted-tbn2.gstatic.com/licensed-image?q=tbn:ANd9GcR33ilE2d5UGdW2gCQT5bfd1O3Arj61uDgF-OpfHFZOtKwphklpi5t7lWrnXLBINLaSX5lgIGmOAuCmkSjm8hTrcV8",
+       "kgmid": "/g/11c6t8fhj8",
+       "team": {
+        "name": "Barcelona",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/paYnEE8hcrP96neHRNofhQ_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Goals",
+         "value": "15"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Kylian Mbappé",
+       "thumbnail": "https://encrypted-tbn1.gstatic.com/licensed-image?q=tbn:ANd9GcQGfbq1ac0LoUFWVl8MWdPJVG4GKn6y56dMNKG9fRF1aqaCWAK7ao_TeBl5bo7gWzWZ0Yx0PdQET0xSSDK-VqBQnho",
+       "kgmid": "/g/11bx55_6wp",
+       "team": {
+        "name": "Real Madrid",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/Th4fAVAZeCJWRcKoLW7koA_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Goals",
+         "value": "14"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Yassir Zabiri",
+       "thumbnail": "https://encrypted-tbn1.gstatic.com/licensed-image?q=tbn:ANd9GcR-I2QqeEzWShTTgNi1UlYNSJwjqMLamufhm9RoQ-6ohMAEHKLh1dD3FulmzD2uUCl9fDcd_KX15Ou1QDH6j3buaSY",
+       "kgmid": "/g/11vsq23f00",
+       "team": {
+        "name": "Racing Santander",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/2qlWr1sH_7xAfbRZDRoK3A_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Goals",
+         "value": "12"
+        }
+       ]
+      },
+      {
+       "rank": 4,
+       "name": "Lamine Yamal",
+       "thumbnail": "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcRk_rfYQYIf1VI2WRCYzWw-uFL_-_LjOPA8T4BeJ-Prs93YKl5oKzZWPKT39UV3W3grfzBVQfXo4w3v9XpU1MVdivoOwYS4j2KZJg",
+       "kgmid": "/g/11s7l7bjz_",
+       "team": {
+        "name": "Barcelona",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/paYnEE8hcrP96neHRNofhQ_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Goals",
+         "value": "10"
+        }
+       ]
+      },
+      {
+       "rank": 5,
+       "name": "Ante Budimir",
+       "thumbnail": "https://encrypted-tbn2.gstatic.com/licensed-image?q=tbn:ANd9GcQt-0y2gJtDKcAt5d9Xwp9lkiUEboYLflXWirdUsiINc8fTc5NOMOcFBWEDQaNaOYW58oCsMDTqG4MP91ritsuuGD4",
+       "kgmid": "/m/0113_nb8",
+       "team": {
+        "name": "Osasuna",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/pk-hNCNpGM_JDoHHvLVF-Q_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Goals",
+         "value": "9"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Assists",
+     "players": [
+      {
+       "rank": 1,
+       "name": "Lamine Yamal",
+       "thumbnail": "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcRk_rfYQYIf1VI2WRCYzWw-uFL_-_LjOPA8T4BeJ-Prs93YKl5oKzZWPKT39UV3W3grfzBVQfXo4w3v9XpU1MVdivoOwYS4j2KZJg",
+       "kgmid": "/g/11s7l7bjz_",
+       "team": {
+        "name": "Barcelona",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/paYnEE8hcrP96neHRNofhQ_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Assists",
+         "value": "9"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Javi Hernández",
+       "thumbnail": "https://ssl.gstatic.com/onebox/sports/headshots/missing_player_photo_opaque.svg",
+       "kgmid": "/g/11td04d1zt",
+       "team": {
+        "name": "Espanyol",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/TKitIqelDyN6M-kYt4Uc0g_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Assists",
+         "value": "6"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Alberto Moleiro",
+       "thumbnail": "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcQv6Ck5UCxveSNn7k2-tKPjsra25w1avEb4NhYxeA-pz2C8MRAFN93YE0_SIk6J9d172zfyt2cLfWizxAboedBjiK8",
+       "kgmid": "/g/11fqq9y07f",
+       "team": {
+        "name": "Villarreal",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/WKH7Ak5cYD6Qm1EEqXzmVw_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Assists",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Fermín López",
+       "thumbnail": "https://encrypted-tbn3.gstatic.com/licensed-image?q=tbn:ANd9GcRRjYMuLKIdntGW6AX1CSG-4Oujw0rZBLhO22km5_lo7iLPE9U8pg27-0ursmRyqV1CtmsHZI2Bc_Bg6v-mH6O6EB4",
+       "kgmid": "/g/11p15rb_gj",
+       "team": {
+        "name": "Barcelona",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/paYnEE8hcrP96neHRNofhQ_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Assists",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Mariano Díaz",
+       "thumbnail": "https://encrypted-tbn3.gstatic.com/licensed-image?q=tbn:ANd9GcQUzQHiCIiEi8Ww9y3xR_3eQCU-AXYHw6i-DF3Sz9ZlYvJHLi5hVX3YMI5CpetUyZx-0z3wCA-VdWTNkcm7WB1W_7IA8tCfuJCVkw",
+       "kgmid": "/m/0s8vhtd",
+       "team": {
+        "name": "Alavés",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/RUcTOeFcBc7q7uku1nR_iQ_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Assists",
+         "value": "5"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Yellow cards",
+     "players": [
+      {
+       "rank": 1,
+       "name": "Pathé Ciss",
+       "thumbnail": "https://encrypted-tbn2.gstatic.com/licensed-image?q=tbn:ANd9GcTPA7tOuUc1KjIV4rQRl5KDd01lgIwFWNiysOsDW5iQONR47veu6LMaD5sLSC5RNWmgvqEbzs_D-QbBznhzXHW7x6uI",
+       "kgmid": "/g/11hdvvhcbc",
+       "team": {
+        "name": "Rayo",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/WVBerNAwvOewUNzDJKnuww_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "6"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Clemens Riedel",
+       "thumbnail": "https://encrypted-tbn2.gstatic.com/licensed-image?q=tbn:ANd9GcQsiB3cnyK4SY2yi-2nCNbHPNx0R9iWdVELNic4incx9CP2ylNyAAbJ9-rPaZGTd_6zd4bUl09C_JwLB73yVMXCHco",
+       "kgmid": "/g/11h52zwx7l",
+       "team": {
+        "name": "Espanyol",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/TKitIqelDyN6M-kYt4Uc0g_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Ibrahima Konaté",
+       "thumbnail": "https://encrypted-tbn2.gstatic.com/licensed-image?q=tbn:ANd9GcQZMoF7A6MEmhWFFrxDmc9W4D8edThrjTtDJcxi5bLz2G2eZr7b8bQTIiLT2VXxrcT9TMbzjyL1q9wL485varTInok",
+       "kgmid": "/g/11dfskcvxj",
+       "team": {
+        "name": "Real Madrid",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/Th4fAVAZeCJWRcKoLW7koA_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Íñigo Ruiz de Galarreta",
+       "thumbnail": "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcRfCiMaOLO67yIkurkuVO8SSE9ZNpZAyVIcK_H8LB-NlSNFjFIais0a1rd-9n0MxtAoYaeZcLI1Ui2YIWlHUj-pcw",
+       "kgmid": "/m/0ldq528",
+       "team": {
+        "name": "Athletic",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/WnwStUjLyaWfqWoT2gpX-w_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Johan Mojica",
+       "thumbnail": "https://encrypted-tbn1.gstatic.com/licensed-image?q=tbn:ANd9GcQUVRP0st4uLU2qESnCKkMtDOftY2vc0Hpnsd3ebJORB9qgIaVMfGvFwBHY31ZqUNz2YXmB_0paNqgctdhpFUQG8nI",
+       "kgmid": "/m/0w49rb6",
+       "team": {
+        "name": "Getafe",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/1UDHZMdKZD15W5gus7dJyg_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Jorge Salinas",
+       "thumbnail": "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcT47xrBaDcBP1tpEfMh-E1Z41TZum84CLc3jCi-R2aA--E-MTfM8phBSsg0XiLYItOYJ_9vYVk7HVZq9br84UbHezs",
+       "kgmid": "/g/11y4qp5nr_",
+       "team": {
+        "name": "Racing Santander",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/2qlWr1sH_7xAfbRZDRoK3A_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Marc Pubill",
+       "thumbnail": "https://encrypted-tbn1.gstatic.com/licensed-image?q=tbn:ANd9GcSZLsXMj2vlYGBw_nv_3rwrW68YoTx0r5WTveyZuPpDvtnSBZj5U9UqCIU9JcOhw1rInKyAFMNmYNqzXiy23h1SWdA",
+       "kgmid": "/g/11ll4ptd0q",
+       "team": {
+        "name": "Atlético",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/pEqmA7CL-VRo4Llq3rwIPA_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Mario Martín",
+       "thumbnail": "https://encrypted-tbn2.gstatic.com/licensed-image?q=tbn:ANd9GcQVGvGLJXf4S6-Rrh1mMbduy8EItCkctwwQ8hwiTlCgPZescSGa9qwxphEGtgw0Q9svV-qRc0IqygQvShJ5acd2zeo",
+       "kgmid": "/g/11s0sqfp8r",
+       "team": {
+        "name": "Getafe",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/1UDHZMdKZD15W5gus7dJyg_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Nemanja Gudelj",
+       "thumbnail": "https://encrypted-tbn3.gstatic.com/licensed-image?q=tbn:ANd9GcQSST14PWwCe4gZRLjM5iNy17ht-93eU6wCTPXMLgPmm5JbVKXkrSAFhlEJtkVbhamKiGzhvOWCx1iNN6qP_GtXSFQ",
+       "kgmid": "/m/0czf5c7",
+       "team": {
+        "name": "Getafe",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/1UDHZMdKZD15W5gus7dJyg_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Roger Hinojo",
+       "thumbnail": "https://ssl.gstatic.com/onebox/sports/headshots/missing_player_photo_opaque.svg",
+       "kgmid": "/g/11y1x4_c5x",
+       "team": {
+        "name": "Espanyol",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/TKitIqelDyN6M-kYt4Uc0g_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Sergio Camello",
+       "thumbnail": "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcQjMLoV8vKBVxgoEFr8AdfMByvEE7ey4HNy7YO_1g7fLDiT1jghjejmyk8o_DV0oOpl-xJuRObV2mcBnj2YK7ZG8G4",
+       "kgmid": "/g/11fl46rv_d",
+       "team": {
+        "name": "Rayo",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/WVBerNAwvOewUNzDJKnuww_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Yoel Lago",
+       "thumbnail": "https://encrypted-tbn3.gstatic.com/licensed-image?q=tbn:ANd9GcT4e3FC5EkbbNfwxMW16TOFyU4ZWO3FeGFep737PQfFSSx-AydmcFN6DjG5Uqyixyx39SvSSeVbi7FOkIA-KY-2uRs",
+       "kgmid": "/g/11n_ybgv6c",
+       "team": {
+        "name": "Celta",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/wpdhixHP_sloegfP0UlwAw_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Yellow cards",
+         "value": "5"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Red cards",
+     "players": [
+      {
+       "rank": 1,
+       "name": "Djene Dakonam",
+       "thumbnail": "https://encrypted-tbn3.gstatic.com/licensed-image?q=tbn:ANd9GcTHUdynBdY0rl2wAYuVh44Fb6ggVnX6wE7ZXnRC06-EtdI738mJRRZDm7typIY_FISuANHcU1YEKg3QvqvCh2mVeow",
+       "kgmid": "/m/0j3vyry",
+       "team": {
+        "name": "Getafe",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/1UDHZMdKZD15W5gus7dJyg_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "2"
+        }
+       ]
+      },
+      {
+       "rank": 1,
+       "name": "Mario Martín",
+       "thumbnail": "https://encrypted-tbn2.gstatic.com/licensed-image?q=tbn:ANd9GcQVGvGLJXf4S6-Rrh1mMbduy8EItCkctwwQ8hwiTlCgPZescSGa9qwxphEGtgw0Q9svV-qRc0IqygQvShJ5acd2zeo",
+       "kgmid": "/g/11s0sqfp8r",
+       "team": {
+        "name": "Getafe",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/1UDHZMdKZD15W5gus7dJyg_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "2"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "André Almeida",
+       "thumbnail": "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcTCCBABRYbpp8ppgiX7idNRFYRmga-oWGNrTKCHU1QNkeqq9s0AhVcqyN_Lyrm0YEaETvu92jSw9j9xjF-R3GfWRdkR",
+       "kgmid": "/g/11c5232lt2",
+       "team": {
+        "name": "Racing Santander",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/2qlWr1sH_7xAfbRZDRoK3A_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Ángel Pérez",
+       "thumbnail": "https://ssl.gstatic.com/onebox/sports/headshots/missing_player_photo_opaque.svg",
+       "kgmid": "/g/11p07xm0rr",
+       "team": {
+        "name": "Alavés",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/RUcTOeFcBc7q7uku1nR_iQ_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Arouna Sangante",
+       "thumbnail": "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcQcroPCX7wHHm7iGGZMtageOWDGhTcOhdFva0uCS86XKuxVSwwTGCqB-inFYm4JI_QFN_4gfMODz2SOrziia_lOBgY",
+       "kgmid": "/g/11f8k3bvty",
+       "team": {
+        "name": "Sevilla",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/hCTs5EX3WjCMC5Jl3QE4Rw_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Federico Redondo",
+       "thumbnail": "https://encrypted-tbn3.gstatic.com/licensed-image?q=tbn:ANd9GcQewmOykSYVyJPS6Eg3NKyLthGKDjbH8kP0o0oNVE00b2-RW2VAUnuhfRFnI9U7UqenHHd_06Fz5s4rzoQ3mtejTQ",
+       "kgmid": "/g/11r9bqkb4w",
+       "team": {
+        "name": "Elche",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/uyyqqxLIYT_lQIXRyMI_RA_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Fran Pérez",
+       "thumbnail": "https://encrypted-tbn3.gstatic.com/licensed-image?q=tbn:ANd9GcRvpAZVPDiY15Fg60FYKLfQCOwxJQeOH40pgIJ6Sg2eU2qywSgk5cpmjRUCbY5HJfHenib2Vb-6vy4Zeh9Wwq-AETw",
+       "kgmid": "/g/11gmvydr0c",
+       "team": {
+        "name": "Rayo",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/WVBerNAwvOewUNzDJKnuww_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Isaac Romero",
+       "thumbnail": "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcTp_xLWCxv5ZYxUW_dZe1UQZfFUYzpmrmxN-PoR2vK-dW4D3hQBPFPX1thp_UKUeV8bNxvrqwJoDxZoRClsjMd7zB0",
+       "kgmid": "/g/11hdt6q_w9",
+       "team": {
+        "name": "Sevilla",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/hCTs5EX3WjCMC5Jl3QE4Rw_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Kike Salas",
+       "thumbnail": "https://encrypted-tbn3.gstatic.com/licensed-image?q=tbn:ANd9GcSNGI_Dn8OessZpsgXbG_eWp1DYtdPgETCzN_o0FW90JdgCdXsHjlzxcquglbx9me4OAu9E8WaCm0nySwxbq9-DN6g",
+       "kgmid": "/g/11lrf1_w9g",
+       "team": {
+        "name": "Sevilla",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/hCTs5EX3WjCMC5Jl3QE4Rw_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Kiko Femenía",
+       "thumbnail": "https://encrypted-tbn2.gstatic.com/licensed-image?q=tbn:ANd9GcQH5bukWQoYWb2v1UkSGQRm_GgJ4fANtVlgN_r_BnG4M8Z4JX_5ons7ix-yfthNdEYTZfoApEIgn5pxxckjE2sAni8",
+       "kgmid": "/m/080kmvp",
+       "team": {
+        "name": "Getafe",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/1UDHZMdKZD15W5gus7dJyg_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Lorenzo Amatucci",
+       "thumbnail": "https://encrypted-tbn3.gstatic.com/licensed-image?q=tbn:ANd9GcQhjXpktQN8ZY522_OrRWXb0dsFX_IZswHGOhZHUsWKxB2GmiwyNnBQE1LDC5zkyyzH79DzfNd-_omYhztpaWfxfVU",
+       "kgmid": "/g/11r_zrr8jt",
+       "team": {
+        "name": "Deportivo",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/24AIbS9gqrkm2oS_PKqKEw_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Manu Bueno",
+       "thumbnail": "https://encrypted-tbn3.gstatic.com/licensed-image?q=tbn:ANd9GcRA1E7Oj-xlAW2rXzRgM6eulr21_JOHghSvoiwM0P6_JhiOi_TCFoUkP7b0WjVYrvqnLYV7dijjngpabVCPday4wA",
+       "kgmid": "/g/11qgl8t91m",
+       "team": {
+        "name": "Sevilla",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/hCTs5EX3WjCMC5Jl3QE4Rw_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Pape Gueye",
+       "thumbnail": "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcQsMHiUE9BS0pktJJ9RHzdEjhonCjc-4wYMHJrPF5u8j5tdic1gIz51wN54uCIPIGrV6Cf69lsEkFRWwmMB-HAIHAQ",
+       "kgmid": "/g/11hb7f774_",
+       "team": {
+        "name": "Villarreal",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/WKH7Ak5cYD6Qm1EEqXzmVw_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Yuri Berchiche",
+       "thumbnail": "https://encrypted-tbn2.gstatic.com/licensed-image?q=tbn:ANd9GcSN0rBX7efGXa_XfwIMjrdEGziwZWM5QCgz_DuUcVJ9_qYELT5eK4FBFcSU1gpDKL_H-TVmMNR-ebkfe1WuAzzKPT0",
+       "kgmid": "/m/02rn7gq",
+       "team": {
+        "name": "Athletic",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/WnwStUjLyaWfqWoT2gpX-w_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Zaid Romero",
+       "thumbnail": "https://encrypted-tbn1.gstatic.com/licensed-image?q=tbn:ANd9GcRVZqgEZyU6RORLebOO9A1ETIlKnvbrCufW-zlcRHg1DVc7BTtmbLdUsifaJbRjm4yzIveuvWeH3vKuZadxZqSvLWo",
+       "kgmid": "/g/11j3wbvh15",
+       "team": {
+        "name": "Getafe",
+        "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/1UDHZMdKZD15W5gus7dJyg_48x48.png"
+       },
+       "stats": [
+        {
+         "title": "Red cards",
+         "value": "1"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

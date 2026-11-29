@@ -1,0 +1,1264 @@
+{
+ "search_metadata": {
+  "id": "6b0c27f14f56b98364b13c26",
+  "status": "Success",
+  "created_at": "2026-11-29 13:26:09 UTC",
+  "processed_at": "2026-11-29 13:26:09 UTC",
+  "total_time_taken": 0.42
+ },
+ "search_parameters": {
+  "engine": "google_sports",
+  "kgmid": "/m/09gqx",
+  "sp": "ft",
+  "type": "league",
+  "tab": "sn",
+  "gl": "us",
+  "hl": "en"
+ },
+ "league_results": {
+  "standings": {
+   "groups": [
+    {
+     "teams": [
+      {
+       "rank": 1,
+       "name": "Barcelona",
+       "kgmid": "/m/0hvgt",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/paYnEE8hcrP96neHRNofhQ_48x48.png",
+       "league_movement": "UEFA Champions League group stage",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "13"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "12"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "0"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "1"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "51"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "15"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "36"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "36"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "win",
+          "loss",
+          "win",
+          "win",
+          "win"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 2,
+       "name": "Atlético",
+       "kgmid": "/m/0lg7v",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/pEqmA7CL-VRo4Llq3rwIPA_48x48.png",
+       "league_movement": "UEFA Champions League group stage",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "14"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "11"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "1"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "2"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "29"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "12"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "17"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "34"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "win",
+          "win",
+          "loss",
+          "win",
+          "win"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 3,
+       "name": "Real Madrid",
+       "kgmid": "/m/06l22",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/Th4fAVAZeCJWRcKoLW7koA_48x48.png",
+       "league_movement": "UEFA Champions League group stage",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "14"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "11"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "0"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "3"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "34"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "13"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "21"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "33"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "win",
+          "win",
+          "win",
+          "win",
+          "loss"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 4,
+       "name": "Betis",
+       "kgmid": "/m/03fnqj",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/XDClkrMKtkm3UTP2YKN6oQ_48x48.png",
+       "league_movement": "UEFA Champions League group stage",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "14"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "8"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "3"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "3"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "21"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "17"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "4"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "27"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "tie",
+          "win",
+          "win",
+          "tie",
+          "loss"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 5,
+       "name": "Real Sociedad",
+       "kgmid": "/m/0122wc",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/w8tb1aeBfVZIj9tZXf7eZg_48x48.png",
+       "league_movement": "Europa League group stage",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "13"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "7"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "1"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "5"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "23"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "23"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "0"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "22"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "win",
+          "win",
+          "loss",
+          "win",
+          "loss"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 6,
+       "name": "Racing Santander",
+       "kgmid": "/m/0266shh",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/2qlWr1sH_7xAfbRZDRoK3A_48x48.png",
+       "league_movement": "Europa Conference League qualifiers",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "14"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "6"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "2"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "6"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "23"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "33"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-10"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "20"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "win",
+          "loss",
+          "win",
+          "win",
+          "win"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 7,
+       "name": "Athletic",
+       "kgmid": "/m/0kwv2",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/WnwStUjLyaWfqWoT2gpX-w_48x48.png",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "13"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "5"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "4"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "4"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "19"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "15"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "4"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "19"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "win",
+          "win",
+          "tie",
+          "loss",
+          "win"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 8,
+       "name": "Alavés",
+       "kgmid": "/m/03tcwm",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/RUcTOeFcBc7q7uku1nR_iQ_48x48.png",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "14"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "5"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "4"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "5"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "20"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "19"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "1"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "19"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "tie",
+          "loss",
+          "tie",
+          "win",
+          "win"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 9,
+       "name": "Sevilla",
+       "kgmid": "/m/01k9cc",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/hCTs5EX3WjCMC5Jl3QE4Rw_48x48.png",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "13"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "5"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "4"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "4"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "18"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "20"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-2"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "19"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "loss",
+          "win",
+          "loss",
+          "tie",
+          "tie"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 10,
+       "name": "Osasuna",
+       "kgmid": "/m/03tc5p",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/pk-hNCNpGM_JDoHHvLVF-Q_48x48.png",
+       "live_score": {
+        "this_team": 0,
+        "opponent_team": 0
+       },
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "14"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "4"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "4"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "6"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "13"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "23"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-10"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "16"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "win",
+          "loss",
+          "loss",
+          "tie",
+          "win"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 11,
+       "name": "Villarreal",
+       "kgmid": "/m/03tck1",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/WKH7Ak5cYD6Qm1EEqXzmVw_48x48.png",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "13"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "4"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "3"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "6"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "19"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "18"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "1"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "15"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "tie",
+          "win",
+          "loss",
+          "win",
+          "loss"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 12,
+       "name": "Espanyol",
+       "kgmid": "/m/025txtg",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/TKitIqelDyN6M-kYt4Uc0g_48x48.png",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "13"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "4"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "3"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "6"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "14"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "14"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "0"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "15"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "loss",
+          "loss",
+          "win",
+          "tie",
+          "win"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 13,
+       "name": "Deportivo",
+       "kgmid": "/m/01cj92",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/24AIbS9gqrkm2oS_PKqKEw_48x48.png",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "13"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "3"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "6"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "4"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "16"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "17"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-1"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "15"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "tie",
+          "loss",
+          "win",
+          "tie",
+          "loss"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 14,
+       "name": "Rayo",
+       "kgmid": "/m/03td5v",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/WVBerNAwvOewUNzDJKnuww_48x48.png",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "13"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "4"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "3"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "6"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "16"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "22"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-6"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "15"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "loss",
+          "win",
+          "loss",
+          "loss",
+          "win"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 15,
+       "name": "Celta",
+       "kgmid": "/m/0266sb_",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/wpdhixHP_sloegfP0UlwAw_48x48.png",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "13"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "2"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "7"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "4"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "11"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "12"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-1"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "13"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "win",
+          "tie",
+          "loss",
+          "tie",
+          "loss"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 16,
+       "name": "Valencia",
+       "kgmid": "/m/080_y",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/QPbjvDwI_0Wuu4tCS2O6uw_48x48.png",
+       "live_score": {
+        "this_team": 0,
+        "opponent_team": 0
+       },
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "14"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "3"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "4"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "7"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "9"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "20"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-11"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "13"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "tie",
+          "loss",
+          "win",
+          "loss",
+          "win"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 17,
+       "name": "Levante",
+       "kgmid": "/m/01njml",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/SQB-jlVosxVV1Ce79FhbOA_48x48.png",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "14"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "2"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "6"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "6"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "18"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "25"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-7"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "12"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "loss",
+          "loss",
+          "tie",
+          "tie",
+          "loss"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 18,
+       "name": "Getafe",
+       "kgmid": "/m/03tc8d",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/1UDHZMdKZD15W5gus7dJyg_48x48.png",
+       "league_movement": "Relegation",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "13"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "3"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "3"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "7"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "8"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "21"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-13"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "12"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "tie",
+          "loss",
+          "win",
+          "loss",
+          "loss"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 19,
+       "name": "Elche",
+       "kgmid": "/m/06vv_6",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/uyyqqxLIYT_lQIXRyMI_RA_48x48.png",
+       "league_movement": "Relegation",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "14"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "2"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "5"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "7"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "17"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "24"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-7"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "11"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "win",
+          "loss",
+          "loss",
+          "tie",
+          "loss"
+         ]
+        }
+       ]
+      },
+      {
+       "rank": 20,
+       "name": "Málaga",
+       "kgmid": "/m/03fnrc",
+       "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/cPQnNrl3qcM5x70V14TuYA_48x48.png",
+       "league_movement": "Relegation",
+       "stats": [
+        {
+         "title": "Matches played",
+         "short_title": "MP",
+         "value": "14"
+        },
+        {
+         "title": "Wins",
+         "short_title": "W",
+         "value": "0"
+        },
+        {
+         "title": "Draws",
+         "short_title": "D",
+         "value": "5"
+        },
+        {
+         "title": "Losses",
+         "short_title": "L",
+         "value": "9"
+        },
+        {
+         "title": "Goals scored",
+         "short_title": "GF",
+         "value": "12"
+        },
+        {
+         "title": "Goals against",
+         "short_title": "GA",
+         "value": "28"
+        },
+        {
+         "title": "Goal difference",
+         "short_title": "GD",
+         "value": "-16"
+        },
+        {
+         "title": "Points",
+         "short_title": "Pts",
+         "highlighted": true,
+         "value": "5"
+        },
+        {
+         "title": "Last 5 matches",
+         "short_title": "Last 5",
+         "values": [
+          "tie",
+          "loss",
+          "loss",
+          "loss",
+          "loss"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "seasons": [
+    {
+     "name": "2026–27",
+     "kgmid": "/g/11z1sydj0z",
+     "selected": true
+    },
+    {
+     "name": "2025–26",
+     "kgmid": "/g/11x7mwkym8"
+    },
+    {
+     "name": "2024–25",
+     "kgmid": "/g/11y32jzpjq"
+    },
+    {
+     "name": "2023–24",
+     "kgmid": "/g/11khrmf0s3"
+    }
+   ]
+  }
+ }
+}

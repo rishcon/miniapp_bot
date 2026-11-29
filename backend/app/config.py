@@ -90,6 +90,23 @@ class Settings(BaseSettings):
     # Защита бюджета: не больше стольких вызовов модели в сутки (UTC)
     ai_daily_call_limit: int = 80
 
+    # SerpApi (Google Sports API + Google Search API). Бесплатный тариф — 250 поисков в месяц.
+    serpapi_key: str = ""
+    serpapi_enabled: bool = False
+    serpapi_monthly_limit: int = 250
+    serpapi_monthly_reserve: int = 30
+    serpapi_daily_limit: int = 7
+    serpapi_hl: str = "en"
+    serpapi_gl: str = "us"
+    serpapi_sync_interval_min: int = 60
+    # Сроки актуальности кеша (часы)
+    serpapi_ttl_ids_hours: int = 30 * 24
+    serpapi_ttl_standings_hours: int = 48
+    serpapi_ttl_games_hours: int = 7 * 24
+    serpapi_ttl_schedule_hours: int = 24
+    serpapi_ttl_players_hours: int = 72
+    serpapi_ttl_news_hours: int = 12
+
     @field_validator("allowed_telegram_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:

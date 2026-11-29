@@ -114,6 +114,17 @@ function FactorRow({
   );
 }
 
+const LEADER_CATEGORY_RU: Record<string, string> = {
+  Goals: 'Голы',
+  Assists: 'Голевые передачи',
+  'Yellow cards': 'Жёлтые карточки',
+  'Red cards': 'Красные карточки',
+  'Points per game': 'Очки за игру',
+  'Rebounds per game': 'Подборы за игру',
+  'Assists per game': 'Передачи за игру',
+  Points: 'Очки',
+};
+
 export function MatchDetailPage({
   match,
   settings,
@@ -135,6 +146,9 @@ export function MatchDetailPage({
 
   const { prediction } = match;
   const isTennis = match.sport === 'tennis';
+
+  const hasDraws = match.standings.some((r) => r.draws !== null && r.draws !== undefined);
+  const hasGoals = match.standings.some((r) => r.goalsFor !== null && r.goalsFor !== undefined);
 
   // Травмы: отдельный список от поставщика, если есть; иначе — отметки в составе
   const injuredOrQuestionableA =
@@ -699,6 +713,7 @@ export function MatchDetailPage({
                                 </span>
                                 <span className="text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
                                   {formatDisplayDate(item.date)} · {item.tournament}
+                                  {item.source === 'google' ? ' · Google Sports' : ''}
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 shrink-0 tabular-nums">
@@ -758,9 +773,9 @@ export function MatchDetailPage({
             {/* Турнирное положение */}
             <SectionBlock title="Турнирная таблица" subtitle={match.standingsSource}>
               {match.standings.length === 0 ? (
-                <NoDataMessage />
+                <NoDataMessage text={match.standingsSource} />
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto space-y-1.5">
                   <table className="w-full text-[13px] text-left border-collapse">
                     <thead>
                       <tr className="border-b border-[#E5E5EA] dark:border-[#2C2C2E] text-[#6E6E73] dark:text-[#8E8E93]">
@@ -768,14 +783,27 @@ export function MatchDetailPage({
                         <th className="py-1.5 pr-2 font-medium">Участник</th>
                         <th className="py-1.5 px-1.5 text-right font-medium">И</th>
                         <th className="py-1.5 px-1.5 text-right font-medium">В</th>
+                        {hasDraws && <th className="py-1.5 px-1.5 text-right font-medium">Н</th>}
                         <th className="py-1.5 px-1.5 text-right font-medium">П</th>
+                        {hasGoals && (
+                          <th className="py-1.5 px-1.5 text-right font-medium">
+                            {match.sport === 'football' ? 'Мячи' : 'Счёт'}
+                          </th>
+                        )}
                         <th className="py-1.5 pl-1.5 text-right font-medium">О</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
-                      {match.standings.map((row) => (
+                      {match.standings.map((row, idx) => [
+                        row.group && row.group !== match.standings[idx - 1]?.group ? (
+                          <tr key={'g-' + row.group}>
+                            <td colSpan={8} className="pt-3 pb-1 text-[12px] font-medium text-[#6E6E73] dark:text-[#8E8E93]">
+                              {row.group}
+                            </td>
+                          </tr>
+                        ) : null,
                         <tr
-                          key={row.position + row.participant}
+                          key={(row.group ?? '') + row.position + row.participant}
                           className={
                             row.isHighlighted
                               ? 'font-semibold text-[#007AFF] dark:text-[#0A84FF]'
@@ -783,18 +811,71 @@ export function MatchDetailPage({
                           }
                         >
                           <td className="py-2 pr-2 tabular-nums">{row.position}</td>
-                          <td className="py-2 pr-2 whitespace-nowrap">{row.participant}</td>
+                          <td className="py-2 pr-2 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1.5">
+                              {row.logoUrl && (
+                                <img src={row.logoUrl} alt="" className="w-4 h-4 object-contain" loading="lazy" />
+                              )}
+                              {row.participant}
+                            </span>
+                          </td>
                           <td className="py-2 px-1.5 text-right tabular-nums">{row.played}</td>
                           <td className="py-2 px-1.5 text-right tabular-nums">{row.wins}</td>
-                          <td className="py-2 px-1.5 text-right tabular-nums">{row.losses}</td>
+                          {hasDraws && <td className="py-2 px-1.5 text-right tabular-nums">{row.draws ?? '—'}</td>}
+                          <td className="py-2 px-1.5 text-right tabular-nums">
+                            {row.losses}
+                            {row.overtimeLosses ? '+' + row.overtimeLosses : ''}
+                          </td>
+                          {hasGoals && (
+                            <td className="py-2 px-1.5 text-right tabular-nums whitespace-nowrap">
+                              {row.goalsFor ?? '—'}:{row.goalsAgainst ?? '—'}
+                            </td>
+                          )}
                           <td className="py-2 pl-1.5 text-right tabular-nums">{row.points}</td>
-                        </tr>
-                      ))}
+                        </tr>,
+                      ])}
                     </tbody>
                   </table>
+                  {match.standings.some((r) => r.overtimeLosses) && (
+                    <p className="text-[11.5px] text-[#8E8E93]">«+N» в поражениях — поражения в овертайме.</p>
+                  )}
                 </div>
               )}
             </SectionBlock>
+
+            {/* Лидеры турнира */}
+            {match.competitionLeaders && match.competitionLeaders.categories.length > 0 && (
+              <SectionBlock title="Лидеры турнира" subtitle={match.competitionLeaders.source}>
+                <div className="space-y-3">
+                  {match.competitionLeaders.categories.map((cat) => (
+                    <div key={cat.category} className="space-y-1">
+                      <p className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
+                        {LEADER_CATEGORY_RU[cat.category] ?? cat.category}
+                      </p>
+                      <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
+                        {cat.players.slice(0, 3).map((pl) => (
+                          <div
+                            key={pl.name}
+                            className={
+                              'py-1.5 flex items-center justify-between gap-2 text-[13px] ' +
+                              (pl.highlighted
+                                ? 'text-[#007AFF] dark:text-[#0A84FF] font-medium'
+                                : 'text-[#111111] dark:text-[#F5F5F7]')
+                            }
+                          >
+                            <span className="min-w-0 truncate">
+                              {pl.name}
+                              {pl.team && <span className="text-[#6E6E73] dark:text-[#8E8E93]"> · {pl.team}</span>}
+                            </span>
+                            <span className="tabular-nums font-semibold shrink-0">{pl.value ?? '—'}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </SectionBlock>
+            )}
 
             {/* Следующие матчи */}
             <SectionBlock title="Ближайший календарь" subtitle={match.upcomingSource}>

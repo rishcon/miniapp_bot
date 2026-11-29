@@ -1,0 +1,43 @@
+{
+ "search_parameters": {
+  "engine": "google",
+  "q": "Italian SuperLega volleyball standings",
+  "google_domain": "google.com",
+  "hl": "en",
+  "gl": "us",
+  "device": "desktop"
+ },
+ "sports_results": {
+  "title": "SuperLega",
+  "date": "Oct 17, 2026–May 11, 2027",
+  "tables": {
+   "title": "STANDINGS"
+  }
+ },
+ "organic_results": [
+  {
+   "position": 1,
+   "title": "Superlega 2026/27 Standings - Italian Superlega Rankings",
+   "link": "https://en.volleyballworld.com/volleyball/competitions/superlega/standings/",
+   "displayed_link": "https://en.volleyballworld.com › competitions › standings",
+   "snippet": "Stay up to date with the official Superlega 2026/27 standings. Track scores, points, and results from Italy&#39;s. Italian Superlega Rankings. Won Lost 3-0 3-1 ...",
+   "source": "Volleyball World"
+  },
+  {
+   "position": 2,
+   "title": "SuperLega Standings - Volleyball/Italy",
+   "link": "https://www.flashscore.com/volleyball/italy/superlega/standings/",
+   "displayed_link": "https://www.flashscore.com › volleyball › standings",
+   "snippet": "Volleyball Italy 1. Perugia Perugia 88024:422 ? 2. Lube Civitanova Lube Civitanova 76118:518 3. Trentino Trentino 65117:515 ? head-to-head stats and odds ...",
+   "source": "Flashscore.com"
+  },
+  {
+   "position": 3,
+   "title": "SuperLega Table & Standings - Volleyball Rankings",
+   "link": "https://www.tntsports.co.uk/volleyball/serie-a1-sustenium-plus/standings.shtml",
+   "displayed_link": "https://www.tntsports.co.uk › serie-a1-sustenium-plus",
+   "snippet": "Teams, Latest results, P, W, L, GF, GA, +/-, Pts, %. 1. Sir Susa Scai PerugiaPER. win. 8. 8. 0. 678. 547. 131. 22. 100.0. 2. Cucine Lube CivitanovaCIV.",
+   "source": "TNT Sports"
+  }
+ ]
+}

@@ -315,6 +315,107 @@ def completeness(match: Match) -> dict[str, Any]:
 # --- сборка --------------------------------------------------------------------------
 
 
+# --- Google Sports (SerpApi): только чтение сохранённых данных, без запросов ----------------
+
+
+def google_standings(db: Session, match: Match):  # noqa: ANN201
+    from app.services.google_sports_sync import standings_block
+
+    return standings_block(db, match)
+
+
+def google_leaders(db: Session, match: Match) -> dict[str, Any] | None:
+    from app.services.google_sports_sync import leaders_block
+
+    return leaders_block(db, match)
+
+
+def standings_unavailable_reason(db: Session, match: Match) -> str:
+    from app.providers.serpapi import SPORT_CODES
+    from app.services.google_sports_sync import competition_kgmid
+
+    base = "Недоступно: таблица текущего сезона закрыта на бесплатном тарифе API-Sports"
+    if match.sport not in SPORT_CODES:
+        return base + "; Google Sports API этот вид спорта не поддерживает."
+    comp = db.get(Competition, match.competition_id)
+    if comp is None or not competition_kgmid(db, comp):
+        return base + "; турнир не сопоставлен с Google Sports (нужна проверка)."
+    return base + "; таблица из Google Sports ещё не получена (ожидает квоты SerpApi)."
+
+
+def google_games(db: Session, match: Match) -> dict[str, tuple[list[Any], list[Any]]]:
+    from app.services.google_sports_sync import external_team_games
+
+    return {side: external_team_games(db, match, side) for side in ("home", "away")}
+
+
+def _google_entry(g: Any, team_kg: str, sport: str) -> dict[str, Any] | None:
+    teams = g.data["teams"]
+    idx = 0 if teams[0].get("kgmid") == team_kg else 1
+    mine, theirs = teams[idx], teams[1 - idx]
+    # Порядок «хозяева первыми» подтверждён для футбола; для других видов спорта сторона не утверждается
+    where = ("home" if idx == 0 else "away") if sport == "football" else "neutral"
+    return {"mine": mine, "theirs": theirs, "where": where}
+
+
+def merge_recent(ours: list[dict[str, Any]], google_past: list[Any], match: Match, side: str, limit: int = 4) -> list[dict[str, Any]]:
+    """Наши матчи приоритетны; матчи Google добавляются, если их нет у нас (по дате и сопернику)."""
+    from app.services.google_sports_sync import team_kgmid
+
+    if len(ours) >= limit or not google_past:
+        return ours[:max(limit, len(ours))]
+    prov = match.payload.get("provider") or {}
+    kg = team_kgmid(db_session(match), match.sport, prov.get(f"{side}Id"))
+    seen = {(e["date"], e["opponent"].lower()) for e in ours}
+    out = list(ours)
+    for g in google_past:
+        e = _google_entry(g, kg, match.sport)
+        if e is None or e["mine"].get("score") is None or e["theirs"].get("score") is None:
+            continue
+        date = _local_date(g.start_time)
+        opp = e["theirs"].get("shortName") or e["theirs"].get("name") or "—"
+        if any(d == date for d, _ in seen):
+            continue  # в этот день у команды уже есть матч из основного источника
+        m, t = e["mine"]["score"], e["theirs"]["score"]
+        out.append({"date": date, "opponent": opp, "homeOrAway": e["where"], "score": f"{m}:{t}",
+                    "outcome": "W" if m > t else ("L" if m < t else "D"), "tournament": g.data.get("league") or "",
+                    "source": "google"})
+        if len(out) >= limit:
+            break
+    return sorted(out, key=lambda e: e["date"], reverse=True)[:limit]
+
+
+def merge_upcoming(ours: list[dict[str, Any]], ext: dict[str, tuple[list[Any], list[Any]]], match: Match, per_team: int = 2) -> list[dict[str, Any]]:
+    from app.services.google_sports_sync import team_kgmid
+
+    out = list(ours)
+    prov = match.payload.get("provider") or {}
+    for side, name_key in (("home", "participantA"), ("away", "participantB")):
+        have = [u for u in out if u["team"] == match.payload[name_key]]
+        if len(have) >= per_team:
+            continue
+        kg = team_kgmid(db_session(match), match.sport, prov.get(f"{side}Id"))
+        for g in ext[side][1]:
+            date = _local_date(g.start_time)
+            if any(u["date"] == date for u in have):
+                continue
+            e = _google_entry(g, kg, match.sport)
+            out.append({"date": date, "team": match.payload[name_key],
+                        "opponent": e["theirs"].get("shortName") or e["theirs"].get("name") or "—",
+                        "tournament": g.data.get("league") or "", "source": "google",
+                        "daysRest": max(0, (_utc(g.start_time) - _utc(match.start_time)).days)})
+            have.append(out[-1])
+            if len(have) >= per_team:
+                break
+    return out
+
+
+def db_session(match: Match) -> Session:
+    from sqlalchemy.orm import object_session
+
+    return object_session(match)
+
+
 def enrich_match(db: Session, match: Match, client: ApiSportsClient | None = None, geo: OpenMeteoClient | None = None,
                  fetch_injuries_now: bool = False) -> None:
     """Обновляет блоки карточки матча. client=None — только локальные данные (0 запросов к API-Sports)."""
@@ -324,15 +425,28 @@ def enrich_match(db: Session, match: Match, client: ApiSportsClient | None = Non
     past_a, fut_a = team_matches(db, match, "away")
     h2h = head_to_head(db, client, match)
     payload = dict(match.payload)
-    payload["recentA"], payload["recentB"] = recent_entries(match, past_h, "home"), recent_entries(match, past_a, "away")
-    payload["recentSource"] = "Матчи турниров каталога из расписания API-Sports" if (payload["recentA"] or payload["recentB"]) else None
+    ext = google_games(db, match)
+    recent_a = merge_recent(recent_entries(match, past_h, "home"), ext["home"][0], match, "home")
+    recent_b = merge_recent(recent_entries(match, past_a, "away"), ext["away"][0], match, "away")
+    payload["recentA"], payload["recentB"] = recent_a, recent_b
+    used_google = any(e.get("source") == "google" for e in recent_a + recent_b)
+    payload["recentSource"] = ("Матчи турниров каталога: API-Sports" + (" и Google Sports (SerpApi)" if used_google else "")
+                               if (recent_a or recent_b) else None)
     if h2h is not None:
         payload["headToHead"] = h2h
         payload["headToHeadSource"] = "API-Sports, все турниры, последние встречи"
-    payload["upcomingSchedule"] = upcoming_entries(match, fut_h, "home") + upcoming_entries(match, fut_a, "away")
-    payload["upcomingSource"] = "Расписание API-Sports (турниры каталога, до 14 дней)"
+    upcoming = upcoming_entries(match, fut_h, "home") + upcoming_entries(match, fut_a, "away")
+    upcoming = merge_upcoming(upcoming, ext, match)
+    payload["upcomingSchedule"] = upcoming
+    payload["upcomingSource"] = "Расписание API-Sports" + (" и Google Sports (SerpApi)" if any(u.get("source") == "google" for u in upcoming) else "")
     payload["fatigueAndTravel"] = fatigue(db, geo, match, past_h, past_a)
-    payload["standingsSource"] = "Недоступно: таблица текущего сезона закрыта на бесплатном тарифе API-Sports"
+    table = google_standings(db, match)
+    if table:
+        payload["standings"], payload["standingsSource"] = table
+    else:
+        payload["standings"] = []
+        payload["standingsSource"] = standings_unavailable_reason(db, match)
+    payload["competitionLeaders"] = google_leaders(db, match)
     payload["oddsHistory"] = odds_history(db, match)
     match.payload = payload
     match.payload = {**payload, "limitations": completeness(match)}

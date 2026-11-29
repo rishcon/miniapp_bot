@@ -81,6 +81,22 @@ export interface StandingRow {
   diff: string;
   points: number;
   isHighlighted?: boolean;
+  /** Поля Google Sports (SerpApi) — есть, если таблица получена оттуда */
+  goalsFor?: number | null;
+  goalsAgainst?: number | null;
+  overtimeLosses?: number | null;
+  logoUrl?: string | null;
+  form?: Array<'W' | 'D' | 'L' | '?'> | null;
+  note?: string | null;
+  group?: string | null;
+}
+
+export interface CompetitionLeaders {
+  categories: Array<{
+    category: string;
+    players: Array<{ rank: number | null; name: string; team: string | null; value: number | null; highlighted?: boolean }>;
+  }>;
+  source: string;
 }
 
 export interface RecentMatchEntry {
@@ -90,6 +106,8 @@ export interface RecentMatchEntry {
   score: string;
   outcome: 'W' | 'D' | 'L';
   tournament: string;
+  /** 'google' — матч из Google Sports (SerpApi), которого нет у основного поставщика */
+  source?: string;
 }
 
 export interface HeadToHeadEntry {
@@ -125,6 +143,7 @@ export interface UpcomingScheduleItem {
   opponent: string;
   tournament: string;
   daysRest: number;
+  source?: string;
 }
 
 export interface WeatherInfo {
@@ -369,6 +388,8 @@ export interface MatchItem {
     recheck?: AnalyticalReport;
   };
   limitations: DataLimitations;
+  /** Лидеры турнира (голы, передачи, карточки и т. п.) из Google Sports. */
+  competitionLeaders?: CompetitionLeaders | null;
   /** Травмы и отсутствующие по данным поставщика (отдельно от состава). */
   injuries?: {
     sideA: PlayerAvailability[];

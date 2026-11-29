@@ -194,7 +194,7 @@ def catalog(_: UserDep, db: DbDep, sport: str | None = None) -> list[Competition
 
 
 @router.get("/sources", response_model=list[DataSourceDTO], response_model_by_alias=True)
-def sources(_: UserDep, db: DbDep) -> list[DataSourceDTO]:
+def sources(_: UserDep, db: DbDep, settings: SettingsDep) -> list[DataSourceDTO]:
     return [
         DataSourceDTO(
             id=s.id,
@@ -204,6 +204,7 @@ def sources(_: UserDep, db: DbDep) -> list[DataSourceDTO]:
             last_sync=_as_utc(s.last_sync),
         )
         for s in db.scalars(select(DataSource).order_by(DataSource.name))
+        if include_demo(settings) or not s.is_demo  # демо-источники не смешиваются с реальными
     ]
 
 

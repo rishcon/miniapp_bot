@@ -211,6 +211,7 @@ def extract_match_news(db: Session, match: Match, settings: Settings, client: An
         if parsed is None:
             row.status, row.problems = "refused", ["Ответ не получен или отказ модели"]
         else:
+            parsed = cap_certainty(parsed, keyed)
             row.output = parsed.model_dump()
             problems = validate(parsed, keyed)
             row.status, row.problems = ("rejected", problems) if problems else ("ok", [])
@@ -221,6 +222,28 @@ def extract_match_news(db: Session, match: Match, settings: Settings, client: An
         db.commit()
     logger.info("Новости %s: %s, публикаций %s, %s", match.id, row.status, len(pubs), "; ".join(row.problems)[:200])
     return row
+
+
+def source_name(pub: Publication) -> str:
+    from app.providers.rss import FEEDS_BY_ID
+
+    if pub.source_id in FEEDS_BY_ID:
+        return FEEDS_BY_ID[pub.source_id].name
+    if pub.source_id == "google-search":
+        return "Поиск Google"
+    return pub.source_id
+
+
+SNIPPET_SOURCES = {"google-search"}
+
+
+def cap_certainty(result: NewsResult, pubs: dict[str, Publication]) -> NewsResult:
+    """Сниппет поиска не является подтверждённым фактом: не выше «сообщают СМИ»."""
+    for f in result.facts:
+        pub = pubs.get(f.publication_id)
+        if pub is not None and pub.source_id in SNIPPET_SOURCES and f.certainty == "confirmed":
+            f.certainty = "reported"
+    return result
 
 
 def _apply(db: Session, match: Match, row: NewsExtraction, keyed: dict[str, Publication]) -> None:
@@ -237,13 +260,13 @@ def _apply(db: Session, match: Match, row: NewsExtraction, keyed: dict[str, Publ
         facts = [f for f in out["facts"] if f["publication_id"] == pid]
         summary = " ".join(f"{f['statement']} ({CERTAINTY_RU[f['certainty']]})" for f in facts) or pub.summary[:240]
         news.append({
-            "id": f"pub-{pub.id}", "title": pub.title, "source": FEEDS_BY_ID[pub.source_id].name if pub.source_id in FEEDS_BY_ID else pub.source_id,
+            "id": f"pub-{pub.id}", "title": pub.title, "source": source_name(pub),
             "publishedAt": pub.published_at.isoformat(timespec="seconds") if pub.published_at else None,
             "summary": summary, "kind": "news", "url": pub.url,
         })
     payload["news"] = news
     payload["newsFacts"] = [
-        {**f, "source": FEEDS_BY_ID[keyed[f["publication_id"]].source_id].name if keyed.get(f["publication_id"]) else None,
+        {**f, "source": source_name(keyed[f["publication_id"]]) if keyed.get(f["publication_id"]) else None,
          "url": keyed[f["publication_id"]].url if keyed.get(f["publication_id"]) else None,
          "publishedAt": keyed[f["publication_id"]].published_at.isoformat(timespec="seconds")
          if keyed.get(f["publication_id"]) and keyed[f["publication_id"]].published_at else None}

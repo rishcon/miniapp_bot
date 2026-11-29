@@ -1,0 +1,1233 @@
+{
+ "search_metadata": {
+  "id": "6b0c2a001f3d9a61becc589e",
+  "status": "Success",
+  "created_at": "2026-11-29 13:34:56 UTC",
+  "processed_at": "2026-11-29 13:34:56 UTC",
+  "total_time_taken": 0.76
+ },
+ "search_parameters": {
+  "engine": "google_sports",
+  "kgmid": "/m/03ykpkx",
+  "sp": "ih",
+  "type": "league",
+  "tab": "sn",
+  "gl": "us",
+  "hl": "en"
+ },
+ "league_results": {
+  "standings": {
+   "groups": [
+    {
+     "divisions": [
+      {
+       "teams": [
+        {
+         "name": "Metallurg Mg",
+         "kgmid": "/m/0c17df",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/kUmQcdlmODMe0Fy3Ei0_dw_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "31"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "21"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "6"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "4"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "46"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "115"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "81"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "34"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "L1"
+          }
+         ]
+        },
+        {
+         "name": "Neftekhimik",
+         "kgmid": "/m/0c1g81",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/VQAGO3xdBk8CIgSNNKSzIA_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "32"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "16"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "11"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "5"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "37"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "87"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "91"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-4"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W1"
+          }
+         ]
+        },
+        {
+         "name": "Traktor",
+         "kgmid": "/m/0g2jcj",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/4-SKPHxoobLXcie1ktSvdg_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "32"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "15"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "11"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "6"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "36"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "83"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "84"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-1"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W3"
+          }
+         ]
+        },
+        {
+         "name": "Avtomobilist",
+         "kgmid": "/m/0464y75",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/eWgrqQpzH3aD91JzCUNL4A_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "30"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "15"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "11"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "4"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "34"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "81"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "72"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "9"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "L2"
+          }
+         ]
+        },
+        {
+         "name": "Ak Bars",
+         "kgmid": "/m/07kr7d",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/RqlMQuIiXg9aQAIXde2EEA_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "33"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "15"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "15"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "3"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "33"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "78"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "82"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-4"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W2"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "teams": [
+        {
+         "name": "Avangard",
+         "kgmid": "/m/0c16_5",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/fobcxrQsF-cJMbTIPApoYw_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "30"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "19"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "9"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "2"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "40"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "72"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "68"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "4"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W7"
+          }
+         ]
+        },
+        {
+         "name": "Amur",
+         "kgmid": "/m/0g2jbs",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/Vm4NwpDLlIqcVU0MION-bQ_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "30"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "16"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "12"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "2"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "34"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "64"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "55"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "9"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "L3"
+          }
+         ]
+        },
+        {
+         "name": "Barys",
+         "kgmid": "/m/0464lb4",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/-cJBek1EVhxjuLPNoHZxxQ_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "31"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "16"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "14"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "1"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "33"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "99"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "87"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "12"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W2"
+          }
+         ]
+        },
+        {
+         "name": "Salavat Yulaev",
+         "kgmid": "/m/0c1gj5",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/5SQ9nroBjAoy04B_P-ZUag_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "31"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "15"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "13"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "3"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "33"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "93"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "99"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-6"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "L2"
+          }
+         ]
+        },
+        {
+         "name": "Sibir",
+         "kgmid": "/m/0c1h1j",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/QnBUkUTRRyKETv-DnXU88w_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "32"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "12"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "16"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "4"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "28"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "71"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "90"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-19"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W1"
+          }
+         ]
+        },
+        {
+         "name": "Admiral",
+         "kgmid": "/m/0vsjsl_",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/xCxPkT1BeZjjB50oTyqpzQ_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "29"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "11"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "14"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "4"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "26"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "76"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "91"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-15"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "L6"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "divisions": [
+      {
+       "teams": [
+        {
+         "name": "Torpedo",
+         "kgmid": "/m/03cth0c",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/Ai_1Rtrw8YPfG0UyQrDHfQ_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "30"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "18"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "9"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "3"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "39"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "78"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "67"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "11"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W2"
+          }
+         ]
+        },
+        {
+         "name": "Spartak",
+         "kgmid": "/m/0c1hp4",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/ORxJa1KuwOrY9p-H9L1Bog_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "32"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "15"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "12"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "5"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "35"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "81"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "76"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "5"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "L3"
+          }
+         ]
+        },
+        {
+         "name": "SKA",
+         "kgmid": "/m/0c1hbn",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/QVnZZDBVTtoWyWcKJWM4Mw_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "31"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "15"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "14"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "2"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "32"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "95"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "94"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "1"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W1"
+          }
+         ]
+        },
+        {
+         "name": "HC Sochi",
+         "kgmid": "/m/010qtbxp",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/w3q6S7ZbauqbKfjw9ryuZg_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "31"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "9"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "20"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "2"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "20"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "56"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "106"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-50"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W1"
+          }
+         ]
+        },
+        {
+         "name": "Lada",
+         "kgmid": "/m/0c0w_l",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/78kQT0OWjm5ms3LrFbDy9w_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "31"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "7"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "19"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "5"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "19"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "50"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "102"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-52"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "L2"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "teams": [
+        {
+         "name": "CSKA",
+         "kgmid": "/m/0c1zvy",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/2WXakA5jwYaCtg31t9oziQ_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "30"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "22"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "6"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "2"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "46"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "99"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "54"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "45"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W1"
+          }
+         ]
+        },
+        {
+         "name": "Lokomotiv",
+         "kgmid": "/m/0c1cqv",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/RVUoCRoKSHuASifb-r1xjQ_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "30"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "22"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "7"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "1"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "45"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "81"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "46"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "35"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W3"
+          }
+         ]
+        },
+        {
+         "name": "Severstal",
+         "kgmid": "/m/0c1gqf",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/KPsjJGQhCWgr9l1ZWCxA3g_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "31"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "18"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "11"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "2"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "38"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "75"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "70"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "5"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "L2"
+          }
+         ]
+        },
+        {
+         "name": "Dynamo Moscow",
+         "kgmid": "/g/120rrx6c",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/OEQYrorEnMBIYAjGQBKVCA_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "31"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "15"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "11"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "5"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "35"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "72"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "75"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-3"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W5"
+          }
+         ]
+        },
+        {
+         "name": "Dinamo Mn",
+         "kgmid": "/m/043m5v7",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/uLVxVW55rZerd3fMDm85XQ_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "31"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "13"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "11"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "7"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "33"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "76"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "86"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-10"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "W1"
+          }
+         ]
+        },
+        {
+         "name": "Kunlun Red Star",
+         "kgmid": "/g/11cm4b2m_3",
+         "thumbnail": "https://ssl.gstatic.com/onebox/media/sports/logos/optimized/qsZKJ-Rnle2ogAw3mmz8qQ_48x48.png",
+         "stats": [
+          {
+           "title": "Games played",
+           "short_title": "GP",
+           "value": "29"
+          },
+          {
+           "title": "Wins",
+           "short_title": "W",
+           "value": "14"
+          },
+          {
+           "title": "Losses",
+           "short_title": "L",
+           "value": "12"
+          },
+          {
+           "title": "Overtime losses",
+           "short_title": "OTL",
+           "value": "3"
+          },
+          {
+           "title": "Points",
+           "short_title": "Pts",
+           "highlighted": true,
+           "value": "31"
+          },
+          {
+           "title": "Goals for",
+           "short_title": "GF",
+           "value": "76"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "GA",
+           "value": "82"
+          },
+          {
+           "title": "Goals against",
+           "short_title": "Diff",
+           "value": "-6"
+          },
+          {
+           "title": "Streak",
+           "short_title": "Strk",
+           "value": "L8"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "seasons": [
+    {
+     "name": "2026–27",
+     "kgmid": "/g/11z929kc9d",
+     "selected": true
+    },
+    {
+     "name": "2025–26",
+     "kgmid": "/g/11ln1cp37q"
+    },
+    {
+     "name": "2024–25",
+     "kgmid": "/g/11y446hx0g"
+    },
+    {
+     "name": "2023–24",
+     "kgmid": "/g/11ssq6w841"
+    }
+   ]
+  }
+ }
+}
