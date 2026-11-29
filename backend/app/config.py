@@ -79,7 +79,7 @@ class Settings(BaseSettings):
     openai_reasoning_effort: str = "low"
     ai_max_output_tokens: int = 4000
     # Защита бюджета: не больше стольких вызовов модели в сутки (UTC)
-    ai_daily_call_limit: int = 40
+    ai_daily_call_limit: int = 80
 
     @field_validator("allowed_telegram_ids", mode="before")
     @classmethod

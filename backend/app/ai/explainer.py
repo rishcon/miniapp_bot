@@ -32,7 +32,7 @@ from app.models import AiExplanation, ExpressReport, ExpressReportVersion, utcno
 logger = logging.getLogger("sportiq.ai")
 
 PROVIDER = "openai"
-PROMPT_VERSION = "express-v1"
+PROMPT_VERSION = "express-v2"
 
 INSTRUCTIONS = """Ты — редактор аналитических отчётов SPORTIQ. Твоя задача — коротко и понятно объяснить по-русски уже сформированный экспресс.
 
@@ -46,7 +46,9 @@ INSTRUCTIONS = """Ты — редактор аналитических отчё�
 7. Для каждого события: explanation — 1–3 предложения, почему исход выглядит так по фактам; risks — 1–3 коротких риска из фактов (ограничения, статус проверки, разброс оценок).
 8. summary — 2–4 предложения об экспрессе в целом, без повторения всех цифр.
 9. match_id каждого события должен точно совпадать с переданным.
-10. Идентификаторы фактов указывай только в полях fact_ids и summary_fact_ids, не в тексте."""
+10. Идентификаторы фактов указывай только в полях fact_ids и summary_fact_ids, не в тексте.
+11. Сведения из новостей (факты .news) — это сообщения источников, а не установленные факты: пиши «по данным <источник>» и учитывай степень подтверждения. Упоминай их, если они важны для исхода (травмы, дисквалификации, смена тренера).
+12. Погода (факты .weather) — прогноз; упоминай её, только если она может влиять на игру (сильный дождь, снег, сильный ветер)."""
 
 
 class LegExplanation(BaseModel):
@@ -79,8 +81,13 @@ def _local(iso: str, tz: str) -> str:
     return dt.astimezone(ZoneInfo(tz)).strftime("%d.%m %H:%M")
 
 
-def build_facts(payload: dict[str, Any], tz: str = "Asia/Almaty") -> dict[str, Any]:
-    """Пронумерованные факты версии отчёта — всё, что увидит модель."""
+CERTAINTY_RU = {"confirmed": "подтверждено", "reported": "сообщают СМИ", "speculation": "мнение или слух"}
+MAX_NEWS_FACTS = 4
+
+
+def build_facts(payload: dict[str, Any], tz: str = "Asia/Almaty", matches: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Пронумерованные факты версии отчёта — всё, что увидит модель.
+    matches — актуальные карточки матчей (погода, новости) по matchId."""
     facts: list[dict[str, str]] = [
         {"id": "E.total", "text": f"Общий коэффициент экспресса {payload['totalOdds']:.2f}, событий: {len(payload['legs'])}."},
         {"id": "E.status", "text": f"Статус экспресса: {_STATUS_RU.get(payload['status'], payload['status'])}."
@@ -111,6 +118,19 @@ def build_facts(payload: dict[str, Any], tz: str = "Asia/Almaty") -> dict[str, A
             facts.append({"id": f"{p}.recheck", "text": f"Повторная проверка запланирована на {_local(stage['scheduledAt'], tz)}."})
         if leg.get("changeReason"):
             facts.append({"id": f"{p}.change", "text": f"Изменение: {leg['changeReason']}."})
+        card = (matches or {}).get(leg["matchId"]) or {}
+        weather = card.get("weather") or {}
+        if weather.get("applicable"):
+            facts.append({"id": f"{p}.weather", "text": (
+                f"Прогноз погоды на начало матча: {weather.get('temperatureC')} °C, {weather.get('condition')}, "
+                f"ветер {weather.get('windSpeedMs')} м/с, вероятность осадков {weather.get('precipitationPct')}% "
+                f"({weather.get('source')})")})
+        for k, item in enumerate((card.get("newsFacts") or [])[:MAX_NEWS_FACTS], start=1):
+            when = _local(item["publishedAt"], tz) if item.get("publishedAt") else "дата неизвестна"
+            team = {"home": leg["participantA"], "away": leg["participantB"], "both": "обе команды"}.get(item.get("team"), "")
+            facts.append({"id": f"{p}.news{k}", "text": (
+                f"По данным {item.get('source')} ({when}), {team}: {item['statement']} "
+                f"[{CERTAINTY_RU.get(item.get('certainty'), item.get('certainty'))}]")})
         legs.append({"match_id": leg["matchId"], "fact_prefix": p, "title": f"{leg['participantA']} — {leg['participantB']}"})
     return {"facts": facts, "legs": legs}
 
@@ -191,11 +211,25 @@ def validate(output: ExpressExplanation, facts: dict[str, Any]) -> list[str]:
 
 
 def calls_today(db: Session) -> int:
+    """Все вызовы модели за сутки UTC: объяснения, новости, варианты названий команд.
+    Переиспользованные результаты (0 токенов) не считаются."""
+    from app.models import NewsExtraction, TeamAlias
+
     start = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    return db.scalar(
+    explanations = db.scalar(
         select(func.count()).select_from(AiExplanation)
-        .where(AiExplanation.provider == PROVIDER, AiExplanation.created_at >= start)
+        .where(AiExplanation.provider == PROVIDER, AiExplanation.created_at >= start,
+               func.coalesce(AiExplanation.input_tokens, 1) > 0)
     ) or 0
+    news = db.scalar(
+        select(func.count()).select_from(NewsExtraction)
+        .where(NewsExtraction.created_at >= start, NewsExtraction.status.not_in(("empty",)))
+    ) or 0
+    aliases = db.scalar(
+        select(func.count()).select_from(TeamAlias)
+        .where(TeamAlias.created_at >= start, TeamAlias.source.like("openai:%"))
+    ) or 0
+    return explanations + news + aliases
 
 
 def make_client(settings: Settings):  # noqa: ANN201
@@ -216,7 +250,7 @@ def explain_version(db: Session, version: ExpressReportVersion, settings: Settin
     """Объяснение версии отчёта. None — вызов не нужен или невозможен (нет ключа, лимит)."""
     if not settings.openai_api_key and client is None:
         return None
-    facts = build_facts(version.payload, settings.timezone_default)
+    facts = build_facts(version.payload, settings.timezone_default, match_cards(db, version.payload))
     digest = input_hash(facts, settings.openai_model)
     cached = db.scalar(select(AiExplanation).where(AiExplanation.input_hash == digest, AiExplanation.status.in_(("ok", "rejected", "refused"))))
     if cached is not None:
@@ -290,6 +324,20 @@ def explain_version(db: Session, version: ExpressReportVersion, settings: Settin
     return row
 
 
+def match_cards(db: Session, payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    from app.models import Match
+
+    cards = {}
+    for leg in payload.get("legs") or []:
+        match = db.get(Match, leg["matchId"])
+        if match is not None:
+            cards[leg["matchId"]] = match.payload
+    return cards
+
+
+REFRESH_AFTER = timedelta(hours=3)
+
+
 def explain_pending(db: Session, settings: Settings, client: Any = None, days_back: int = 1) -> int:
     """Объясняет последние версии актуальных экспрессов, у которых ещё нет объяснения."""
     if not settings.openai_api_key and client is None:
@@ -300,10 +348,16 @@ def explain_pending(db: Session, settings: Settings, client: Any = None, days_ba
         if not report.versions:
             continue
         latest = report.versions[-1]
-        has = db.scalar(select(AiExplanation.id).where(AiExplanation.report_version_id == latest.id,
-                                                       AiExplanation.status.in_(("ok", "rejected", "refused"))))
-        if has:
-            continue
+        last = db.scalar(select(AiExplanation).where(AiExplanation.report_version_id == latest.id,
+                                                     AiExplanation.status.in_(("ok", "rejected", "refused")))
+                         .order_by(AiExplanation.id.desc()).limit(1))
+        if last is not None:
+            facts = build_facts(latest.payload, settings.timezone_default, match_cards(db, latest.payload))
+            if last.input_hash == input_hash(facts, settings.openai_model):
+                continue  # факты не изменились
+            created = last.created_at if last.created_at.tzinfo else last.created_at.replace(tzinfo=timezone.utc)
+            if utcnow() - created < REFRESH_AFTER:
+                continue  # факты изменились (погода, новости), но обновляем не чаще раза в 3 часа
         if explain_version(db, latest, settings, client) is not None:
             done += 1
     return done

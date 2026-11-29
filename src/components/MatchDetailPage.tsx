@@ -6,7 +6,7 @@ import {
   IoOpenOutline,
 } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
-import { triggerHaptic } from '../services/telegram';
+import { getTelegramWebApp, triggerHaptic } from '../services/telegram';
 import {
   ExternalSourceCategory,
   FactorDetail,
@@ -930,7 +930,26 @@ export function MatchDetailPage({
                         {item.summary}
                       </p>
                       <p className="text-[11.5px] text-[#8E8E93] tabular-nums">
-                        {item.source} · {formatDateTimeInTimezone(item.publishedAt, settings.timezone)}
+                        {item.url ? (
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => {
+                              const tg = getTelegramWebApp() as { openLink?: (url: string) => void } | null;
+                              if (tg?.openLink) {
+                                e.preventDefault();
+                                tg.openLink(item.url as string);
+                              }
+                            }}
+                            className="text-[#007AFF] dark:text-[#0A84FF]"
+                          >
+                            {item.source}
+                          </a>
+                        ) : (
+                          item.source
+                        )}
+                        {item.publishedAt ? ` · ${formatDateTimeInTimezone(item.publishedAt, settings.timezone)}` : ''}
                       </p>
                     </div>
                   ))}

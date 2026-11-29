@@ -143,6 +143,34 @@ def build_if_due(clients: dict[str, ApiSportsClient], settings: Settings, now: d
         logger.info("build %s %s: коэффициенты для %s матчей, экспрессов %s", local_date, slot, fetched, len(reports))
 
 
+def _due(kind: str, minutes: int, now: datetime) -> bool:
+    """Шаг выполняется не чаще раза в minutes (по журналу sync_runs — переживает перезапуск)."""
+    with SessionLocal() as db:
+        last = _last_run(db, kind)
+        if last and now - _utc(last.started_at) < timedelta(minutes=minutes):
+            return False
+        db.add(SyncRun(provider="sportiq", sport="all", kind=kind, params={}, status="ok", finished_at=now))
+        db.commit()
+    return True
+
+
+def context_step(settings: Settings, now: datetime) -> None:
+    """Новости (RSS раз в час), погода (раз в 10 минут), сведения из новостей для экспрессов."""
+    from app.providers.open_meteo import OpenMeteoClient
+    from app.services.news import collect_feeds, refresh_express_news
+    from app.services.weather import refresh_weather
+
+    if _due("rss_cycle", 60, now):
+        with SessionLocal() as db:
+            collect_feeds(db)
+    if _due("weather_cycle", 10, now):
+        with SessionLocal() as db, OpenMeteoClient() as weather:
+            refresh_weather(db, weather, now)
+    if _due("news_cycle", 60, now):
+        with SessionLocal() as db:
+            refresh_express_news(db, settings, now)
+
+
 def tick(settings: Settings, now: datetime | None = None) -> None:
     now = now or utcnow()
     clients = make_clients(settings)
@@ -152,6 +180,10 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                 fn(clients, settings, now)
             except Exception:  # noqa: BLE001 — один сбой не останавливает остальные шаги
                 logger.exception("Шаг %s завершился ошибкой", step)
+        try:
+            context_step(settings, now)
+        except Exception:  # noqa: BLE001
+            logger.exception("Шаг context (новости, погода) завершился ошибкой")
         with SessionLocal() as db:
             try:
                 run_rechecks(db, clients, settings, now)

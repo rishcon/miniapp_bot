@@ -7,3 +7,4 @@ pydantic-settings>=2.16
 aiogram>=3.34
 tzdata
 openai>=3.60
+defusedxml>=0.7

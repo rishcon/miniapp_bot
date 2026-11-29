@@ -227,6 +227,91 @@ class SyncRun(Base):
     details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
+class GeoCache(Base):
+    """Координаты города проведения матча (геокодинг Open-Meteo), чтобы не запрашивать повторно."""
+
+    __tablename__ = "geo_cache"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    query_key: Mapped[str] = mapped_column(String(200), unique=True)  # "dortmund|DE"
+    found: Mapped[bool] = mapped_column(Boolean)
+    name: Mapped[str | None] = mapped_column(String(200))
+    country_code: Mapped[str | None] = mapped_column(String(10))
+    latitude: Mapped[float | None] = mapped_column(Numeric(9, 5))
+    longitude: Mapped[float | None] = mapped_column(Numeric(9, 5))
+    source: Mapped[str] = mapped_column(String(40), default="open-meteo")
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WeatherSnapshot(Base):
+    """Прогноз погоды на время начала матча (раздел 10 ТЗ: weather_snapshots)."""
+
+    __tablename__ = "weather_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    match_id: Mapped[str] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(40))
+    location_name: Mapped[str] = mapped_column(String(200))
+    latitude: Mapped[float] = mapped_column(Numeric(9, 5))
+    longitude: Mapped[float] = mapped_column(Numeric(9, 5))
+    forecast_for: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    temperature_c: Mapped[float | None] = mapped_column(Numeric(5, 1))
+    precipitation_probability: Mapped[int | None] = mapped_column(Integer)
+    precipitation_mm: Mapped[float | None] = mapped_column(Numeric(6, 2))
+    wind_ms: Mapped[float | None] = mapped_column(Numeric(5, 1))
+    humidity_pct: Mapped[int | None] = mapped_column(Integer)
+    weather_code: Mapped[int | None] = mapped_column(Integer)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class Publication(Base):
+    """Публикация из разрешённого источника (раздел 10 ТЗ: publications).
+    Хранятся заголовок, ссылка на конкретный материал и краткое описание из ленты."""
+
+    __tablename__ = "publications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(40), index=True)
+    url: Mapped[str] = mapped_column(String(1000), unique=True)
+    title: Mapped[str] = mapped_column(String(500))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    language: Mapped[str] = mapped_column(String(5))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TeamAlias(Base):
+    """Варианты названия команды (латиница → кириллица и сокращения) для поиска в новостях."""
+
+    __tablename__ = "team_aliases"
+    __table_args__ = (UniqueConstraint("sport", "team_name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sport: Mapped[str] = mapped_column(String(20))
+    team_name: Mapped[str] = mapped_column(String(200))
+    aliases: Mapped[list[str]] = mapped_column(JSON)
+    source: Mapped[str] = mapped_column(String(40))  # rules | openai:<model>
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class NewsExtraction(Base):
+    """Сведения о матче, извлечённые моделью из публикаций; проверяются по тексту публикаций."""
+
+    __tablename__ = "news_extractions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    match_id: Mapped[str] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"), index=True)
+    input_hash: Mapped[str] = mapped_column(String(64), index=True)
+    model: Mapped[str] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(20))  # ok | rejected | error | refused | empty
+    publication_ids: Mapped[list[int]] = mapped_column(JSON)
+    output: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    problems: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class AiExplanation(Base):
     """Объяснение версии отчёта, написанное языковой моделью по фактам.
 
