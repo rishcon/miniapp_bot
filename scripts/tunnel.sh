@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Временный доступ к локальному backend из Telegram через Cloudflare Quick Tunnel.
 #   npm run tunnel
-# 1) запускает backend с ENV=demo (вход только через Telegram initData, без /auth/dev и /api/docs)
+# 1) запускает backend с ENV=prod: только реальные данные, вход только через Telegram initData
+#    (без /auth/dev и /api/docs). TUNNEL_ENV=demo — показать демо-набор с сервера.
 # 2) поднимает туннель и получает https-адрес *.trycloudflare.com
 # 3) собирает frontend с этим адресом и публикует на GitHub Pages
 # Работает, пока открыто это окно. Ctrl+C — остановить backend и туннель.
@@ -22,7 +23,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 cd "$ROOT/backend"
-ENV=demo PYTHONIOENCODING=utf-8 .venv/Scripts/python -m uvicorn app.main:app \
+ENV="${TUNNEL_ENV:-prod}" PYTHONIOENCODING=utf-8 .venv/Scripts/python -m uvicorn app.main:app \
   --host 127.0.0.1 --port "$PORT" --proxy-headers >"$LOG_DIR/api.log" 2>&1 &
 API_PID=$!
 

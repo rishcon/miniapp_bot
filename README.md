@@ -94,7 +94,7 @@ Docker: `docker compose -f deploy/docker-compose.yml --env-file backend/.env up 
 Пока нет VPS, backend с этого компьютера можно открыть для Mini App через Cloudflare Quick Tunnel (`cloudflared` в `%USERPROFILE%\tools`):
 
 ```bash
-npm run tunnel     # backend (ENV=demo) + туннель + сборка frontend на адрес туннеля + публикация
+npm run tunnel     # backend (ENV=prod, без демо) + туннель + сборка frontend на адрес туннеля + публикация
 ```
 
 Работает, пока открыто окно и включён компьютер; адрес меняется при каждом запуске. После остановки вернуть демо-сборку: `npm run deploy`.
