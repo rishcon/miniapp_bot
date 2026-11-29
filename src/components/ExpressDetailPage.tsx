@@ -317,9 +317,41 @@ export function ExpressDetailPage({
             isOpen={openSections.conclusion}
             onToggle={toggleSection}
           >
-            <p className="text-[14px] text-[#111111] dark:text-[#F5F5F7] leading-relaxed">
-              {express.analyticalConclusion}
-            </p>
+            {express.aiExplanation ? (
+              <div className="space-y-3">
+                <p className="text-[14px] text-[#111111] dark:text-[#F5F5F7] leading-relaxed">
+                  {express.aiExplanation.summary}
+                </p>
+                {express.aiExplanation.legs.map((item) => {
+                  const leg = express.legs.find((l) => l.matchId === item.matchId);
+                  if (!leg) return null;
+                  return (
+                    <div key={item.matchId} className="space-y-1">
+                      <p className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
+                        {leg.participantA} — {leg.participantB}: {leg.outcomeText}
+                      </p>
+                      <p className="text-[13.5px] text-[#3A3A3C] dark:text-[#D1D1D6] leading-relaxed">
+                        {item.explanation}
+                      </p>
+                      {item.risks.length > 0 && (
+                        <ul className="list-disc pl-5 text-[12.5px] text-[#6E6E73] dark:text-[#8E8E93] space-y-0.5">
+                          {item.risks.map((risk) => (
+                            <li key={risk}>{risk}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+                <p className="text-[11.5px] text-[#8E8E93]">
+                  {express.aiExplanation.note} Модель: {express.aiExplanation.model}.
+                </p>
+              </div>
+            ) : (
+              <p className="text-[14px] text-[#111111] dark:text-[#F5F5F7] leading-relaxed">
+                {express.analyticalConclusion}
+              </p>
+            )}
           </ExpandableSection>
 
           <ExpandableSection

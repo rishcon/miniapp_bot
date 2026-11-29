@@ -1,0 +1,184 @@
+"""ИИ-объяснения: схема, проверка фактов, кеш, лимиты — с подставным клиентом OpenAI."""
+
+from datetime import datetime, timezone
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import delete
+
+from app.ai.explainer import (
+    ExpressExplanation,
+    LegExplanation,
+    build_facts,
+    explain_pending,
+    explain_version,
+    latest_ok,
+    validate,
+)
+from app.config import Settings, get_settings
+from app.db import SessionLocal
+from app.main import app
+from app.models import AiExplanation, ExpressReport, ExpressReportVersion
+
+DAY = "2026-12-09"
+
+
+def leg(i: int) -> dict:
+    return {
+        "matchId": f"ai-m{i}", "sport": "football", "participantA": f"Home{i}", "participantB": f"Away{i}",
+        "tournament": "Английская Премьер-лига", "startTimeIso": "2026-12-09T15:00:00Z",
+        "outcomeText": f"Победа Home{i}", "gamePeriod": "Основное время", "odds": 1.75 + i / 100,
+        "oddsQuote": {"bookmaker": "1xBet", "source": "API-Sports", "fetchedAt": "2026-12-09T02:00:00Z"},
+        "status": "preliminary", "isChanged": False,
+        "market": {"bookmakers": 6, "probabilityPct": 56.2, "minPct": 54.8, "maxPct": 57.2},
+    }
+
+
+PAYLOAD = {
+    "id": "exp-ai-1", "title": "Экспресс №1", "date": DAY, "totalOdds": 3.13, "status": "preliminary", "isChanged": False,
+    "legs": [leg(1), leg(2)], "limitations": ["Составы и травмы не анализировались: источники не подключены."],
+    "verificationStages": [{"id": "st-recheck-ai-m1", "status": "scheduled", "scheduledAt": "2026-12-09T14:30:00Z", "note": "x"}],
+}
+
+
+def good_output() -> ExpressExplanation:
+    return ExpressExplanation(
+        summary="Экспресс из двух событий с общим коэффициентом 3.13. Отбор основан на оценке рынка, а не на собственной модели.",
+        summary_fact_ids=["E.total", "E.method"],
+        legs=[
+            LegExplanation(match_id=f"ai-m{i}", explanation=f"Рынок оценивает исход примерно в 56.2%: так считают 6 букмекеров, разброс 54.8–57.2%.",
+                           risks=["Составы и травмы не анализировались."], fact_ids=[f"L{i}.market", "E.limit1"])
+            for i in (1, 2)
+        ],
+    )
+
+
+class FakeOpenAI:
+    def __init__(self, output: ExpressExplanation | None = None, refusal: str | None = None) -> None:
+        self.output, self.refusal, self.calls = output, refusal, []
+        self.responses = SimpleNamespace(parse=self._parse)
+
+    def _parse(self, **kwargs):  # noqa: ANN003, ANN202
+        self.calls.append(kwargs)
+        content = [SimpleNamespace(type="refusal", refusal=self.refusal)] if self.refusal else []
+        return SimpleNamespace(
+            output_parsed=None if self.refusal else self.output, output=[SimpleNamespace(content=content)],
+            usage=SimpleNamespace(input_tokens=1200, output_tokens=300), model="gpt-test", status="completed", incomplete_details=None,
+        )
+
+
+@pytest.fixture()
+def version():
+    with SessionLocal() as db:
+        _cleanup(db)
+        report = ExpressReport(id="exp-ai-1", date=DAY, title="Экспресс №1", is_demo=False)
+        db.add(report)
+        v = ExpressReportVersion(report=report, version=1, generated_at=datetime(2026, 12, 9, 2, tzinfo=timezone.utc), status="preliminary",
+                                 is_changed=False, total_odds=Decimal("3.13"), analysis_version="market-v1", payload=PAYLOAD)
+        db.add(v)
+        db.commit()
+        vid = v.id
+    yield vid
+    with SessionLocal() as db:
+        _cleanup(db)
+
+
+def _cleanup(db) -> None:
+    db.execute(delete(AiExplanation))
+    db.execute(delete(ExpressReportVersion).where(ExpressReportVersion.report_id == "exp-ai-1"))
+    db.execute(delete(ExpressReport).where(ExpressReport.id == "exp-ai-1"))
+    db.commit()
+
+
+def ai_settings(**kw) -> Settings:  # noqa: ANN003
+    return Settings(**{**get_settings().model_dump(), "openai_api_key": "sk-test", "openai_model": "gpt-test", **kw})
+
+
+def test_facts_are_numbered_and_complete() -> None:
+    facts = build_facts(PAYLOAD)
+    ids = [f["id"] for f in facts["facts"]]
+    assert {"E.total", "E.method", "E.limit1", "L1.odds", "L1.market", "L2.selection", "L1.recheck"} <= set(ids)
+    assert [l["match_id"] for l in facts["legs"]] == ["ai-m1", "ai-m2"]
+    assert any("20:00" in f["text"] for f in facts["facts"] if f["id"] == "L1.match")  # время по Алматы
+
+
+def test_validate_accepts_good_and_rejects_bad() -> None:
+    facts = build_facts(PAYLOAD)
+    assert validate(good_output(), facts) == []
+
+    invented = good_output()
+    invented.legs[0].explanation = "Команда выиграла 7 из 8 последних матчей при 63% владения."
+    assert any("числа" in p for p in validate(invented, facts))
+
+    unknown_ref = good_output()
+    unknown_ref.legs[1].fact_ids = ["L9.form"]
+    assert any("несуществующие" in p for p in validate(unknown_ref, facts))
+
+    missing = good_output()
+    missing.legs = missing.legs[:1]
+    assert any("События не совпадают" in p for p in validate(missing, facts))
+
+    promise = good_output()
+    promise.summary = "Этот экспресс гарантированно зайдёт."
+    assert any("обещание" in p for p in validate(promise, facts))
+
+
+def test_explain_ok_is_cached_and_exposed_in_api(version, auth_headers) -> None:
+    fake = FakeOpenAI(good_output())
+    s = ai_settings()
+    with SessionLocal() as db:
+        v = db.get(ExpressReportVersion, version)
+        row = explain_version(db, v, s, client=fake)
+        assert row.status == "ok" and row.input_tokens == 1200
+        kwargs = fake.calls[0]
+        assert kwargs["text_format"] is ExpressExplanation and kwargs["store"] is False
+        assert kwargs["reasoning"] == {"effort": "low"} and "L1.market" in kwargs["input"]
+        # те же факты — повторного вызова нет
+        explain_version(db, v, s, client=fake)
+        assert len(fake.calls) == 1
+        assert latest_ok(db, version)["legs"][0]["matchId"] == "ai-m1"
+
+    res = TestClient(app).get(f"/api/v1/expresses?date={DAY}", headers=auth_headers)
+    body = res.json()
+    assert body[0]["aiExplanation"]["summary"].startswith("Экспресс из двух")
+    assert "проверен" in body[0]["aiExplanation"]["note"]
+
+
+def test_rejected_and_refused_are_not_shown(version) -> None:
+    bad = good_output()
+    bad.legs[0].explanation = "Хозяева не проигрывают 12 матчей подряд."
+    with SessionLocal() as db:
+        v = db.get(ExpressReportVersion, version)
+        row = explain_version(db, v, ai_settings(), client=FakeOpenAI(bad))
+        assert row.status == "rejected" and row.output is not None  # сохранено для аудита
+        assert latest_ok(db, version) is None
+        db.execute(delete(AiExplanation))
+        db.commit()
+        row = explain_version(db, v, ai_settings(), client=FakeOpenAI(refusal="I can't help with that."))
+        assert row.status == "refused" and latest_ok(db, version) is None
+
+
+def test_no_key_and_daily_limit(version) -> None:
+    with SessionLocal() as db:
+        v = db.get(ExpressReportVersion, version)
+        assert explain_version(db, v, ai_settings(openai_api_key="")) is None
+        fake = FakeOpenAI(good_output())
+        assert explain_version(db, v, ai_settings(ai_daily_call_limit=0), client=fake) is None
+        assert fake.calls == []
+
+
+def test_explain_pending_only_latest_version(version) -> None:
+    fake = FakeOpenAI(good_output())
+    with SessionLocal() as db:
+        assert explain_pending(db, ai_settings(), client=fake, days_back=400) == 1
+        assert explain_pending(db, ai_settings(), client=fake, days_back=400) == 0  # уже объяснено
+        assert len(fake.calls) == 1
+
+
+def test_reasoning_omitted_when_not_configured(version) -> None:
+    fake = FakeOpenAI(good_output())
+    with SessionLocal() as db:
+        explain_version(db, db.get(ExpressReportVersion, version), ai_settings(openai_reasoning_effort=""), client=fake)
+    assert "reasoning" not in fake.calls[0]

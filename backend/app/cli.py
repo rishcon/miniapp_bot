@@ -8,6 +8,8 @@
   python -m app.cli build [--date D]        # коэффициенты кандидатов + сборка экспрессов на местную дату
   python -m app.cli recheck                 # повторная проверка событий, у которых наступило окно
   python -m app.cli settle                  # результаты завершённых матчей → история
+  python -m app.cli explain                 # ИИ-объяснения последних версий экспрессов (OpenAI)
+  python -m app.cli ai-check                # проверить ключ OpenAI и доступность модели (без генерации)
 """
 
 from __future__ import annotations
@@ -57,6 +59,8 @@ def main() -> None:
     build.add_argument("--date", default=None, help="местная дата YYYY-MM-DD, по умолчанию сегодня")
     sub.add_parser("recheck")
     sub.add_parser("settle")
+    sub.add_parser("explain")
+    sub.add_parser("ai-check")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -125,6 +129,9 @@ def main() -> None:
                     fetched = fetch_candidate_odds(clients, settings, local_date, now)
                     reports = build_expresses(db, settings, local_date, now)
                     notify_built(db, settings, reports)
+                    from app.ai.explainer import explain_pending
+
+                    explain_pending(db, settings)
                     print(f"Коэффициенты получены для {fetched} матчей; экспрессов собрано: {len(reports)}")
                     for r in reports:
                         p = r.versions[-1].payload
@@ -142,6 +149,34 @@ def main() -> None:
             finally:
                 for c in clients.values():
                     c.close()
+
+
+        elif args.command == "explain":
+            from app.ai.explainer import explain_pending
+
+            print(f"Объяснено версий: {explain_pending(db, settings)}")
+            _print_ai_log(db)
+
+        elif args.command == "ai-check":
+            from app.ai.explainer import make_client
+
+            if not settings.openai_api_key:
+                raise SystemExit("OPENAI_API_KEY не задан в backend/.env")
+            client = make_client(settings)
+            ids = sorted(m.id for m in client.models.list())
+            print(f"Ключ принят. Доступно моделей: {len(ids)}")
+            print(f"Модель из настроек {settings.openai_model}: {'доступна' if settings.openai_model in ids else 'НЕ найдена'}")
+            print("Похожие:", ", ".join(i for i in ids if i.startswith(("gpt-5", "gpt-4.1", "o4", "o3")))[:600])
+
+
+def _print_ai_log(db) -> None:  # noqa: ANN001
+    from sqlalchemy import select
+
+    from app.models import AiExplanation
+
+    for row in db.scalars(select(AiExplanation).order_by(AiExplanation.id.desc()).limit(6)):
+        print(f"  v{row.report_version_id} {row.status:8} {row.model} токены {row.input_tokens}/{row.output_tokens} "
+              + ("; ".join(row.problems)[:200] if row.problems else ""))
 
 
 if __name__ == "__main__":

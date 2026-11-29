@@ -41,6 +41,7 @@ from app.schemas import (
     TelegramAuthRequest,
     UserSettingsDTO,
 )
+from app.ai.explainer import latest_ok
 from app.security import InitDataError, TelegramUser, issue_session, validate_init_data
 from app.services.history import summarize
 
@@ -228,8 +229,14 @@ def expresses(
     for report in db.scalars(stmt):
         latest = _latest_version(report)
         if latest is not None:
-            result.append(latest.payload)
+            result.append(_with_ai(db, latest))
     return result
+
+
+def _with_ai(db: Session, version: ExpressReportVersion) -> JsonObject:
+    """Версия отчёта + ИИ-объяснение, если оно прошло проверку (сама версия не меняется)."""
+    explanation = latest_ok(db, version.id)
+    return {**version.payload, "aiExplanation": explanation} if explanation else version.payload
 
 
 @router.get("/expresses/{express_id}")
@@ -241,7 +248,7 @@ def express_detail(express_id: str, _: UserDep, db: DbDep, settings: SettingsDep
     if latest is None:
         raise api_error(404, "not_found", "У экспресса нет версий")
     return {
-        **latest.payload,
+        **_with_ai(db, latest),
         "versions": [
             {
                 "version": v.version,

@@ -227,6 +227,31 @@ class SyncRun(Base):
     details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
+class AiExplanation(Base):
+    """Объяснение версии отчёта, написанное языковой моделью по фактам.
+
+    input_hash — хеш фактов, версии промпта и модели: одинаковые входные данные
+    повторно не отправляются (раздел 9 ТЗ). Отклонённые проверкой ответы тоже
+    сохраняются — для аудита, но не показываются.
+    """
+
+    __tablename__ = "ai_explanations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    report_version_id: Mapped[int] = mapped_column(ForeignKey("express_report_versions.id"), index=True)
+    input_hash: Mapped[str] = mapped_column(String(64), index=True)
+    provider: Mapped[str] = mapped_column(String(30))
+    model: Mapped[str] = mapped_column(String(80))
+    prompt_version: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))  # ok | rejected | error | refused
+    facts: Mapped[dict[str, Any]] = mapped_column(JSON)
+    output: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    problems: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class NotificationOutbox(Base):
     """Очередь уведомлений бота. idempotency_key исключает дубли при перезапуске."""
 

@@ -399,6 +399,15 @@ export interface ExpressLeg {
   isChanged?: boolean;
 }
 
+export interface AiExplanation {
+  summary: string;
+  legs: Array<{ matchId: string; explanation: string; risks: string[] }>;
+  model: string;
+  provider: string;
+  generatedAt: string;
+  note: string;
+}
+
 export interface ExpressPrediction {
   id: string;
   title: string; // Экспресс №1 / Экспресс №2
@@ -409,6 +418,8 @@ export interface ExpressPrediction {
   isChanged: boolean;
   /** Демонстрационная запись (сервер помечает демо-набор). */
   isDemo?: boolean;
+  /** Объяснение языковой модели по фактам отчёта; есть, только если прошло проверку. */
+  aiExplanation?: AiExplanation;
   lastUpdatedIso: string;
   recheckScheduledIso: string;
   summaryNote: string;

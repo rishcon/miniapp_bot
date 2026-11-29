@@ -71,6 +71,16 @@ class Settings(BaseSettings):
     # Интервал синхронизации расписания и счёта, минуты
     games_sync_interval_min: int = 240
 
+    # ИИ-объяснения (OpenAI). Модель пишет текст только по переданным фактам;
+    # коэффициенты, составы и вероятности она не определяет (раздел 9 ТЗ).
+    openai_api_key: str = ""
+    openai_model: str = "gpt-5-mini"
+    # Пусто — параметр reasoning не отправляется (для моделей без рассуждений)
+    openai_reasoning_effort: str = "low"
+    ai_max_output_tokens: int = 4000
+    # Защита бюджета: не больше стольких вызовов модели в сутки (UTC)
+    ai_daily_call_limit: int = 40
+
     @field_validator("allowed_telegram_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:

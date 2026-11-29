@@ -24,6 +24,7 @@ from app.config import Settings, get_settings
 from app.db import SessionLocal
 from app.models import Competition, ExpressReport, Match, SyncRun, utcnow
 from app.providers.api_sports import HOSTS, ApiSportsClient
+from app.ai.explainer import explain_pending
 from app.services.express import build_expresses
 from app.services.lifecycle import notify_built, run_rechecks, settle
 from app.services.odds import fetch_match_odds, is_fresh, last_fetch_time
@@ -161,6 +162,11 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                 settle(db, settings)
             except Exception:  # noqa: BLE001
                 logger.exception("Шаг settle завершился ошибкой")
+                db.rollback()
+            try:
+                explain_pending(db, settings)  # ИИ-объяснения новых версий; без ключа — пропуск
+            except Exception:  # noqa: BLE001
+                logger.exception("Шаг explain завершился ошибкой")
                 db.rollback()
     finally:
         for client in clients.values():
