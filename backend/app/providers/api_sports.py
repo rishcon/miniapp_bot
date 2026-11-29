@@ -320,6 +320,33 @@ class ApiSportsClient:
         body = self._request("/leagues", {})
         return [normalize_league(item, self.sport) for item in body.get("response") or []]
 
+    def odds_for_game(self, external_id: str) -> dict[str, Any] | None:
+        """Коэффициенты одного матча (1 запрос). None — у поставщика коэффициентов нет."""
+        param = "fixture" if self.sport == "football" else "game"
+        body = self._request("/odds", {param: external_id})
+        items = body.get("response") or []
+        return items[0] if items else None
+
+    def lineups(self, external_id: str) -> dict[str, Any]:
+        """Официальные составы (только футбол, 1 запрос). confirmed — обе команды со стартовым составом."""
+        if self.sport != "football":
+            raise ProviderError("Составы у API-Sports доступны только для футбола")
+        body = self._request("/fixtures/lineups", {"fixture": external_id})
+        teams = body.get("response") or []
+        confirmed = len(teams) == 2 and all(len(t.get("startXI") or []) >= 11 for t in teams)
+        return {
+            "confirmed": confirmed,
+            "teams": [
+                {
+                    "name": (t.get("team") or {}).get("name"),
+                    "formation": t.get("formation"),
+                    "coach": (t.get("coach") or {}).get("name"),
+                    "startXI": [((p.get("player") or {}).get("name"), (p.get("player") or {}).get("pos")) for p in t.get("startXI") or []],
+                }
+                for t in teams
+            ],
+        }
+
     def games_by_date(self, day: date) -> tuple[list[NormalizedMatch], list[str]]:
         """Все матчи за дату UTC (один запрос). Возвращает матчи и ошибки разбора отдельных записей."""
         body = self._request(GAMES_PATH[self.sport], {"date": day.isoformat(), "timezone": "UTC"})

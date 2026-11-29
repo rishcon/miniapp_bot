@@ -5,6 +5,9 @@
   python -m app.cli quota                   # остаток запросов (по журналу; --live тратит 1 запрос)
   python -m app.cli coverage [--refresh]    # матрица покрытия → docs/coverage.md
   python -m app.cli sync [--date D] [--sport S]   # расписание и счёт за дату UTC
+  python -m app.cli build [--date D]        # коэффициенты кандидатов + сборка экспрессов на местную дату
+  python -m app.cli recheck                 # повторная проверка событий, у которых наступило окно
+  python -m app.cli settle                  # результаты завершённых матчей → история
 """
 
 from __future__ import annotations
@@ -50,6 +53,10 @@ def main() -> None:
     sync = sub.add_parser("sync")
     sync.add_argument("--date", type=date.fromisoformat, default=None, help="дата UTC, по умолчанию сегодня")
     sync.add_argument("--sport", choices=sorted(HOSTS), action="append")
+    build = sub.add_parser("build")
+    build.add_argument("--date", default=None, help="местная дата YYYY-MM-DD, по умолчанию сегодня")
+    sub.add_parser("recheck")
+    sub.add_parser("settle")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -103,6 +110,38 @@ def main() -> None:
                     f"запросов {run.requests_made}, остаток {run.quota_remaining}"
                     + (f" — {run.error}" if run.error else "")
                 )
+
+
+        elif args.command in ("build", "recheck", "settle"):
+            from app.services.express import build_expresses
+            from app.services.lifecycle import notify_built, run_rechecks, settle
+            from app.worker import fetch_candidate_odds, make_clients
+
+            clients = make_clients(settings)
+            now = datetime.now(ZoneInfo("UTC"))
+            try:
+                if args.command == "build":
+                    local_date = args.date or now.astimezone(ZoneInfo(settings.timezone_default)).date().isoformat()
+                    fetched = fetch_candidate_odds(clients, settings, local_date, now)
+                    reports = build_expresses(db, settings, local_date, now)
+                    notify_built(db, settings, reports)
+                    print(f"Коэффициенты получены для {fetched} матчей; экспрессов собрано: {len(reports)}")
+                    for r in reports:
+                        p = r.versions[-1].payload
+                        print(f"  {r.title} · кэф {p['totalOdds']:.2f} · {p['status']}")
+                        for leg in p["legs"]:
+                            print(f"    {leg['startTimeIso']} {leg['participantA']} — {leg['participantB']}: "
+                                  f"{leg['outcomeText']} @ {leg['odds']:.2f} (рынок ~{leg['market']['probabilityPct']}%, "
+                                  f"букмекеров {leg['market']['bookmakers']})")
+                    if not reports:
+                        print("  Подходящих событий нет — экспресс не формируется.")
+                elif args.command == "recheck":
+                    print(f"Проверено событий: {run_rechecks(db, clients, settings, now)}")
+                else:
+                    print(f"Обновлено записей истории: {settle(db, settings)}")
+            finally:
+                for c in clients.values():
+                    c.close()
 
 
 if __name__ == "__main__":

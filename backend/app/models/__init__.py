@@ -184,6 +184,28 @@ class ProviderMatchLink(Base):
     source_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class OddsSnapshot(Base):
+    """Снимок котировки (раздел 10 ТЗ). Новая строка — только при изменении значения,
+    поэтому таблица одновременно хранит историю движения линии."""
+
+    __tablename__ = "odds_snapshots"
+    __table_args__ = (Index("ix_odds_match_market", "match_id", "bookmaker", "market", "period"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    match_id: Mapped[str] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(40))
+    bookmaker: Mapped[str] = mapped_column(String(60))
+    market: Mapped[str] = mapped_column(String(30))  # win | handicap | total | individual_total
+    period: Mapped[str] = mapped_column(String(30))  # match | regular_time | ...
+    side: Mapped[str] = mapped_column(String(20))  # home | draw | away | over | under | home_over ...
+    line: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))  # линия форы/тотала; нет у исхода
+    value: Mapped[Decimal] = mapped_column(Numeric(8, 3))
+    provider_bet_id: Mapped[str] = mapped_column(String(20))
+    provider_label: Mapped[str] = mapped_column(String(80))  # исходная подпись: "Over 2.5"
+    source_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class SyncRun(Base):
     """Журнал синхронизаций: время, результат, ошибки, остаток квоты (раздел 12 ТЗ)."""
 

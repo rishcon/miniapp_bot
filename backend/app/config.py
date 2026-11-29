@@ -48,6 +48,29 @@ class Settings(BaseSettings):
     # Сколько запросов оставлять в резерве, не расходуя на синхронизацию
     api_sports_reserve: int = 10
 
+    # Экспрессы (правила заказчика, раздел 5 ТЗ) и отбор market-v1
+    # Букмекеры, чьи коэффициенты показываются и идут в экспресс (по приоритету).
+    # Olimpbet и Winline у API-Sports отсутствуют.
+    odds_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet"])
+    express_min_total_odds: float = 3.0
+    express_max_per_day: int = 2
+    express_leg_min_odds: float = 1.40
+    express_leg_max_odds: float = 2.10
+    # Минимум букмекеров, котирующих исход, для рыночной оценки
+    express_min_bookmakers: int = 3
+    # Предварительный отчёт — не позднее чем за столько часов до начала события
+    express_min_lead_hours: float = 8.0
+    # Сколько запросов odds на вид спорта тратить на поиск кандидатов за один запуск
+    odds_budget_per_sport: int = 15
+    # Повторная проверка за N минут до начала
+    recheck_minutes: int = 30
+    # Изменение коэффициента, после которого событие считается изменённым
+    odds_change_threshold: float = 0.15
+    # Время запуска сборки (местное время пользователя по умолчанию)
+    build_local_times: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["07:00", "12:00"])
+    # Интервал синхронизации расписания и счёта, минуты
+    games_sync_interval_min: int = 240
+
     @field_validator("allowed_telegram_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:
@@ -61,6 +84,13 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_none(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("odds_bookmakers", "build_local_times", mode="before")
+    @classmethod
+    def _split_list(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [v.strip() for v in value.split(",") if v.strip()]
+        return value
 
     @field_validator("cors_origins", mode="before")
     @classmethod

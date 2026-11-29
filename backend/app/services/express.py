@@ -1,0 +1,385 @@
+"""Сборка экспрессов по правилам заказчика (раздел 5 ТЗ), методика market-v1.
+
+market-v1 НЕ является прогнозной моделью. Он выбирает исходы, которые рынок
+(консенсус нескольких букмекеров без маржи) считает наиболее вероятными,
+в рамках правил заказчика:
+  • 1–2 экспресса в день, 2–3 события, общий коэффициент ≥ 3.00;
+  • один исход на матч, матч не повторяется между экспрессами;
+  • коэффициент события — у предпочтительного букмекера (по умолчанию 1xBet);
+  • исход котируют не менее N букмекеров; линии только с половиной (x.5),
+    чтобы не было возвратов и спорных расчётов;
+  • событие начинается не раньше чем через express_min_lead_hours.
+Если подходящих событий нет — экспресса в этот день нет.
+Эффективность методики не доказана; оценка качества — этап 3 ТЗ.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.models import (
+    Competition,
+    ExpressItem,
+    ExpressReport,
+    ExpressReportVersion,
+    Match,
+    utcnow,
+)
+from app.providers.api_sports_odds import PERIOD_LABELS
+from app.services.odds import MarketView, Quote, consensus, latest_quotes
+
+METHOD = "market-v1"
+METHOD_NOTE = (
+    "Отбор market-v1: исходы, которые букмекеры в совокупности считают наиболее вероятными, "
+    "в рамках правил заказчика. Это не прогнозная модель; эффективность не проверена."
+)
+OUTCOME_TYPE = {"win": "win", "handicap": "handicap", "total": "total", "individual_total": "individual_total"}
+
+
+def _iso(dt: datetime) -> str:
+    return dt.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _utc(dt: datetime) -> datetime:
+    from datetime import timezone
+
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _fmt_line(line: Decimal | None, signed: bool = False) -> str:
+    if line is None:
+        return ""
+    text = format(line.normalize(), "f")
+    return f"+{text}" if signed and line > 0 else text
+
+
+def outcome_text(market: str, period: str, side: str, line: Decimal | None, home: str, away: str, sport: str) -> str:
+    unit = " очков" if period == "match_points" else (" партий" if period == "match_sets" else "")
+    if market == "win":
+        text = {"home": f"Победа {home}", "away": f"Победа {away}", "draw": "Ничья"}[side]
+        return text + (" в основное время" if period == "regular_time" and sport in ("hockey",) else "")
+    if market == "handicap":
+        team = home if side == "home" else away
+        return f"Фора {team} ({_fmt_line(line, signed=True)}{unit})"
+    if market == "total":
+        direction = "больше" if side == "over" else "меньше"
+        return f"Тотал {direction} ({_fmt_line(line)}{unit})"
+    team_key, direction = side.split("_")
+    team = home if team_key == "home" else away
+    return f"Индивидуальный тотал {team} {'больше' if direction == 'over' else 'меньше'} ({_fmt_line(line)}{unit})"
+
+
+def _half_line(line: Decimal | None) -> bool:
+    return line is None or (abs(line) % 1) == Decimal("0.5")
+
+
+@dataclass(frozen=True)
+class Candidate:
+    match: Match
+    quote: Quote  # котировка предпочтительного букмекера
+    view: MarketView  # рыночная картина исхода
+
+    @property
+    def odds(self) -> Decimal:
+        return self.quote.value
+
+    @property
+    def probability(self) -> float:
+        return self.view.median
+
+    @property
+    def expected_value(self) -> float:
+        return float(self.odds) * self.probability
+
+
+def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Candidate | None:
+    """Лучший допустимый исход матча у предпочтительного букмекера."""
+    views = consensus(quotes)
+    preferred = [q for q in quotes if q.bookmaker in settings.odds_bookmakers and q.selectable]
+    best: Candidate | None = None
+    for q in preferred:
+        if not (settings.express_leg_min_odds <= float(q.value) <= settings.express_leg_max_odds):
+            continue
+        if not _half_line(q.line) or q.side == "draw":
+            continue
+        view = views.get((q.market, q.period, q.side, q.line))
+        if view is None or view.bookmakers < settings.express_min_bookmakers:
+            continue
+        cand = Candidate(match, q, view)
+        if cand.expected_value < 0.95:  # у предпочтительного букмекера заметно хуже рынка
+            continue
+        if best is None or (cand.probability, cand.expected_value) > (best.probability, best.expected_value):
+            best = cand
+    return best
+
+
+def total_odds(legs: list[Candidate] | list[Decimal]) -> Decimal:
+    values = [leg.odds if isinstance(leg, Candidate) else leg for leg in legs]
+    product = math.prod(values, start=Decimal(1))
+    return product.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int = 12) -> list[list[Candidate]]:
+    """До express_max_per_day непересекающихся комбинаций с максимальной совместной
+    рыночной вероятностью при общем коэффициенте ≥ минимума."""
+    pool = sorted(candidates, key=lambda c: (c.probability, c.expected_value), reverse=True)[:top_k]
+    chosen: list[list[Candidate]] = []
+    used: set[str] = set()
+    for _ in range(settings.express_max_per_day):
+        best: tuple[float, int, list[Candidate]] | None = None
+        available = [c for c in pool if c.match.id not in used]
+        for size in (2, 3):
+            for combo in itertools.combinations(available, size):
+                if total_odds(list(combo)) < Decimal(str(settings.express_min_total_odds)):
+                    continue
+                joint = math.prod(c.probability for c in combo)
+                key = (joint, -size)
+                if best is None or key > (best[0], best[1]):
+                    best = (joint, -size, list(combo))
+        if best is None:
+            break
+        legs = sorted(best[2], key=lambda c: c.match.start_time)
+        chosen.append(legs)
+        used.update(c.match.id for c in legs)
+    return chosen
+
+
+# --- payload ---------------------------------------------------------------
+
+
+def leg_payload(c: Candidate, competition: Competition, status: str, is_changed: bool = False) -> dict[str, Any]:
+    p = c.match.payload
+    return {
+        "id": f"leg-{c.match.id}",
+        "matchId": c.match.id,
+        "sport": c.match.sport,
+        "country": competition.country,
+        "countryCode": competition.country_code,
+        "competitionId": competition.id,
+        "tournament": competition.name,
+        "leagueLogoUrl": p.get("leagueLogoUrl"),
+        "participantA": p["participantA"],
+        "participantB": p["participantB"],
+        "participantALogoUrl": p.get("participantALogoUrl"),
+        "participantBLogoUrl": p.get("participantBLogoUrl"),
+        "startTimeIso": _iso(_utc(c.match.start_time)),
+        "outcomeText": outcome_text(c.quote.market, c.quote.period, c.quote.side, c.quote.line, p["participantA"], p["participantB"], c.match.sport),
+        "outcomeType": OUTCOME_TYPE[c.quote.market],
+        "gamePeriod": PERIOD_LABELS.get(c.quote.period, c.quote.period),
+        "odds": float(c.odds),
+        "oddsQuote": {"bookmaker": c.quote.bookmaker, "source": "API-Sports", "fetchedAt": _iso(_utc(c.quote.fetched_at))},
+        "calculatedProbabilityPct": None,
+        "status": status,
+        "isChanged": is_changed,
+        # Служебные поля для повторной проверки и расчёта (frontend их не использует)
+        "selection": {
+            "market": c.quote.market, "period": c.quote.period, "side": c.quote.side,
+            "line": None if c.quote.line is None else str(c.quote.line), "bookmaker": c.quote.bookmaker,
+        },
+        "market": {
+            "bookmakers": c.view.bookmakers,
+            "probabilityPct": round(c.probability * 100, 1),
+            "minPct": round(min(c.view.probs) * 100, 1),
+            "maxPct": round(max(c.view.probs) * 100, 1),
+        },
+    }
+
+
+def leg_reasoning(leg: dict[str, Any]) -> str:
+    m = leg["market"]
+    return (
+        f"Коэффициент {leg['oddsQuote']['bookmaker']}: {leg['odds']:.2f}. Исход котируют {m['bookmakers']} букмекеров; "
+        f"вероятность, заложенная в их коэффициенты без маржи, — около {m['probabilityPct']}% "
+        f"(разброс {m['minPct']}–{m['maxPct']}%). Это оценка рынка, а не собственный прогноз."
+    )
+
+
+LIMITATIONS = [
+    "Составы, травмы, мотивация, усталость и погода не анализировались: источники не подключены.",
+    "Отбор основан только на коэффициентах букмекеров (market-v1); собственная модель не применялась.",
+    "Расчётная вероятность не указывается до проверки модели на исторических данных.",
+]
+
+
+def express_payload(
+    report_id: str,
+    title: str,
+    local_date: str,
+    legs: list[dict[str, Any]],
+    generated_at: datetime,
+    stages: list[dict[str, Any]],
+    change_history: list[dict[str, Any]],
+    extra_limitations: list[str] | None = None,
+) -> dict[str, Any]:
+    from app.services.lifecycle import express_status  # циклический импорт
+
+    status, is_changed = express_status(legs)
+    total = float(total_odds([Decimal(str(leg["odds"])) for leg in legs]))
+    starts = sorted(leg["startTimeIso"] for leg in legs)
+    recheck = min(
+        datetime.fromisoformat(s.replace("Z", "+00:00")) for s in starts
+    ) - timedelta(minutes=30)
+    sources = sorted({(leg["oddsQuote"]["bookmaker"]) for leg in legs})
+    return {
+        "id": report_id,
+        "title": title,
+        "date": local_date,
+        "totalOdds": total,
+        "calculatedProbabilityPct": None,
+        "status": status,
+        "isChanged": is_changed,
+        "isDemo": False,
+        "lastUpdatedIso": _iso(generated_at),
+        "recheckScheduledIso": _iso(recheck),
+        "summaryNote": f"{len(legs)} события из разных матчей; общий коэффициент {total:.2f}.",
+        "analyticalConclusion": " ".join(
+            f"{leg['participantA']} — {leg['participantB']}: {leg['outcomeText']}. {leg_reasoning(leg)}" for leg in legs
+        ) + " " + METHOD_NOTE,
+        "verificationStages": stages,
+        "sources": [
+            {"id": "src-api-sports", "name": "API-Sports", "category": "Расписание, счёт, коэффициенты",
+             "url": "https://api-sports.io", "updatedAt": _iso(generated_at), "reliability": "medium"},
+        ] + [
+            {"id": f"src-bk-{b}", "name": b, "category": "Коэффициенты", "url": "https://api-sports.io",
+             "updatedAt": _iso(generated_at), "reliability": "medium"} for b in sources
+        ],
+        "limitations": LIMITATIONS + (extra_limitations or []),
+        "changeHistory": change_history,
+        "legs": legs,
+        "method": METHOD,
+    }
+
+
+def initial_stages(legs: list[dict[str, Any]], generated_at: datetime, recheck_minutes: int) -> list[dict[str, Any]]:
+    stages = [
+        {"id": "st-select", "title": "Отбор событий по правилам и коэффициентам", "completedAt": _iso(generated_at),
+         "status": "completed", "note": METHOD_NOTE},
+        {"id": "st-prelim", "title": "Предварительный отчёт", "completedAt": _iso(generated_at), "status": "completed",
+         "note": "Сформирован не позднее чем за 8 часов до начала каждого события."},
+    ]
+    for leg in legs:
+        start = datetime.fromisoformat(leg["startTimeIso"].replace("Z", "+00:00"))
+        stages.append({
+            "id": f"st-recheck-{leg['matchId']}",
+            "title": f"Повторная проверка: {leg['participantA']} — {leg['participantB']}",
+            "scheduledAt": _iso(start - timedelta(minutes=recheck_minutes)),
+            "status": "scheduled",
+            "note": "Актуальные коэффициенты и, где доступно, официальный состав.",
+        })
+    return stages
+
+
+# --- сохранение --------------------------------------------------------------
+
+
+def save_version(
+    db: Session, report: ExpressReport, payload: dict[str, Any], generated_at: datetime, change_reason: str | None
+) -> ExpressReportVersion:
+    """Новая неизменяемая версия; предыдущая сохраняется."""
+    previous = report.versions[-1] if report.versions else None
+    version = ExpressReportVersion(
+        report=report,
+        version=(previous.version + 1) if previous else 1,
+        previous_version_id=previous.id if previous else None,
+        generated_at=generated_at,
+        status=payload["status"],
+        is_changed=payload["isChanged"],
+        total_odds=Decimal(str(payload["totalOdds"])),
+        analysis_version=METHOD,
+        change_reason=change_reason,
+        payload=payload,
+    )
+    db.add(version)
+    db.flush()
+    for pos, leg in enumerate(payload["legs"], start=1):
+        db.add(ExpressItem(version_id=version.id, match_id=leg["matchId"], position=pos,
+                           odds=Decimal(str(leg["odds"])), status=leg["status"]))
+    return version
+
+
+def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], report_type: str, generated_at: datetime) -> None:
+    """Карточка матча показывает тот же исход и статус, что и экспресс."""
+    payload = dict(match.payload)
+    prev = payload.get("prediction") or {}
+    history = list(prev.get("changeHistory") or [])
+    if report_type == "recheck" and prev.get("outcomeText") not in (None, "Анализ не выполнен") and (
+        prev.get("outcomeText") != leg["outcomeText"] or prev.get("odds") != leg["odds"]
+    ):
+        history.append({
+            "id": f"ch-{match.id}-{len(history) + 1}", "changedAt": _iso(generated_at), "title": "Повторная проверка",
+            "reason": leg.get("changeReason") or "Обновлены коэффициенты",
+            "previousValue": f"{prev.get('outcomeText')} · {prev.get('odds')}", "newValue": f"{leg['outcomeText']} · {leg['odds']}",
+        })
+    report = {
+        "type": report_type,
+        "windowLabel": "Предварительный отчёт" if report_type == "preliminary" else "Повторная проверка",
+        "generatedAt": _iso(generated_at),
+        "predictedOutcome": leg["outcomeText"],
+        "outcomeType": leg["outcomeType"],
+        "gamePeriod": leg["gamePeriod"],
+        "odds": leg["odds"],
+        "calculatedProbabilityPct": None,
+        "verdict": leg["outcomeText"],
+        "summary": leg_reasoning(leg),
+        "factors": [{"title": "Коэффициенты букмекеров", "explanation": leg_reasoning(leg), "source": "API-Sports"}],
+        "risks": LIMITATIONS[:1],
+    }
+    payload["prediction"] = {
+        "outcomeText": leg["outcomeText"], "outcomeType": leg["outcomeType"], "gamePeriod": leg["gamePeriod"],
+        "odds": leg["odds"], "calculatedProbabilityPct": None, "status": leg["status"], "isChanged": leg.get("isChanged", False),
+        "generatedAt": _iso(generated_at), "recheckScheduledAt": None, "reasoning": leg_reasoning(leg),
+        "limitations": " ".join(LIMITATIONS), "changeHistory": history, "changeReason": leg.get("changeReason"),
+    }
+    payload["predictionStatus"] = leg["status"]
+    payload["analyticsAvailable"] = True
+    payload["reports"] = {**(payload.get("reports") or {}), report_type: report}
+    match.payload = payload
+
+
+def build_expresses(db: Session, settings: Settings, local_date: str, now: datetime | None = None) -> list[ExpressReport]:
+    """Собирает недостающие экспрессы на дату по уже загруженным коэффициентам."""
+    now = now or utcnow()
+    tz = ZoneInfo(settings.timezone_default)
+    existing = list(db.scalars(select(ExpressReport).where(ExpressReport.date == local_date, ExpressReport.is_demo.is_(False))))
+    slots = settings.express_max_per_day - len(existing)
+    if slots <= 0:
+        return []
+    used = {item.match_id for r in existing for v in r.versions for item in v.items}
+
+    earliest = now + timedelta(hours=settings.express_min_lead_hours)
+    matches = [
+        m for m in db.scalars(select(Match).where(Match.date == local_date, Match.is_demo.is_(False), Match.status == "upcoming"))
+        if _utc(m.start_time) >= earliest and m.id not in used
+    ]
+    candidates = [c for m in matches if (c := best_candidate(m, latest_quotes(db, m.id), settings))]
+    combos = choose_expresses(candidates, settings)[:slots]
+
+    created = []
+    for index, combo in enumerate(combos, start=len(existing) + 1):
+        comps = {c.id: c for c in db.scalars(select(Competition).where(Competition.id.in_([x.match.competition_id for x in combo])))}
+        legs = [leg_payload(c, comps[c.match.competition_id], "preliminary") for c in combo]
+        report_id = f"exp-{local_date}-{index}"
+        report = ExpressReport(id=report_id, date=local_date, title=f"Экспресс №{index}", is_demo=False)
+        db.add(report)
+        payload = express_payload(
+            report_id, report.title, local_date, legs, now, initial_stages(legs, now, settings.recheck_minutes),
+            [{"id": f"{report_id}-v1", "changedAt": _iso(now), "title": "Сформирован предварительный экспресс",
+              "reason": METHOD_NOTE, "newValue": f"Общий кэф {float(total_odds(combo)):.2f} · Предварительный"}],
+        )
+        save_version(db, report, payload, now, None)
+        for c, leg in zip(combo, legs):
+            update_match_prediction(db, c.match, leg, "preliminary", now)
+        created.append(report)
+    db.commit()
+    _ = tz
+    return created

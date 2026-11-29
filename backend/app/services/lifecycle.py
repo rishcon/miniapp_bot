@@ -1,0 +1,322 @@
+"""Жизненный цикл экспресса (раздел 6 ТЗ): повторная проверка, расчёт, история, уведомления.
+
+Статус готовности и факт изменения хранятся раздельно. Подтверждённым событие
+становится только при подтверждённом составе; если состав недоступен (нет
+источника или не опубликован), событие остаётся предварительным с пояснением.
+Каждая проверка сохраняет новую версию отчёта; предыдущие не перезаписываются.
+"""
+
+from __future__ import annotations
+
+import copy
+import logging
+from datetime import datetime, timedelta
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.models import ExpressReport, HistoryEvent, HistoryExpress, Match, User, UserSettings, utcnow
+from app.providers.api_sports import ApiSportsClient
+from app.providers.base import ProviderError, QuotaExceeded
+from app.services import notifications
+from app.services.express import _iso, _utc, express_payload, save_version, total_odds, update_match_prediction
+from app.services.odds import fetch_match_odds, latest_quotes
+
+logger = logging.getLogger("sportiq.lifecycle")
+
+READINESS_ORDER = ["cancelled", "insufficient_data", "pending_analysis", "awaiting_recheck", "preliminary"]
+MAX_RECHECK_ATTEMPTS = 3
+
+
+def express_status(legs: list[dict[str, Any]]) -> tuple[str, bool]:
+    """Готовность экспресса = наименее готовое событие; изменение — отдельно (как во frontend)."""
+    status = "confirmed"
+    for candidate in READINESS_ORDER:
+        if any(leg["status"] == candidate for leg in legs):
+            status = candidate
+            break
+    if not legs:
+        status = "insufficient_data"
+    return status, any(leg.get("isChanged") for leg in legs)
+
+
+def _start(leg: dict[str, Any]) -> datetime:
+    return datetime.fromisoformat(leg["startTimeIso"].replace("Z", "+00:00"))
+
+
+def _active_reports(db: Session) -> list[ExpressReport]:
+    return list(db.scalars(select(ExpressReport).where(ExpressReport.is_demo.is_(False))))
+
+
+# --- повторная проверка -------------------------------------------------------
+
+
+def _recheck_leg(db: Session, client: ApiSportsClient, match: Match, leg: dict[str, Any], settings: Settings, now: datetime) -> tuple[dict[str, Any], str]:
+    """Возвращает обновлённое событие и пояснение для этапа проверки."""
+    leg = copy.deepcopy(leg)
+    run = fetch_match_odds(db, client, match)
+    if run.status != "ok":
+        leg["recheckAttempts"] = leg.get("recheckAttempts", 0) + 1
+        leg["status"] = "awaiting_recheck"
+        return leg, f"Проверка не выполнена: {run.error or run.status}"
+
+    sel = leg["selection"]
+    line = Decimal(sel["line"]) if sel["line"] is not None else None
+    quote = next(
+        (q for q in latest_quotes(db, match.id)
+         if q.bookmaker == sel["bookmaker"] and q.market == sel["market"] and q.period == sel["period"]
+         and q.side == sel["side"] and q.line == line),
+        None,
+    )
+    leg["recheckedAt"] = _iso(now)
+    if quote is None:
+        leg["status"], leg["isChanged"] = "cancelled", True
+        leg["changeReason"] = "Котировка снята букмекером к моменту проверки"
+        return leg, leg["changeReason"]
+
+    notes = []
+    old, new = Decimal(str(leg["odds"])), quote.value
+    if old and abs(new - old) / old > Decimal(str(settings.odds_change_threshold)):
+        leg["isChanged"] = True
+        leg["changeReason"] = f"Коэффициент изменился: {old:.2f} → {new:.2f}"
+        notes.append(leg["changeReason"])
+    leg["odds"] = float(new)
+    leg["oddsQuote"] = {**leg["oddsQuote"], "fetchedAt": _iso(_utc(quote.fetched_at))}
+
+    if match.sport == "football":
+        try:
+            lineup = client.lineups(match.payload["provider"]["externalId"])
+        except (QuotaExceeded, ProviderError) as exc:
+            lineup = {"confirmed": False, "error": str(exc)}
+        if lineup.get("confirmed"):
+            leg["status"] = "confirmed"
+            leg["lineupConfirmedAt"] = _iso(now)
+            notes.append("Официальные составы опубликованы.")
+            _store_lineup(match, lineup, now)
+        else:
+            leg["status"] = "preliminary"
+            notes.append("Официальный состав к моменту проверки не опубликован — подтверждения нет.")
+    else:
+        leg["status"] = "preliminary"
+        notes.append("Составы для этого вида спорта недоступны у источника — подтверждения состава нет.")
+    return leg, " ".join(notes) or "Коэффициент без существенных изменений."
+
+
+def _store_lineup(match: Match, lineup: dict[str, Any], now: datetime) -> None:
+    payload = dict(match.payload)
+    teams = lineup["teams"]
+
+    def players(team: dict[str, Any]) -> list[dict[str, Any]]:
+        return [{"name": n or "—", "role": pos or "", "status": "starting"} for n, pos in team["startXI"]]
+
+    payload["lineups"] = {
+        "sideAName": payload["participantA"], "sideBName": payload["participantB"],
+        "formationOrFormat": " / ".join(t.get("formation") or "—" for t in teams),
+        "confirmed": True, "confirmedAt": _iso(now), "source": "API-Sports",
+        "sideAPlayers": players(teams[0]) if teams else [], "sideBPlayers": players(teams[1]) if len(teams) > 1 else [],
+    }
+    match.payload = payload
+
+
+def run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Settings, now: datetime | None = None) -> int:
+    """Проверяет события, у которых наступило окно «за N минут до начала»."""
+    now = now or utcnow()
+    window = timedelta(minutes=settings.recheck_minutes)
+    done = 0
+    for report in _active_reports(db):
+        latest = report.versions[-1]
+        payload = copy.deepcopy(latest.payload)
+        changed_any, reasons = False, []
+        for i, leg in enumerate(payload["legs"]):
+            start = _start(leg)
+            if leg.get("recheckedAt") or not (start - window <= now < start):
+                continue
+            if leg.get("recheckAttempts", 0) >= MAX_RECHECK_ATTEMPTS:
+                continue
+            client = clients.get(leg["sport"])
+            match = db.get(Match, leg["matchId"])
+            if client is None or match is None:
+                continue
+            new_leg, note = _recheck_leg(db, client, match, leg, settings, now)
+            payload["legs"][i] = new_leg
+            for stage in payload["verificationStages"]:
+                if stage["id"] == f"st-recheck-{leg['matchId']}":
+                    stage["note"] = note
+                    if new_leg.get("recheckedAt"):
+                        stage["status"], stage["completedAt"] = "completed", _iso(now)
+            if new_leg.get("recheckedAt"):
+                update_match_prediction(db, match, new_leg, "recheck", now)
+            changed_any = True
+            reasons.append(f"{leg['participantA']} — {leg['participantB']}: {note}")
+            done += 1
+        if not changed_any:
+            continue
+        status_before = latest.status
+        new_payload = express_payload(
+            report.id, report.title, report.date, payload["legs"], now, payload["verificationStages"],
+            payload["changeHistory"] + [{
+                "id": f"{report.id}-v{latest.version + 1}", "changedAt": _iso(now), "title": "Повторная проверка",
+                "reason": " ".join(reasons),
+                "previousValue": f"Общий кэф {float(latest.total_odds):.2f} · {status_before}",
+                "newValue": f"Общий кэф {float(total_odds([Decimal(str(l['odds'])) for l in payload['legs']])):.2f}",
+            }],
+            extra_limitations=_total_odds_warning(payload["legs"], settings),
+        )
+        save_version(db, report, new_payload, now, " ".join(reasons))
+        _notify(db, settings, f"recheck:{report.id}:v{latest.version + 1}", "recheckReady",
+                f"{report.title}: повторная проверка. {' '.join(reasons)[:600]}")
+    db.commit()
+    return done
+
+
+def _total_odds_warning(legs: list[dict[str, Any]], settings: Settings) -> list[str]:
+    total = total_odds([Decimal(str(leg["odds"])) for leg in legs if leg["status"] != "cancelled"])
+    if total < Decimal(str(settings.express_min_total_odds)):
+        return [f"После проверки общий коэффициент {total:.2f} ниже {settings.express_min_total_odds:.2f}."]
+    return []
+
+
+# --- расчёт результата ---------------------------------------------------------
+
+
+def _score(match: Match, period: str) -> tuple[int, int] | None:
+    p = match.payload
+    periods = {x["label"]: x for x in p.get("periodScores") or []}
+    if period == "regular_time":
+        if match.sport == "football":
+            ft = periods.get("Основное время")
+            return (int(ft["home"]), int(ft["away"])) if ft else None
+        if match.sport == "hockey":
+            parts = [periods.get(k) for k in ("1-й период", "2-й период", "3-й период")]
+            if any(x is None or x["home"] is None for x in parts):
+                return None
+            return sum(int(x["home"]) for x in parts), sum(int(x["away"]) for x in parts)  # type: ignore[index]
+    if period == "match_points":
+        sets = [x for k, x in periods.items() if k.endswith("партия") and x["home"] is not None]
+        return (sum(int(x["home"]) for x in sets), sum(int(x["away"]) for x in sets)) if sets else None
+    if p.get("score") and ":" in p["score"]:
+        h, a = p["score"].split(":", 1)
+        return int(h), int(a)
+    return None
+
+
+def settle_selection(market: str, side: str, line: Decimal | None, home: int, away: int) -> str:
+    def cmp(x: Decimal) -> str:
+        return "won" if x > 0 else ("lost" if x < 0 else "refund")
+
+    if market == "win":
+        diff = home - away
+        if side == "home":
+            return "won" if diff > 0 else "lost"
+        if side == "away":
+            return "won" if diff < 0 else "lost"
+        return "won" if diff == 0 else "lost"
+    assert line is not None
+    if market == "total":
+        return cmp(Decimal(home + away) - line) if side == "over" else cmp(line - Decimal(home + away))
+    if market == "handicap":
+        return cmp(Decimal(home) + line - away) if side == "home" else cmp(Decimal(away) + line - home)
+    team, direction = side.split("_")
+    value = Decimal(home if team == "home" else away)
+    return cmp(value - line) if direction == "over" else cmp(line - value)
+
+
+def leg_result(match: Match, leg: dict[str, Any]) -> tuple[str, str]:
+    """(статус результата, фактический счёт). pending — результат ещё не получен."""
+    if leg["status"] == "cancelled" or match.status == "cancelled":
+        return "cancelled", "Отменён"
+    if match.status == "postponed":
+        return "pending", "Перенесён"
+    if match.status != "finished":
+        return "pending", "—"
+    sel = leg["selection"]
+    score = _score(match, sel["period"])
+    if score is None:
+        return "pending", "Нет данных по периоду"
+    line = Decimal(sel["line"]) if sel["line"] is not None else None
+    return settle_selection(sel["market"], sel["side"], line, *score), f"{score[0]}:{score[1]}"
+
+
+def express_result(statuses: list[str]) -> str:
+    if any(s == "lost" for s in statuses):
+        return "lost"
+    if any(s == "pending" for s in statuses):
+        return "pending"
+    if all(s in ("refund", "cancelled") for s in statuses):
+        return "refund"
+    return "won"
+
+
+def settle(db: Session, settings: Settings) -> int:
+    """Фактический результат по завершённым матчам. Неуспешные не удаляются, прошлое не правится:
+    запись дополняется только при переходе из «ожидается» в итоговый статус."""
+    updated = 0
+    for report in _active_reports(db):
+        first, last = report.versions[0].payload, report.versions[-1].payload
+        first_legs = {leg["matchId"]: leg for leg in first["legs"]}
+        hist_legs, statuses = [], []
+        for leg in last["legs"]:
+            match = db.get(Match, leg["matchId"])
+            if match is None:
+                continue
+            status, actual = leg_result(match, leg)
+            statuses.append(status)
+            initial = first_legs.get(leg["matchId"], leg)
+            item = {
+                "matchId": leg["matchId"], "sport": leg["sport"], "countryCode": leg.get("countryCode"),
+                "competitionId": leg["competitionId"], "tournament": leg["tournament"], "leagueLogoUrl": leg.get("leagueLogoUrl"),
+                "participantA": leg["participantA"], "participantB": leg["participantB"],
+                "participantALogoUrl": leg.get("participantALogoUrl"), "participantBLogoUrl": leg.get("participantBLogoUrl"),
+                "outcomeText": leg["outcomeText"], "odds": leg["odds"], "actualScore": actual, "status": status,
+                "previousOutcomeText": initial["outcomeText"] if initial["outcomeText"] != leg["outcomeText"] else None,
+                "previousOdds": initial["odds"] if initial["odds"] != leg["odds"] else None,
+                "changeReason": leg.get("changeReason"),
+            }
+            hist_legs.append(item)
+            event_id = f"he-{report.id}-{leg['matchId']}"
+            row = db.get(HistoryEvent, event_id)
+            if row is None or (row.status == "pending" and status != "pending"):
+                data = {**item, "id": event_id, "date": report.date, "outcomeType": leg["outcomeType"],
+                        "gamePeriod": leg["gamePeriod"], "isDemo": False, "resultSource": "API-Sports"}
+                if row is None:
+                    db.add(HistoryEvent(id=event_id, date=report.date, sport=leg["sport"], status=status, is_demo=False, payload=data))
+                else:
+                    row.status, row.payload = status, data
+                updated += 1
+        overall = express_result(statuses)
+        hid = f"hx-{report.id}"
+        row = db.get(HistoryExpress, hid)
+        data = {"id": hid, "title": report.title, "date": report.date, "totalOdds": last["totalOdds"], "status": overall,
+                "note": f"Методика {last.get('method', '')}. Версий отчёта: {len(report.versions)}.", "legs": hist_legs, "isDemo": False}
+        if row is None:
+            db.add(HistoryExpress(id=hid, date=report.date, status=overall, is_demo=False, payload=data))
+            updated += 1
+        elif row.status == "pending":
+            if overall != "pending" or row.payload != data:
+                row.status, row.payload = overall, data
+                updated += 1
+    db.commit()
+    return updated
+
+
+# --- уведомления ---------------------------------------------------------------
+
+
+def _notify(db: Session, settings: Settings, key: str, flag: str, text: str) -> None:
+    for user in db.scalars(select(User)):
+        if user.telegram_id not in settings.allowed_telegram_ids:
+            continue
+        prefs = (db.get(UserSettings, user.id).data if db.get(UserSettings, user.id) else {}).get("notifications", {})
+        if prefs.get(flag, True):
+            notifications.enqueue(db, key=f"{key}:{user.telegram_id}", telegram_id=user.telegram_id, text=text, deep_link=settings.webapp_url)
+
+
+def notify_built(db: Session, settings: Settings, reports: list[ExpressReport]) -> None:
+    for report in reports:
+        p = report.versions[-1].payload
+        lines = [f"• {leg['participantA']} — {leg['participantB']}: {leg['outcomeText']} ({leg['odds']:.2f})" for leg in p["legs"]]
+        _notify(db, settings, f"prelim:{report.id}", "preliminaryReady",
+                f"{report.title} на {report.date}: общий кэф {p['totalOdds']:.2f} (предварительно)\n" + "\n".join(lines))

@@ -1,0 +1,356 @@
+"""Сборка экспрессов (market-v1) и жизненный цикл: проверка, расчёт, история."""
+
+import itertools
+import json
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
+
+import httpx
+import pytest
+from sqlalchemy import delete, select
+
+from app.config import Settings, get_settings
+from app.db import SessionLocal
+from app.models import (
+    ExpressItem,
+    ExpressReport,
+    ExpressReportVersion,
+    HistoryEvent,
+    HistoryExpress,
+    Match,
+    NotificationOutbox,
+    OddsSnapshot,
+    ProviderMatchLink,
+    SyncRun,
+    User,
+)
+from app.providers.api_sports import ApiSportsClient
+from app.providers.api_sports_odds import normalize_odds, parse_value
+from app.services.express import build_expresses, choose_expresses, total_odds
+from app.services.lifecycle import express_result, express_status, run_rechecks, settle, settle_selection
+from app.services.odds import fair_probabilities, fetch_match_odds, latest_quotes
+
+FIX = Path(__file__).parent / "fixtures" / "api_sports"
+NOW = datetime(2026, 12, 5, 2, 0, tzinfo=timezone.utc)  # 07:00 Алматы
+DAY = "2026-12-05"
+BOOKS = ["1xBet", "Pinnacle", "Marathonbet", "Bet365"]
+
+
+def test_parse_value() -> None:
+    assert parse_value("1x2", "Home") == ("home", None)
+    assert parse_value("moneyline", "Draw") is None
+    assert parse_value("total", "Over 2.5") == ("over", Decimal("2.5"))
+    # линия в подписи — с позиции хозяев: «Away +1.5» = фора гостей −1.5
+    assert parse_value("handicap", "Away +1.5") == ("away", Decimal("-1.5"))
+    assert parse_value("handicap", "Away -1.25") == ("away", Decimal("1.25"))
+    assert parse_value("handicap", "Home -0.75") == ("home", Decimal("-0.75"))
+    assert str(parse_value("handicap", "Away +0")[1]) == "0"
+    assert parse_value("team_total_away", "Under 1.5") == ("away_under", Decimal("1.5"))
+    assert parse_value("total", "Exactly 2") is None
+
+
+@pytest.mark.parametrize("sport", ["football", "hockey", "basketball", "volleyball"])
+def test_normalize_real_odds_has_1xbet_and_all_markets(sport: str) -> None:
+    item = json.loads((FIX / f"{sport}_odds.json").read_text(encoding="utf-8"))["response"][0]
+    odds = normalize_odds(item, sport)
+    markets = {o.market for o in odds if o.bookmaker == "1xBet"}
+    assert {"win", "handicap", "total"} <= markets
+    assert all(o.value > 1 for o in odds)
+
+
+@pytest.mark.parametrize("sport", ["football", "hockey", "basketball", "volleyball"])
+def test_handicap_pairs_have_sane_margin_on_real_odds(sport: str) -> None:
+    """Пара «хозяева L / гости −L» — один рынок: сумма 1/коэф. даёт обычную маржу 0–15% (неверная пара дала бы ~0.5–0.8)."""
+    from app.services.odds import Quote, fair_probabilities
+
+    item = json.loads((FIX / f"{sport}_odds.json").read_text(encoding="utf-8"))["response"][0]
+    quotes = [Quote(o.bookmaker, o.market, o.period, o.side, o.line, o.value, True, NOW, None, o.provider_label)
+              for o in normalize_odds(item, sport) if o.market == "handicap"]
+    by_key = {(q.bookmaker, q.side, q.line): q for q in quotes}
+    pairs = 0
+    for q in quotes:
+        if q.side != "home":
+            continue
+        other = by_key.get((q.bookmaker, "away", -q.line + 0))
+        if other is None:
+            continue
+        overround = 1 / float(q.value) + 1 / float(other.value)
+        assert 1.0 <= overround <= 1.15, (q.bookmaker, q.line, q.value, other.value)
+        pairs += 1
+    assert pairs > 0
+    assert fair_probabilities(quotes)
+
+
+def test_fair_probabilities_remove_margin() -> None:
+    from app.services.odds import Quote
+
+    q = lambda side, v: Quote("bk", "win", "regular_time", side, None, Decimal(v), True, NOW, None, side)  # noqa: E731
+    fair = fair_probabilities([q("home", "2.10"), q("draw", "3.40"), q("away", "3.60")])
+    assert abs(sum(fair.values()) - 1) < 1e-9
+    # неполный рынок (нет ничьей) не оценивается
+    assert fair_probabilities([q("home", "2.10"), q("away", "3.60")]) == {}
+
+
+def test_settle_selection() -> None:
+    assert settle_selection("win", "home", None, 2, 1) == "won"
+    assert settle_selection("win", "away", None, 1, 1) == "lost"
+    assert settle_selection("total", "over", Decimal("2.5"), 2, 1) == "won"
+    assert settle_selection("total", "under", Decimal("2.5"), 2, 1) == "lost"
+    assert settle_selection("total", "over", Decimal("3"), 2, 1) == "refund"
+    assert settle_selection("handicap", "home", Decimal("-1.5"), 3, 1) == "won"
+    assert settle_selection("handicap", "away", Decimal("1.5"), 3, 1) == "lost"
+    assert settle_selection("individual_total", "away_over", Decimal("0.5"), 3, 1) == "won"
+    assert express_result(["won", "refund"]) == "won"
+    assert express_result(["won", "pending"]) == "pending"
+    assert express_result(["won", "lost", "pending"]) == "lost"
+    assert express_result(["refund", "cancelled"]) == "refund"
+
+
+def test_express_status_keeps_waiting_visible() -> None:
+    legs = [{"status": "confirmed", "isChanged": True}, {"status": "awaiting_recheck"}]
+    assert express_status(legs) == ("awaiting_recheck", True)
+
+
+# --- синтетический день ------------------------------------------------------
+
+def odds_item(home_odd: str, away_odd: str, draw_odd: str = "3.80", over: tuple[str, str] = ("1.90", "1.90")) -> dict:
+    """Ответ /odds футбола: 1X2 и тотал 2.5 у четырёх букмекеров."""
+    bets = [
+        {"id": 1, "name": "Match Winner", "values": [{"value": "Home", "odd": home_odd}, {"value": "Draw", "odd": draw_odd}, {"value": "Away", "odd": away_odd}]},
+        {"id": 5, "name": "Goals Over/Under", "values": [{"value": "Over 2.5", "odd": over[0]}, {"value": "Under 2.5", "odd": over[1]}]},
+    ]
+    return {"update": "2026-12-05T01:00:00+00:00", "bookmakers": [{"id": i, "name": b, "bets": bets} for i, b in enumerate(BOOKS)]}
+
+
+class OddsApi:
+    def __init__(self) -> None:
+        self.odds: dict[str, dict | None] = {}
+        self.lineups: dict[str, bool] = {}
+        self.calls: list[str] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(request.url.path)
+        h = {"x-ratelimit-requests-remaining": "80"}
+        if request.url.path == "/odds":
+            item = self.odds.get(request.url.params["fixture"])
+            return httpx.Response(200, json={"errors": [], "response": [item] if item else []}, headers=h)
+        if request.url.path == "/fixtures/lineups":
+            ok = self.lineups.get(request.url.params["fixture"], False)
+            team = {"team": {"name": "T"}, "formation": "4-3-3", "startXI": [{"player": {"name": f"P{i}", "pos": "M"}} for i in range(11)]}
+            return httpx.Response(200, json={"errors": [], "response": [team, team] if ok else []}, headers=h)
+        return httpx.Response(404)
+
+
+@pytest.fixture()
+def day():
+    """Шесть футбольных матчей в 12:00–17:00 UTC; коэффициенты подобраны так,
+    что кандидатами становятся фавориты с коэффициентом 1.60–1.90."""
+    api = OddsApi()
+    with SessionLocal() as db:
+        _cleanup(db)
+        if db.scalar(select(User).where(User.telegram_id == 111)) is None:
+            db.add(User(telegram_id=111))
+        ids = []
+        for i in range(6):
+            mid = f"t-fb-{i}"
+            start = NOW + timedelta(hours=10 + i)
+            payload = {
+                "id": mid, "sport": "football", "competitionId": "fb-eng-premier-league", "tournament": "Английская Премьер-лига",
+                "participantA": f"Home{i}", "participantB": f"Away{i}", "status": "upcoming", "date": DAY,
+                "startTimeIso": start.isoformat().replace("+00:00", "Z"), "provider": {"externalId": f"9{i}"},
+                "prediction": {"outcomeText": "Анализ не выполнен", "changeHistory": []}, "reports": {},
+            }
+            db.add(Match(id=mid, sport="football", competition_id="fb-eng-premier-league", date=DAY, start_time=start,
+                         status="upcoming", is_demo=False, payload=payload))
+            db.add(ProviderMatchLink(provider="api-sports", sport="football", external_id=f"9{i}", match_id=mid, source_updated_at=NOW))
+            home = ["1.60", "1.65", "1.70", "1.75", "1.85", "1.90"][i]
+            api.odds[f"9{i}"] = odds_item(home, "5.20")
+            ids.append(mid)
+        # матч, который начинается слишком скоро (меньше 8 часов) — не берётся
+        soon = NOW + timedelta(hours=3)
+        db.add(Match(id="t-fb-soon", sport="football", competition_id="fb-eng-premier-league", date=DAY, start_time=soon,
+                     status="upcoming", is_demo=False, payload={**payload, "id": "t-fb-soon", "startTimeIso": soon.isoformat()}))
+        db.add(ProviderMatchLink(provider="api-sports", sport="football", external_id="9soon", match_id="t-fb-soon", source_updated_at=NOW))
+        api.odds["9soon"] = odds_item("1.30", "8.00")
+        db.commit()
+        client = ApiSportsClient("football", "k", transport=httpx.MockTransport(api), sleep=lambda _s: None)
+        for mid in ids + ["t-fb-soon"]:
+            fetch_match_odds(db, client, db.get(Match, mid))
+    yield api, client, ids
+    with SessionLocal() as db:
+        _cleanup(db)
+
+
+def _cleanup(db) -> None:
+    reports = [r for r in db.scalars(select(ExpressReport.id).where(ExpressReport.date == DAY))]
+    vids = list(db.scalars(select(ExpressReportVersion.id).where(ExpressReportVersion.report_id.in_(reports))))
+    db.execute(delete(ExpressItem).where(ExpressItem.version_id.in_(vids)))
+    db.execute(delete(ExpressReportVersion).where(ExpressReportVersion.id.in_(vids)))
+    db.execute(delete(ExpressReport).where(ExpressReport.id.in_(reports)))
+    db.execute(delete(HistoryEvent).where(HistoryEvent.date == DAY))
+    db.execute(delete(HistoryExpress).where(HistoryExpress.date == DAY))
+    mids = list(db.scalars(select(Match.id).where(Match.id.like("t-fb-%"))))
+    db.execute(delete(OddsSnapshot).where(OddsSnapshot.match_id.in_(mids)))
+    db.execute(delete(ProviderMatchLink).where(ProviderMatchLink.match_id.in_(mids)))
+    db.execute(delete(SyncRun).where(SyncRun.kind == "odds"))
+    db.execute(delete(Match).where(Match.id.in_(mids)))
+    db.execute(delete(NotificationOutbox))
+    db.commit()
+
+
+def settings_for_test() -> Settings:
+    return Settings(**{**get_settings().model_dump(), "allowed_telegram_ids": [111]})
+
+
+def test_odds_snapshots_store_only_changes(day) -> None:
+    api, client, ids = day
+    with SessionLocal() as db:
+        before = db.query(OddsSnapshot).filter(OddsSnapshot.match_id == ids[0]).count()
+        fetch_match_odds(db, client, db.get(Match, ids[0]))  # те же значения
+        assert db.query(OddsSnapshot).filter(OddsSnapshot.match_id == ids[0]).count() == before
+        api.odds["90"] = odds_item("1.55", "5.20")
+        fetch_match_odds(db, client, db.get(Match, ids[0]))
+        after = db.query(OddsSnapshot).filter(OddsSnapshot.match_id == ids[0]).count()
+        assert after == before + len(BOOKS)  # новая строка только для изменившейся котировки
+        home = [q for q in latest_quotes(db, ids[0]) if q.bookmaker == "1xBet" and q.side == "home"]
+        assert home[0].value == Decimal("1.55")
+
+
+def test_build_follows_customer_rules(day) -> None:
+    _api, _client, ids = day
+    s = settings_for_test()
+    with SessionLocal() as db:
+        reports = build_expresses(db, s, DAY, NOW)
+        assert 1 <= len(reports) <= 2
+        used = []
+        for r in reports:
+            p = r.versions[-1].payload
+            assert 2 <= len(p["legs"]) <= 3
+            assert p["totalOdds"] >= 3.0
+            assert float(total_odds([Decimal(str(leg["odds"])) for leg in p["legs"]])) == p["totalOdds"]
+            assert p["calculatedProbabilityPct"] is None and p["isDemo"] is False
+            assert all(leg["oddsQuote"]["bookmaker"] == "1xBet" for leg in p["legs"])
+            assert all(leg["matchId"] != "t-fb-soon" for leg in p["legs"])  # меньше 8 часов до начала
+            assert all(leg["market"]["bookmakers"] >= 3 for leg in p["legs"])
+            used += [leg["matchId"] for leg in p["legs"]]
+            assert p["status"] == "preliminary"
+            match = db.get(Match, p["legs"][0]["matchId"])
+            assert match.payload["prediction"]["outcomeText"] == p["legs"][0]["outcomeText"]
+            assert match.payload["reports"]["preliminary"]["odds"] == p["legs"][0]["odds"]
+        assert len(used) == len(set(used))  # матч не повторяется между экспрессами
+        # повторная сборка не создаёт лишних экспрессов
+        assert build_expresses(db, s, DAY, NOW) == [] or len(reports) < 2
+
+
+def test_no_express_when_odds_too_low(day) -> None:
+    api, client, ids = day
+    s = Settings(**{**settings_for_test().model_dump(), "express_leg_max_odds": 1.5})
+    with SessionLocal() as db:
+        assert build_expresses(db, s, DAY, NOW) == []  # не подгоняем: подходящих событий нет
+
+
+def test_recheck_creates_new_version_and_requires_lineup(day) -> None:
+    api, client, ids = day
+    s = settings_for_test()
+    with SessionLocal() as db:
+        report = build_expresses(db, s, DAY, NOW)[0]
+        legs = report.versions[-1].payload["legs"]
+        first, second = legs[0], legs[1]
+        ext1 = db.get(Match, first["matchId"]).payload["provider"]["externalId"]
+        ext2 = db.get(Match, second["matchId"]).payload["provider"]["externalId"]
+        api.lineups[ext1] = True  # у первого состав опубликован
+        api.odds[ext2] = {**odds_item("1.20", "9.00"), "bookmakers": [
+            {"id": 0, "name": "1xBet", "bets": [{"id": 5, "name": "Goals Over/Under", "values": [{"value": "Over 2.5", "odd": "1.9"}, {"value": "Under 2.5", "odd": "1.9"}]}]}]}
+
+        t1 = datetime.fromisoformat(first["startTimeIso"].replace("Z", "+00:00")) - timedelta(minutes=20)
+        assert run_rechecks(db, {"football": client}, s, t1) == 1
+        db.refresh(report)
+        v2 = report.versions[-1]
+        assert v2.version == 2 and v2.previous_version_id == report.versions[0].id
+        assert report.versions[0].payload["legs"][0]["status"] == "preliminary"  # первая версия не изменилась
+        leg1 = v2.payload["legs"][0]
+        assert leg1["status"] == "confirmed" and leg1["recheckedAt"]
+        assert db.get(Match, first["matchId"]).payload["lineups"]["confirmed"] is True
+
+        # повторный запуск в том же окне ничего не делает (идемпотентность)
+        assert run_rechecks(db, {"football": client}, s, t1 + timedelta(minutes=1)) == 0
+
+        t2 = datetime.fromisoformat(second["startTimeIso"].replace("Z", "+00:00")) - timedelta(minutes=25)
+        run_rechecks(db, {"football": client}, s, t2)
+        db.refresh(report)
+        leg2 = report.versions[-1].payload["legs"][1]
+        assert leg2["status"] == "cancelled" and "снята" in leg2["changeReason"]
+        assert report.versions[-1].payload["status"] == "cancelled"
+        keys = [n.idempotency_key for n in db.scalars(select(NotificationOutbox))]
+        assert any(k.startswith("recheck:") for k in keys) and len(keys) == len(set(keys))
+
+
+def test_settle_writes_history(day) -> None:
+    _api, _client, ids = day
+    s = settings_for_test()
+    with SessionLocal() as db:
+        report = build_expresses(db, s, DAY, NOW)[0]
+        legs = report.versions[-1].payload["legs"]
+        assert settle(db, s) >= 1
+        hx = db.get(HistoryExpress, f"hx-{report.id}")
+        assert hx.status == "pending"
+        for leg in legs:  # хозяева побеждают 2:0
+            m = db.get(Match, leg["matchId"])
+            m.status = "finished"
+            m.payload = {**m.payload, "status": "finished", "score": "2:0",
+                         "periodScores": [{"label": "Основное время", "home": 2, "away": 0}]}
+        db.commit()
+        settle(db, s)
+        db.refresh(hx)
+        expected = [settle_selection(l["selection"]["market"], l["selection"]["side"],
+                                     Decimal(l["selection"]["line"]) if l["selection"]["line"] else None, 2, 0) for l in legs]
+        assert hx.status == express_result(expected)
+        events = [e for e in db.scalars(select(HistoryEvent).where(HistoryEvent.date == DAY)) if e.id.startswith(f"he-{report.id}-")]
+        assert len(events) == len(legs) and all(e.payload["actualScore"] == "2:0" for e in events)
+        assert [e.status for e in sorted(events, key=lambda e: e.id)] == [
+            s_ for _, s_ in sorted(zip([f"he-{report.id}-{l['matchId']}" for l in legs], expected))
+        ]
+        # повторный расчёт не переписывает итог
+        before = sorted((e.id, e.status) for e in db.scalars(select(HistoryEvent).where(HistoryEvent.date == DAY)))
+        settle(db, s)
+        assert sorted((e.id, e.status) for e in db.scalars(select(HistoryEvent).where(HistoryEvent.date == DAY))) == before
+
+
+def test_choose_expresses_respects_limits() -> None:
+    from types import SimpleNamespace as NS
+
+    from app.services.express import Candidate
+    from app.services.odds import MarketView, Quote
+
+    cands = []
+    for i, (odd, p) in enumerate([("1.80", .58), ("1.75", .6), ("1.70", .62), ("1.90", .55), ("1.85", .56), ("1.20", .85)]):
+        q = Quote("1xBet", "win", "regular_time", "home", None, Decimal(odd), True, NOW, None, "Home")
+        cands.append(Candidate(NS(id=f"m{i}", start_time=NOW + timedelta(hours=i)), q, MarketView("win", "regular_time", "home", None, [p, p, p])))
+    s = settings_for_test()
+    combos = choose_expresses(cands, s)
+    assert len(combos) <= 2
+    flat = [c.match.id for combo in combos for c in combo]
+    assert len(flat) == len(set(flat))
+    for combo in combos:
+        assert 2 <= len(combo) <= 3 and total_odds(combo) >= Decimal("3.00")
+    _ = itertools
+
+
+def test_worker_build_skips_odds_when_day_is_full(day) -> None:
+    from app import worker
+
+    api, client, _ids = day
+    s = settings_for_test()
+    with SessionLocal() as db:
+        built = build_expresses(db, s, DAY, NOW)
+    if len(built) < s.express_max_per_day:
+        pytest.skip("в синтетическом дне собрался один экспресс")
+    calls_before = len(api.calls)
+    worker.build_if_due({"football": client}, s, NOW + timedelta(minutes=1))
+    assert len(api.calls) == calls_before  # квота не тратится
+    with SessionLocal() as db:
+        runs = list(db.scalars(select(SyncRun).where(SyncRun.kind == "build", SyncRun.params["date"].as_string() == DAY)))
+        assert runs and all(r.status == "skipped" for r in runs)
+        db.execute(delete(SyncRun).where(SyncRun.kind == "build"))
+        db.commit()

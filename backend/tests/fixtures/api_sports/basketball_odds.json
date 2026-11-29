@@ -1,0 +1,3975 @@
+{
+ "get": "odds",
+ "parameters": {
+  "game": "519826"
+ },
+ "errors": [],
+ "results": 1,
+ "response": [
+  {
+   "league": {
+    "id": 12,
+    "name": "NBA",
+    "type": "League",
+    "season": "2026-2027",
+    "logo": "https://media.api-sports.io/basketball/leagues/12.png"
+   },
+   "country": {
+    "id": 5,
+    "name": "USA",
+    "code": "US",
+    "flag": "https://media.api-sports.io/flags/us.svg"
+   },
+   "game": {
+    "id": 519826,
+    "date": "2026-11-29T20:30:00+00:00",
+    "time": "20:30",
+    "timestamp": 1795984200,
+    "timezone": "UTC",
+    "stage": null,
+    "week": null,
+    "venue": "Rocket Arena",
+    "status": {
+     "long": "Not Started",
+     "short": "NS",
+     "timer": null
+    },
+    "league": {
+     "id": 12,
+     "name": "NBA",
+     "type": "League",
+     "season": "2026-2027",
+     "logo": "https://media.api-sports.io/basketball/leagues/12.png"
+    },
+    "country": {
+     "id": 5,
+     "name": "USA",
+     "code": "US",
+     "flag": "https://media.api-sports.io/flags/us.svg"
+    },
+    "teams": {
+     "home": {
+      "id": 137,
+      "name": "Cleveland Cavaliers",
+      "logo": "https://media.api-sports.io/basketball/teams/137.png"
+     },
+     "away": {
+      "id": 147,
+      "name": "Miami Heat",
+      "logo": "https://media.api-sports.io/basketball/teams/147.png"
+     }
+    },
+    "scores": {
+     "home": {
+      "quarter_1": null,
+      "quarter_2": null,
+      "quarter_3": null,
+      "quarter_4": null,
+      "over_time": null,
+      "total": null
+     },
+     "away": {
+      "quarter_1": null,
+      "quarter_2": null,
+      "quarter_3": null,
+      "quarter_4": null,
+      "over_time": null,
+      "total": null
+     }
+    }
+   },
+   "bookmakers": [
+    {
+     "id": 2,
+     "name": "Marathon Bet",
+     "bets": [
+      {
+       "id": 2,
+       "name": "Home/Away",
+       "values": [
+        {
+         "value": "Home",
+         "odd": "1.90"
+        },
+        {
+         "value": "Away",
+         "odd": "1.89"
+        }
+       ]
+      },
+      {
+       "id": 3,
+       "name": "Asian Handicap",
+       "values": [
+        {
+         "value": "Home -1",
+         "odd": "1.94"
+        },
+        {
+         "value": "Away -1",
+         "odd": "1.80"
+        },
+        {
+         "value": "Home -3",
+         "odd": "2.20"
+        },
+        {
+         "value": "Away -3",
+         "odd": "1.59"
+        },
+        {
+         "value": "Home -2",
+         "odd": "2.07"
+        },
+        {
+         "value": "Away -2",
+         "odd": "1.70"
+        },
+        {
+         "value": "Home +1",
+         "odd": "1.82"
+        },
+        {
+         "value": "Away +1",
+         "odd": "1.90"
+        },
+        {
+         "value": "Home +2",
+         "odd": "1.69"
+        },
+        {
+         "value": "Away +2",
+         "odd": "2.01"
+        },
+        {
+         "value": "Home -1.5",
+         "odd": "2.01"
+        },
+        {
+         "value": "Away -1.5",
+         "odd": "1.76"
+        },
+        {
+         "value": "Home -4",
+         "odd": "2.33"
+        },
+        {
+         "value": "Away -4",
+         "odd": "1.50"
+        },
+        {
+         "value": "Home +3",
+         "odd": "1.59"
+        },
+        {
+         "value": "Away +3",
+         "odd": "2.12"
+        },
+        {
+         "value": "Home +1.5",
+         "odd": "1.76"
+        },
+        {
+         "value": "Away +1.5",
+         "odd": "1.94"
+        },
+        {
+         "value": "Home -2.5",
+         "odd": "2.12"
+        },
+        {
+         "value": "Away -2.5",
+         "odd": "1.65"
+        },
+        {
+         "value": "Home +2.5",
+         "odd": "1.64"
+        },
+        {
+         "value": "Away +2.5",
+         "odd": "2.06"
+        },
+        {
+         "value": "Home -3.5",
+         "odd": "2.25"
+        },
+        {
+         "value": "Away -3.5",
+         "odd": "1.55"
+        },
+        {
+         "value": "Home +4",
+         "odd": "1.51"
+        },
+        {
+         "value": "Away +4",
+         "odd": "2.26"
+        },
+        {
+         "value": "Home -5",
+         "odd": "2.46"
+        },
+        {
+         "value": "Away -5",
+         "odd": "1.43"
+        },
+        {
+         "value": "Away -6",
+         "odd": "1.37"
+        },
+        {
+         "value": "Home -4.5",
+         "odd": "2.38"
+        },
+        {
+         "value": "Away -4.5",
+         "odd": "1.47"
+        },
+        {
+         "value": "Home -5.5",
+         "odd": "2.52"
+        },
+        {
+         "value": "Away -5.5",
+         "odd": "1.41"
+        },
+        {
+         "value": "Home +3.5",
+         "odd": "1.55"
+        },
+        {
+         "value": "Away +3.5",
+         "odd": "2.17"
+        },
+        {
+         "value": "Home +4.5",
+         "odd": "1.48"
+        },
+        {
+         "value": "Home +5.5",
+         "odd": "1.42"
+        },
+        {
+         "value": "Away -6.5",
+         "odd": "1.36"
+        },
+        {
+         "value": "Away -9.5",
+         "odd": "1.23"
+        },
+        {
+         "value": "Away -9",
+         "odd": "1.24"
+        },
+        {
+         "value": "Away -8.5",
+         "odd": "1.27"
+        },
+        {
+         "value": "Away -8",
+         "odd": "1.28"
+        },
+        {
+         "value": "Away -7.5",
+         "odd": "1.31"
+        },
+        {
+         "value": "Away -7",
+         "odd": "1.32"
+        },
+        {
+         "value": "Home +6.5",
+         "odd": "1.37"
+        },
+        {
+         "value": "Home +7.5",
+         "odd": "1.32"
+        },
+        {
+         "value": "Home +5",
+         "odd": "1.44"
+        },
+        {
+         "value": "Home +6",
+         "odd": "1.39"
+        },
+        {
+         "value": "Home +7",
+         "odd": "1.33"
+        },
+        {
+         "value": "Home +8",
+         "odd": "1.28"
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "name": "Over/Under",
+       "values": [
+        {
+         "value": "Over 229.5",
+         "odd": "1.37"
+        },
+        {
+         "value": "Over 230",
+         "odd": "1.38"
+        },
+        {
+         "value": "Over 230.5",
+         "odd": "1.41"
+        },
+        {
+         "value": "Over 231",
+         "odd": "1.42"
+        },
+        {
+         "value": "Over 231.5",
+         "odd": "1.43"
+        },
+        {
+         "value": "Over 232",
+         "odd": "1.44"
+        },
+        {
+         "value": "Over 232.5",
+         "odd": "1.47"
+        },
+        {
+         "value": "Over 233",
+         "odd": "1.49"
+        },
+        {
+         "value": "Over 233.5",
+         "odd": "1.51"
+        },
+        {
+         "value": "Under 233.5",
+         "odd": "2.24"
+        },
+        {
+         "value": "Over 234",
+         "odd": "1.53"
+        },
+        {
+         "value": "Under 234",
+         "odd": "2.22"
+        },
+        {
+         "value": "Over 234.5",
+         "odd": "1.56"
+        },
+        {
+         "value": "Under 234.5",
+         "odd": "2.17"
+        },
+        {
+         "value": "Over 235",
+         "odd": "1.58"
+        },
+        {
+         "value": "Under 235",
+         "odd": "2.14"
+        },
+        {
+         "value": "Over 235.5",
+         "odd": "1.62"
+        },
+        {
+         "value": "Under 235.5",
+         "odd": "2.09"
+        },
+        {
+         "value": "Over 236",
+         "odd": "1.65"
+        },
+        {
+         "value": "Under 236",
+         "odd": "2.06"
+        },
+        {
+         "value": "Over 236.5",
+         "odd": "1.69"
+        },
+        {
+         "value": "Under 236.5",
+         "odd": "2.02"
+        },
+        {
+         "value": "Over 237",
+         "odd": "1.72"
+        },
+        {
+         "value": "Under 237",
+         "odd": "2.00"
+        },
+        {
+         "value": "Over 237.5",
+         "odd": "1.77"
+        },
+        {
+         "value": "Under 237.5",
+         "odd": "1.96"
+        },
+        {
+         "value": "Over 238",
+         "odd": "1.80"
+        },
+        {
+         "value": "Under 238",
+         "odd": "1.95"
+        },
+        {
+         "value": "Over 238.5",
+         "odd": "1.85"
+        },
+        {
+         "value": "Under 238.5",
+         "odd": "1.91"
+        },
+        {
+         "value": "Over 239",
+         "odd": "1.89"
+        },
+        {
+         "value": "Under 239",
+         "odd": "1.89"
+        },
+        {
+         "value": "Over 239.5",
+         "odd": "1.91"
+        },
+        {
+         "value": "Under 239.5",
+         "odd": "1.86"
+        },
+        {
+         "value": "Over 240",
+         "odd": "1.95"
+        },
+        {
+         "value": "Under 240",
+         "odd": "1.83"
+        },
+        {
+         "value": "Over 240.5",
+         "odd": "1.98"
+        },
+        {
+         "value": "Under 240.5",
+         "odd": "1.79"
+        },
+        {
+         "value": "Over 241",
+         "odd": "2.01"
+        },
+        {
+         "value": "Under 241",
+         "odd": "1.75"
+        },
+        {
+         "value": "Over 241.5",
+         "odd": "2.04"
+        },
+        {
+         "value": "Under 241.5",
+         "odd": "1.71"
+        },
+        {
+         "value": "Over 242",
+         "odd": "2.08"
+        },
+        {
+         "value": "Under 242",
+         "odd": "1.67"
+        },
+        {
+         "value": "Over 242.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Under 242.5",
+         "odd": "1.64"
+        },
+        {
+         "value": "Over 243",
+         "odd": "2.14"
+        },
+        {
+         "value": "Under 243",
+         "odd": "1.60"
+        },
+        {
+         "value": "Over 243.5",
+         "odd": "2.17"
+        },
+        {
+         "value": "Under 243.5",
+         "odd": "1.57"
+        },
+        {
+         "value": "Under 244",
+         "odd": "1.54"
+        },
+        {
+         "value": "Under 244.5",
+         "odd": "1.52"
+        },
+        {
+         "value": "Under 245",
+         "odd": "1.49"
+        },
+        {
+         "value": "Under 245.5",
+         "odd": "1.48"
+        },
+        {
+         "value": "Under 246",
+         "odd": "1.45"
+        },
+        {
+         "value": "Under 246.5",
+         "odd": "1.44"
+        },
+        {
+         "value": "Under 247.5",
+         "odd": "1.40"
+        },
+        {
+         "value": "Under 247",
+         "odd": "1.41"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "1xBet",
+     "bets": [
+      {
+       "id": 2,
+       "name": "Home/Away",
+       "values": [
+        {
+         "value": "Home",
+         "odd": "1.94"
+        },
+        {
+         "value": "Away",
+         "odd": "1.92"
+        }
+       ]
+      },
+      {
+       "id": 3,
+       "name": "Asian Handicap",
+       "values": [
+        {
+         "value": "Home -1",
+         "odd": "1.99"
+        },
+        {
+         "value": "Away -1",
+         "odd": "1.85"
+        },
+        {
+         "value": "Home -3",
+         "odd": "2.20"
+        },
+        {
+         "value": "Away -3",
+         "odd": "1.59"
+        },
+        {
+         "value": "Home -2",
+         "odd": "2.10"
+        },
+        {
+         "value": "Away -2",
+         "odd": "1.72"
+        },
+        {
+         "value": "Home +1",
+         "odd": "1.88"
+        },
+        {
+         "value": "Away +1",
+         "odd": "1.97"
+        },
+        {
+         "value": "Home +2",
+         "odd": "1.77"
+        },
+        {
+         "value": "Away +2",
+         "odd": "2.11"
+        },
+        {
+         "value": "Home -1.5",
+         "odd": "2.04"
+        },
+        {
+         "value": "Away -1.5",
+         "odd": "1.79"
+        },
+        {
+         "value": "Home -4",
+         "odd": "2.33"
+        },
+        {
+         "value": "Away -4",
+         "odd": "1.50"
+        },
+        {
+         "value": "Home +3",
+         "odd": "1.67"
+        },
+        {
+         "value": "Away +3",
+         "odd": "2.22"
+        },
+        {
+         "value": "Home +1.5",
+         "odd": "1.84"
+        },
+        {
+         "value": "Away +1.5",
+         "odd": "2.03"
+        },
+        {
+         "value": "Home -2.5",
+         "odd": "2.14"
+        },
+        {
+         "value": "Away -2.5",
+         "odd": "1.66"
+        },
+        {
+         "value": "Home +2.5",
+         "odd": "1.72"
+        },
+        {
+         "value": "Away +2.5",
+         "odd": "2.16"
+        },
+        {
+         "value": "Home -3.5",
+         "odd": "2.25"
+        },
+        {
+         "value": "Away -3.5",
+         "odd": "1.55"
+        },
+        {
+         "value": "Home +4",
+         "odd": "1.56"
+        },
+        {
+         "value": "Away +4",
+         "odd": "2.33"
+        },
+        {
+         "value": "Home -5",
+         "odd": "2.46"
+        },
+        {
+         "value": "Away -5",
+         "odd": "1.43"
+        },
+        {
+         "value": "Home -6",
+         "odd": "2.55"
+        },
+        {
+         "value": "Away -6",
+         "odd": "1.48"
+        },
+        {
+         "value": "Home -4.5",
+         "odd": "2.38"
+        },
+        {
+         "value": "Away -4.5",
+         "odd": "1.47"
+        },
+        {
+         "value": "Home -5.5",
+         "odd": "2.52"
+        },
+        {
+         "value": "Away -5.5",
+         "odd": "1.41"
+        },
+        {
+         "value": "Home +3.5",
+         "odd": "1.62"
+        },
+        {
+         "value": "Away +3.5",
+         "odd": "2.27"
+        },
+        {
+         "value": "Home +4.5",
+         "odd": "1.46"
+        },
+        {
+         "value": "Away +4.5",
+         "odd": "2.65"
+        },
+        {
+         "value": "Home +5.5",
+         "odd": "1.40"
+        },
+        {
+         "value": "Away +5.5",
+         "odd": "2.80"
+        },
+        {
+         "value": "Home -6.5",
+         "odd": "2.60"
+        },
+        {
+         "value": "Away -6.5",
+         "odd": "1.46"
+        },
+        {
+         "value": "Home -26.5",
+         "odd": "11.00"
+        },
+        {
+         "value": "Away -26.5",
+         "odd": "1.02"
+        },
+        {
+         "value": "Home -21.5",
+         "odd": "8.25"
+        },
+        {
+         "value": "Away -21.5",
+         "odd": "1.06"
+        },
+        {
+         "value": "Home -16.5",
+         "odd": "6.00"
+        },
+        {
+         "value": "Away -16.5",
+         "odd": "1.11"
+        },
+        {
+         "value": "Home -11.5",
+         "odd": "3.90"
+        },
+        {
+         "value": "Away -11.5",
+         "odd": "1.23"
+        },
+        {
+         "value": "Home -9.5",
+         "odd": "3.20"
+        },
+        {
+         "value": "Away -9.5",
+         "odd": "1.31"
+        },
+        {
+         "value": "Home -9",
+         "odd": "3.15"
+        },
+        {
+         "value": "Away -9",
+         "odd": "1.32"
+        },
+        {
+         "value": "Home -8.5",
+         "odd": "3.00"
+        },
+        {
+         "value": "Away -8.5",
+         "odd": "1.36"
+        },
+        {
+         "value": "Home -8",
+         "odd": "2.90"
+        },
+        {
+         "value": "Away -8",
+         "odd": "1.36"
+        },
+        {
+         "value": "Home -7.5",
+         "odd": "2.75"
+        },
+        {
+         "value": "Away -7.5",
+         "odd": "1.40"
+        },
+        {
+         "value": "Home -7",
+         "odd": "2.70"
+        },
+        {
+         "value": "Away -7",
+         "odd": "1.42"
+        },
+        {
+         "value": "Home +6.5",
+         "odd": "1.36"
+        },
+        {
+         "value": "Away +6.5",
+         "odd": "3.05"
+        },
+        {
+         "value": "Home +5",
+         "odd": "1.42"
+        },
+        {
+         "value": "Away +5",
+         "odd": "2.75"
+        },
+        {
+         "value": "Home +6",
+         "odd": "1.36"
+        },
+        {
+         "value": "Away +6",
+         "odd": "2.95"
+        },
+        {
+         "value": "Home +8.5",
+         "odd": "1.26"
+        },
+        {
+         "value": "Away +8.5",
+         "odd": "3.60"
+        },
+        {
+         "value": "Home +13.5",
+         "odd": "1.12"
+        },
+        {
+         "value": "Away +13.5",
+         "odd": "5.50"
+        },
+        {
+         "value": "Home +18.5",
+         "odd": "1.06"
+        },
+        {
+         "value": "Away +18.5",
+         "odd": "8.00"
+        },
+        {
+         "value": "Home +23.5",
+         "odd": "1.02"
+        },
+        {
+         "value": "Away +23.5",
+         "odd": "10.50"
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "name": "Over/Under",
+       "values": [
+        {
+         "value": "Over 231.5",
+         "odd": "1.40"
+        },
+        {
+         "value": "Under 231.5",
+         "odd": "2.75"
+        },
+        {
+         "value": "Over 232",
+         "odd": "1.42"
+        },
+        {
+         "value": "Under 232",
+         "odd": "2.70"
+        },
+        {
+         "value": "Over 232.5",
+         "odd": "1.44"
+        },
+        {
+         "value": "Under 232.5",
+         "odd": "2.62"
+        },
+        {
+         "value": "Over 233",
+         "odd": "1.48"
+        },
+        {
+         "value": "Under 233",
+         "odd": "2.55"
+        },
+        {
+         "value": "Over 233.5",
+         "odd": "1.53"
+        },
+        {
+         "value": "Under 233.5",
+         "odd": "2.24"
+        },
+        {
+         "value": "Over 234",
+         "odd": "1.56"
+        },
+        {
+         "value": "Under 234",
+         "odd": "2.22"
+        },
+        {
+         "value": "Over 234.5",
+         "odd": "1.60"
+        },
+        {
+         "value": "Under 234.5",
+         "odd": "2.17"
+        },
+        {
+         "value": "Over 235",
+         "odd": "1.63"
+        },
+        {
+         "value": "Under 235",
+         "odd": "2.14"
+        },
+        {
+         "value": "Over 235.5",
+         "odd": "1.62"
+        },
+        {
+         "value": "Under 235.5",
+         "odd": "2.09"
+        },
+        {
+         "value": "Over 236",
+         "odd": "1.65"
+        },
+        {
+         "value": "Under 236",
+         "odd": "2.06"
+        },
+        {
+         "value": "Over 236.5",
+         "odd": "1.70"
+        },
+        {
+         "value": "Under 236.5",
+         "odd": "2.03"
+        },
+        {
+         "value": "Over 237",
+         "odd": "1.74"
+        },
+        {
+         "value": "Under 237",
+         "odd": "2.02"
+        },
+        {
+         "value": "Over 237.5",
+         "odd": "1.80"
+        },
+        {
+         "value": "Under 237.5",
+         "odd": "1.99"
+        },
+        {
+         "value": "Over 238",
+         "odd": "1.83"
+        },
+        {
+         "value": "Under 238",
+         "odd": "1.98"
+        },
+        {
+         "value": "Over 238.5",
+         "odd": "1.89"
+        },
+        {
+         "value": "Under 238.5",
+         "odd": "1.95"
+        },
+        {
+         "value": "Over 239",
+         "odd": "1.93"
+        },
+        {
+         "value": "Under 239",
+         "odd": "1.93"
+        },
+        {
+         "value": "Over 239.5",
+         "odd": "1.96"
+        },
+        {
+         "value": "Under 239.5",
+         "odd": "1.90"
+        },
+        {
+         "value": "Over 240",
+         "odd": "1.99"
+        },
+        {
+         "value": "Under 240",
+         "odd": "1.87"
+        },
+        {
+         "value": "Over 240.5",
+         "odd": "2.02"
+        },
+        {
+         "value": "Under 240.5",
+         "odd": "1.83"
+        },
+        {
+         "value": "Over 241",
+         "odd": "2.05"
+        },
+        {
+         "value": "Under 241",
+         "odd": "1.78"
+        },
+        {
+         "value": "Over 241.5",
+         "odd": "2.07"
+        },
+        {
+         "value": "Under 241.5",
+         "odd": "1.74"
+        },
+        {
+         "value": "Over 242",
+         "odd": "2.10"
+        },
+        {
+         "value": "Under 242",
+         "odd": "1.69"
+        },
+        {
+         "value": "Over 242.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Under 242.5",
+         "odd": "1.64"
+        },
+        {
+         "value": "Over 243",
+         "odd": "2.14"
+        },
+        {
+         "value": "Under 243",
+         "odd": "1.60"
+        },
+        {
+         "value": "Over 243.5",
+         "odd": "2.17"
+        },
+        {
+         "value": "Under 243.5",
+         "odd": "1.57"
+        },
+        {
+         "value": "Over 244",
+         "odd": "2.38"
+        },
+        {
+         "value": "Under 244",
+         "odd": "1.56"
+        },
+        {
+         "value": "Over 244.5",
+         "odd": "2.40"
+        },
+        {
+         "value": "Under 244.5",
+         "odd": "1.53"
+        },
+        {
+         "value": "Over 245",
+         "odd": "2.50"
+        },
+        {
+         "value": "Under 245",
+         "odd": "1.50"
+        },
+        {
+         "value": "Over 245.5",
+         "odd": "2.55"
+        },
+        {
+         "value": "Under 245.5",
+         "odd": "1.48"
+        },
+        {
+         "value": "Over 246",
+         "odd": "2.60"
+        },
+        {
+         "value": "Under 246",
+         "odd": "1.46"
+        },
+        {
+         "value": "Over 246.5",
+         "odd": "2.65"
+        },
+        {
+         "value": "Under 246.5",
+         "odd": "1.44"
+        },
+        {
+         "value": "Over 247.5",
+         "odd": "2.80"
+        },
+        {
+         "value": "Under 247.5",
+         "odd": "1.38"
+        },
+        {
+         "value": "Over 247",
+         "odd": "2.70"
+        },
+        {
+         "value": "Under 247",
+         "odd": "1.42"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "Betano",
+     "bets": [
+      {
+       "id": 2,
+       "name": "Home/Away",
+       "values": [
+        {
+         "value": "Home",
+         "odd": "1.85"
+        },
+        {
+         "value": "Away",
+         "odd": "1.88"
+        }
+       ]
+      },
+      {
+       "id": 3,
+       "name": "Asian Handicap",
+       "values": [
+        {
+         "value": "Home -1.5",
+         "odd": "1.98"
+        },
+        {
+         "value": "Away -1.5",
+         "odd": "1.83"
+        },
+        {
+         "value": "Home +1.5",
+         "odd": "1.80"
+        },
+        {
+         "value": "Away +1.5",
+         "odd": "2.02"
+        },
+        {
+         "value": "Home -2.5",
+         "odd": "2.12"
+        },
+        {
+         "value": "Away -2.5",
+         "odd": "1.72"
+        },
+        {
+         "value": "Home +2.5",
+         "odd": "1.70"
+        },
+        {
+         "value": "Away +2.5",
+         "odd": "2.15"
+        },
+        {
+         "value": "Home -3.5",
+         "odd": "2.25"
+        },
+        {
+         "value": "Away -3.5",
+         "odd": "1.65"
+        },
+        {
+         "value": "Home -4.5",
+         "odd": "2.40"
+        },
+        {
+         "value": "Away -4.5",
+         "odd": "1.57"
+        },
+        {
+         "value": "Home -5.5",
+         "odd": "2.45"
+        },
+        {
+         "value": "Away -5.5",
+         "odd": "1.47"
+        },
+        {
+         "value": "Home +3.5",
+         "odd": "1.62"
+        },
+        {
+         "value": "Away +3.5",
+         "odd": "2.30"
+        },
+        {
+         "value": "Home +4.5",
+         "odd": "1.52"
+        },
+        {
+         "value": "Away +4.5",
+         "odd": "2.32"
+        },
+        {
+         "value": "Home +5.5",
+         "odd": "1.47"
+        },
+        {
+         "value": "Away +5.5",
+         "odd": "2.50"
+        },
+        {
+         "value": "Home -6.5",
+         "odd": "2.60"
+        },
+        {
+         "value": "Away -6.5",
+         "odd": "1.42"
+        },
+        {
+         "value": "Home -21.5",
+         "odd": "7.20"
+        },
+        {
+         "value": "Away -21.5",
+         "odd": "1.06"
+        },
+        {
+         "value": "Home -20.5",
+         "odd": "6.90"
+        },
+        {
+         "value": "Away -20.5",
+         "odd": "1.06"
+        },
+        {
+         "value": "Home -19.5",
+         "odd": "6.50"
+        },
+        {
+         "value": "Away -19.5",
+         "odd": "1.07"
+        },
+        {
+         "value": "Home -18.5",
+         "odd": "6.10"
+        },
+        {
+         "value": "Away -18.5",
+         "odd": "1.09"
+        },
+        {
+         "value": "Home -17.5",
+         "odd": "5.70"
+        },
+        {
+         "value": "Away -17.5",
+         "odd": "1.10"
+        },
+        {
+         "value": "Home -16.5",
+         "odd": "5.30"
+        },
+        {
+         "value": "Away -16.5",
+         "odd": "1.12"
+        },
+        {
+         "value": "Home -15.5",
+         "odd": "4.90"
+        },
+        {
+         "value": "Away -15.5",
+         "odd": "1.13"
+        },
+        {
+         "value": "Home -14.5",
+         "odd": "4.60"
+        },
+        {
+         "value": "Away -14.5",
+         "odd": "1.15"
+        },
+        {
+         "value": "Home -13.5",
+         "odd": "4.30"
+        },
+        {
+         "value": "Away -13.5",
+         "odd": "1.17"
+        },
+        {
+         "value": "Home -12.5",
+         "odd": "4.00"
+        },
+        {
+         "value": "Away -12.5",
+         "odd": "1.20"
+        },
+        {
+         "value": "Home -11.5",
+         "odd": "3.75"
+        },
+        {
+         "value": "Away -11.5",
+         "odd": "1.22"
+        },
+        {
+         "value": "Home -10.5",
+         "odd": "3.45"
+        },
+        {
+         "value": "Away -10.5",
+         "odd": "1.25"
+        },
+        {
+         "value": "Home -9.5",
+         "odd": "3.25"
+        },
+        {
+         "value": "Away -9.5",
+         "odd": "1.29"
+        },
+        {
+         "value": "Home -8.5",
+         "odd": "3.00"
+        },
+        {
+         "value": "Away -8.5",
+         "odd": "1.33"
+        },
+        {
+         "value": "Home -7.5",
+         "odd": "2.80"
+        },
+        {
+         "value": "Away -7.5",
+         "odd": "1.38"
+        },
+        {
+         "value": "Home +6.5",
+         "odd": "1.42"
+        },
+        {
+         "value": "Away +6.5",
+         "odd": "2.65"
+        },
+        {
+         "value": "Home +7.5",
+         "odd": "1.36"
+        },
+        {
+         "value": "Away +7.5",
+         "odd": "2.85"
+        },
+        {
+         "value": "Home +10.5",
+         "odd": "1.25"
+        },
+        {
+         "value": "Away +10.5",
+         "odd": "3.55"
+        },
+        {
+         "value": "Home +8.5",
+         "odd": "1.32"
+        },
+        {
+         "value": "Away +8.5",
+         "odd": "3.05"
+        },
+        {
+         "value": "Home +9.5",
+         "odd": "1.28"
+        },
+        {
+         "value": "Away +9.5",
+         "odd": "3.30"
+        },
+        {
+         "value": "Home +11.5",
+         "odd": "1.22"
+        },
+        {
+         "value": "Away +11.5",
+         "odd": "3.80"
+        },
+        {
+         "value": "Home +12.5",
+         "odd": "1.19"
+        },
+        {
+         "value": "Away +12.5",
+         "odd": "4.05"
+        },
+        {
+         "value": "Home +13.5",
+         "odd": "1.17"
+        },
+        {
+         "value": "Away +13.5",
+         "odd": "4.35"
+        },
+        {
+         "value": "Home +14.5",
+         "odd": "1.15"
+        },
+        {
+         "value": "Away +14.5",
+         "odd": "4.70"
+        },
+        {
+         "value": "Home +15.5",
+         "odd": "1.13"
+        },
+        {
+         "value": "Away +15.5",
+         "odd": "5.00"
+        },
+        {
+         "value": "Home +16.5",
+         "odd": "1.11"
+        },
+        {
+         "value": "Away +16.5",
+         "odd": "5.40"
+        },
+        {
+         "value": "Home +17.5",
+         "odd": "1.10"
+        },
+        {
+         "value": "Away +17.5",
+         "odd": "5.80"
+        },
+        {
+         "value": "Home +18.5",
+         "odd": "1.08"
+        },
+        {
+         "value": "Away +18.5",
+         "odd": "6.20"
+        },
+        {
+         "value": "Home +19.5",
+         "odd": "1.07"
+        },
+        {
+         "value": "Away +19.5",
+         "odd": "6.60"
+        },
+        {
+         "value": "Home +20.5",
+         "odd": "1.06"
+        },
+        {
+         "value": "Away +20.5",
+         "odd": "7.10"
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "name": "Over/Under",
+       "values": [
+        {
+         "value": "Over 219.5",
+         "odd": "1.13"
+        },
+        {
+         "value": "Under 219.5",
+         "odd": "5.00"
+        },
+        {
+         "value": "Over 220.5",
+         "odd": "1.14"
+        },
+        {
+         "value": "Under 220.5",
+         "odd": "4.75"
+        },
+        {
+         "value": "Over 221.5",
+         "odd": "1.16"
+        },
+        {
+         "value": "Under 221.5",
+         "odd": "4.45"
+        },
+        {
+         "value": "Over 222.5",
+         "odd": "1.18"
+        },
+        {
+         "value": "Under 222.5",
+         "odd": "4.20"
+        },
+        {
+         "value": "Over 223.5",
+         "odd": "1.20"
+        },
+        {
+         "value": "Under 223.5",
+         "odd": "3.95"
+        },
+        {
+         "value": "Over 224.5",
+         "odd": "1.22"
+        },
+        {
+         "value": "Under 224.5",
+         "odd": "3.75"
+        },
+        {
+         "value": "Over 225.5",
+         "odd": "1.25"
+        },
+        {
+         "value": "Under 225.5",
+         "odd": "3.50"
+        },
+        {
+         "value": "Over 226.5",
+         "odd": "1.28"
+        },
+        {
+         "value": "Under 226.5",
+         "odd": "3.30"
+        },
+        {
+         "value": "Over 227.5",
+         "odd": "1.30"
+        },
+        {
+         "value": "Under 227.5",
+         "odd": "3.15"
+        },
+        {
+         "value": "Over 228.5",
+         "odd": "1.34"
+        },
+        {
+         "value": "Under 228.5",
+         "odd": "2.95"
+        },
+        {
+         "value": "Over 229.5",
+         "odd": "1.37"
+        },
+        {
+         "value": "Under 229.5",
+         "odd": "2.82"
+        },
+        {
+         "value": "Over 230.5",
+         "odd": "1.40"
+        },
+        {
+         "value": "Under 230.5",
+         "odd": "2.67"
+        },
+        {
+         "value": "Over 231.5",
+         "odd": "1.45"
+        },
+        {
+         "value": "Under 231.5",
+         "odd": "2.55"
+        },
+        {
+         "value": "Over 232.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Under 232.5",
+         "odd": "2.40"
+        },
+        {
+         "value": "Over 233.5",
+         "odd": "1.53"
+        },
+        {
+         "value": "Under 233.5",
+         "odd": "2.30"
+        },
+        {
+         "value": "Over 234.5",
+         "odd": "1.60"
+        },
+        {
+         "value": "Under 234.5",
+         "odd": "2.18"
+        },
+        {
+         "value": "Over 235.5",
+         "odd": "1.70"
+        },
+        {
+         "value": "Under 235.5",
+         "odd": "2.18"
+        },
+        {
+         "value": "Over 236.5",
+         "odd": "1.75"
+        },
+        {
+         "value": "Under 236.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Over 237.5",
+         "odd": "1.82"
+        },
+        {
+         "value": "Under 237.5",
+         "odd": "2.00"
+        },
+        {
+         "value": "Over 238.5",
+         "odd": "1.90"
+        },
+        {
+         "value": "Under 238.5",
+         "odd": "1.91"
+        },
+        {
+         "value": "Over 239.5",
+         "odd": "1.98"
+        },
+        {
+         "value": "Under 239.5",
+         "odd": "1.83"
+        },
+        {
+         "value": "Over 240.5",
+         "odd": "2.05"
+        },
+        {
+         "value": "Under 240.5",
+         "odd": "1.78"
+        },
+        {
+         "value": "Over 241.5",
+         "odd": "2.15"
+        },
+        {
+         "value": "Under 241.5",
+         "odd": "1.70"
+        },
+        {
+         "value": "Over 242.5",
+         "odd": "2.18"
+        },
+        {
+         "value": "Under 242.5",
+         "odd": "1.60"
+        },
+        {
+         "value": "Over 243.5",
+         "odd": "2.27"
+        },
+        {
+         "value": "Under 243.5",
+         "odd": "1.55"
+        },
+        {
+         "value": "Over 244.5",
+         "odd": "2.37"
+        },
+        {
+         "value": "Under 244.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Over 245.5",
+         "odd": "2.52"
+        },
+        {
+         "value": "Under 245.5",
+         "odd": "1.45"
+        },
+        {
+         "value": "Over 246.5",
+         "odd": "2.62"
+        },
+        {
+         "value": "Under 246.5",
+         "odd": "1.42"
+        },
+        {
+         "value": "Over 253.5",
+         "odd": "3.85"
+        },
+        {
+         "value": "Under 253.5",
+         "odd": "1.21"
+        },
+        {
+         "value": "Over 254.5",
+         "odd": "4.05"
+        },
+        {
+         "value": "Under 254.5",
+         "odd": "1.19"
+        },
+        {
+         "value": "Over 249.5",
+         "odd": "3.05"
+        },
+        {
+         "value": "Under 249.5",
+         "odd": "1.32"
+        },
+        {
+         "value": "Over 252.5",
+         "odd": "3.60"
+        },
+        {
+         "value": "Under 252.5",
+         "odd": "1.24"
+        },
+        {
+         "value": "Over 256.5",
+         "odd": "4.50"
+        },
+        {
+         "value": "Under 256.5",
+         "odd": "1.16"
+        },
+        {
+         "value": "Over 258.5",
+         "odd": "5.00"
+        },
+        {
+         "value": "Under 258.5",
+         "odd": "1.13"
+        },
+        {
+         "value": "Over 251.5",
+         "odd": "3.45"
+        },
+        {
+         "value": "Under 251.5",
+         "odd": "1.26"
+        },
+        {
+         "value": "Over 255.5",
+         "odd": "4.30"
+        },
+        {
+         "value": "Under 255.5",
+         "odd": "1.17"
+        },
+        {
+         "value": "Over 257.5",
+         "odd": "4.75"
+        },
+        {
+         "value": "Under 257.5",
+         "odd": "1.14"
+        },
+        {
+         "value": "Over 250.5",
+         "odd": "3.25"
+        },
+        {
+         "value": "Under 250.5",
+         "odd": "1.29"
+        },
+        {
+         "value": "Over 247.5",
+         "odd": "2.77"
+        },
+        {
+         "value": "Under 247.5",
+         "odd": "1.38"
+        },
+        {
+         "value": "Over 248.5",
+         "odd": "2.90"
+        },
+        {
+         "value": "Under 248.5",
+         "odd": "1.35"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "WilliamHill",
+     "bets": [
+      {
+       "id": 2,
+       "name": "Home/Away",
+       "values": [
+        {
+         "value": "Home",
+         "odd": "1.91"
+        },
+        {
+         "value": "Away",
+         "odd": "1.91"
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "name": "Over/Under",
+       "values": [
+        {
+         "value": "Over 231.5",
+         "odd": "1.44"
+        },
+        {
+         "value": "Under 231.5",
+         "odd": "2.62"
+        },
+        {
+         "value": "Over 232.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Under 232.5",
+         "odd": "2.50"
+        },
+        {
+         "value": "Over 233.5",
+         "odd": "1.53"
+        },
+        {
+         "value": "Under 233.5",
+         "odd": "2.38"
+        },
+        {
+         "value": "Over 234.5",
+         "odd": "1.60"
+        },
+        {
+         "value": "Under 234.5",
+         "odd": "2.25"
+        },
+        {
+         "value": "Over 235.5",
+         "odd": "1.67"
+        },
+        {
+         "value": "Under 235.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Over 236.5",
+         "odd": "1.70"
+        },
+        {
+         "value": "Under 236.5",
+         "odd": "2.05"
+        },
+        {
+         "value": "Over 237.5",
+         "odd": "1.80"
+        },
+        {
+         "value": "Under 237.5",
+         "odd": "1.91"
+        },
+        {
+         "value": "Over 238.5",
+         "odd": "1.91"
+        },
+        {
+         "value": "Under 238.5",
+         "odd": "1.91"
+        },
+        {
+         "value": "Over 239.5",
+         "odd": "1.91"
+        },
+        {
+         "value": "Under 239.5",
+         "odd": "1.80"
+        },
+        {
+         "value": "Over 240.5",
+         "odd": "2.00"
+        },
+        {
+         "value": "Under 240.5",
+         "odd": "1.73"
+        },
+        {
+         "value": "Over 241.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Under 241.5",
+         "odd": "1.67"
+        },
+        {
+         "value": "Over 242.5",
+         "odd": "2.25"
+        },
+        {
+         "value": "Under 242.5",
+         "odd": "1.60"
+        },
+        {
+         "value": "Over 243.5",
+         "odd": "2.38"
+        },
+        {
+         "value": "Under 243.5",
+         "odd": "1.53"
+        },
+        {
+         "value": "Over 244.5",
+         "odd": "2.50"
+        },
+        {
+         "value": "Under 244.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Over 245.5",
+         "odd": "2.62"
+        },
+        {
+         "value": "Under 245.5",
+         "odd": "1.44"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "Bet365",
+     "bets": [
+      {
+       "id": 2,
+       "name": "Home/Away",
+       "values": [
+        {
+         "value": "Home",
+         "odd": "1.83"
+        },
+        {
+         "value": "Away",
+         "odd": "2.00"
+        }
+       ]
+      },
+      {
+       "id": 3,
+       "name": "Asian Handicap",
+       "values": [
+        {
+         "value": "Home -1",
+         "odd": "1.95"
+        },
+        {
+         "value": "Away -1",
+         "odd": "1.74"
+        },
+        {
+         "value": "Home -3",
+         "odd": "2.20"
+        },
+        {
+         "value": "Away -3",
+         "odd": "1.57"
+        },
+        {
+         "value": "Home -2",
+         "odd": "2.05"
+        },
+        {
+         "value": "Away -2",
+         "odd": "1.66"
+        },
+        {
+         "value": "Home +1",
+         "odd": "1.91"
+        },
+        {
+         "value": "Away +1",
+         "odd": "1.86"
+        },
+        {
+         "value": "Home +2",
+         "odd": "1.74"
+        },
+        {
+         "value": "Away +2",
+         "odd": "2.04"
+        },
+        {
+         "value": "Home -1.5",
+         "odd": "1.95"
+        },
+        {
+         "value": "Away -1.5",
+         "odd": "1.71"
+        },
+        {
+         "value": "Home -4",
+         "odd": "2.35"
+        },
+        {
+         "value": "Away -4",
+         "odd": "1.52"
+        },
+        {
+         "value": "Home +3",
+         "odd": "1.66"
+        },
+        {
+         "value": "Away +3",
+         "odd": "2.10"
+        },
+        {
+         "value": "Home +1.5",
+         "odd": "1.68"
+        },
+        {
+         "value": "Away +1.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Home -2.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Away -2.5",
+         "odd": "1.62"
+        },
+        {
+         "value": "Home +2.5",
+         "odd": "1.71"
+        },
+        {
+         "value": "Away +2.5",
+         "odd": "1.95"
+        },
+        {
+         "value": "Home -3.5",
+         "odd": "2.25"
+        },
+        {
+         "value": "Away -3.5",
+         "odd": "1.55"
+        },
+        {
+         "value": "Home +4",
+         "odd": "1.58"
+        },
+        {
+         "value": "Away +4",
+         "odd": "2.22"
+        },
+        {
+         "value": "Home -5",
+         "odd": "2.57"
+        },
+        {
+         "value": "Away -5",
+         "odd": "1.44"
+        },
+        {
+         "value": "Home -6",
+         "odd": "2.75"
+        },
+        {
+         "value": "Away -6",
+         "odd": "1.38"
+        },
+        {
+         "value": "Home -4.5",
+         "odd": "2.45"
+        },
+        {
+         "value": "Away -4.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Home -5.5",
+         "odd": "2.65"
+        },
+        {
+         "value": "Away -5.5",
+         "odd": "1.41"
+        },
+        {
+         "value": "Home +3.5",
+         "odd": "1.64"
+        },
+        {
+         "value": "Away +3.5",
+         "odd": "2.12"
+        },
+        {
+         "value": "Home +4.5",
+         "odd": "1.55"
+        },
+        {
+         "value": "Away +4.5",
+         "odd": "2.30"
+        },
+        {
+         "value": "Home +5.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Away +5.5",
+         "odd": "2.50"
+        },
+        {
+         "value": "Home -6.5",
+         "odd": "2.85"
+        },
+        {
+         "value": "Away -6.5",
+         "odd": "1.36"
+        },
+        {
+         "value": "Home -26.5",
+         "odd": "11.00"
+        },
+        {
+         "value": "Away -26.5",
+         "odd": "1.02"
+        },
+        {
+         "value": "Home -24.5",
+         "odd": "10.50"
+        },
+        {
+         "value": "Away -24.5",
+         "odd": "1.02"
+        },
+        {
+         "value": "Home -21.5",
+         "odd": "8.25"
+        },
+        {
+         "value": "Away -21.5",
+         "odd": "1.05"
+        },
+        {
+         "value": "Home -19.5",
+         "odd": "8.25"
+        },
+        {
+         "value": "Away -19.5",
+         "odd": "1.05"
+        },
+        {
+         "value": "Home -16.5",
+         "odd": "6.00"
+        },
+        {
+         "value": "Away -16.5",
+         "odd": "1.11"
+        },
+        {
+         "value": "Home -14.5",
+         "odd": "5.75"
+        },
+        {
+         "value": "Away -14.5",
+         "odd": "1.11"
+        },
+        {
+         "value": "Home -11.5",
+         "odd": "3.90"
+        },
+        {
+         "value": "Away -11.5",
+         "odd": "1.22"
+        },
+        {
+         "value": "Home -9.5",
+         "odd": "3.70"
+        },
+        {
+         "value": "Away -9.5",
+         "odd": "1.25"
+        },
+        {
+         "value": "Home -9",
+         "odd": "3.20"
+        },
+        {
+         "value": "Away -9",
+         "odd": "1.31"
+        },
+        {
+         "value": "Home -8.5",
+         "odd": "3.05"
+        },
+        {
+         "value": "Away -8.5",
+         "odd": "1.34"
+        },
+        {
+         "value": "Home -8",
+         "odd": "3.00"
+        },
+        {
+         "value": "Away -8",
+         "odd": "1.35"
+        },
+        {
+         "value": "Home -7.5",
+         "odd": "2.80"
+        },
+        {
+         "value": "Away -7.5",
+         "odd": "1.38"
+        },
+        {
+         "value": "Home -7",
+         "odd": "2.72"
+        },
+        {
+         "value": "Away -7",
+         "odd": "1.40"
+        },
+        {
+         "value": "Home +6.5",
+         "odd": "1.43"
+        },
+        {
+         "value": "Away +6.5",
+         "odd": "2.65"
+        },
+        {
+         "value": "Home +7.5",
+         "odd": "1.38"
+        },
+        {
+         "value": "Away +7.5",
+         "odd": "2.80"
+        },
+        {
+         "value": "Home +10.5",
+         "odd": "1.25"
+        },
+        {
+         "value": "Away +10.5",
+         "odd": "3.70"
+        },
+        {
+         "value": "Home +5",
+         "odd": "1.52"
+        },
+        {
+         "value": "Away +5",
+         "odd": "2.40"
+        },
+        {
+         "value": "Home +6",
+         "odd": "1.45"
+        },
+        {
+         "value": "Away +6",
+         "odd": "2.60"
+        },
+        {
+         "value": "Home +7",
+         "odd": "1.40"
+        },
+        {
+         "value": "Away +7",
+         "odd": "2.75"
+        },
+        {
+         "value": "Home +8",
+         "odd": "1.34"
+        },
+        {
+         "value": "Away +8",
+         "odd": "3.05"
+        },
+        {
+         "value": "Home +8.5",
+         "odd": "1.33"
+        },
+        {
+         "value": "Away +8.5",
+         "odd": "3.10"
+        },
+        {
+         "value": "Home +9",
+         "odd": "1.30"
+        },
+        {
+         "value": "Away +9",
+         "odd": "3.25"
+        },
+        {
+         "value": "Home +9.5",
+         "odd": "1.29"
+        },
+        {
+         "value": "Away +9.5",
+         "odd": "3.30"
+        },
+        {
+         "value": "Home +13.5",
+         "odd": "1.13"
+        },
+        {
+         "value": "Away +13.5",
+         "odd": "5.25"
+        },
+        {
+         "value": "Home +15.5",
+         "odd": "1.12"
+        },
+        {
+         "value": "Away +15.5",
+         "odd": "5.50"
+        },
+        {
+         "value": "Home +18.5",
+         "odd": "1.06"
+        },
+        {
+         "value": "Away +18.5",
+         "odd": "8.00"
+        },
+        {
+         "value": "Home +20.5",
+         "odd": "1.06"
+        },
+        {
+         "value": "Away +20.5",
+         "odd": "8.00"
+        },
+        {
+         "value": "Home +23.5",
+         "odd": "1.02"
+        },
+        {
+         "value": "Away +23.5",
+         "odd": "10.50"
+        },
+        {
+         "value": "Home +25.5",
+         "odd": "1.02"
+        },
+        {
+         "value": "Away +25.5",
+         "odd": "10.50"
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "name": "Over/Under",
+       "values": [
+        {
+         "value": "Over 213.5",
+         "odd": "1.04"
+        },
+        {
+         "value": "Under 213.5",
+         "odd": "8.75"
+        },
+        {
+         "value": "Over 214.5",
+         "odd": "1.04"
+        },
+        {
+         "value": "Under 214.5",
+         "odd": "8.75"
+        },
+        {
+         "value": "Over 218.5",
+         "odd": "1.09"
+        },
+        {
+         "value": "Under 218.5",
+         "odd": "6.75"
+        },
+        {
+         "value": "Over 219.5",
+         "odd": "1.10"
+        },
+        {
+         "value": "Under 219.5",
+         "odd": "6.50"
+        },
+        {
+         "value": "Over 223.5",
+         "odd": "1.18"
+        },
+        {
+         "value": "Under 223.5",
+         "odd": "4.40"
+        },
+        {
+         "value": "Over 224.5",
+         "odd": "1.18"
+        },
+        {
+         "value": "Under 224.5",
+         "odd": "4.40"
+        },
+        {
+         "value": "Over 228.5",
+         "odd": "1.31"
+        },
+        {
+         "value": "Under 228.5",
+         "odd": "3.20"
+        },
+        {
+         "value": "Over 229.5",
+         "odd": "1.32"
+        },
+        {
+         "value": "Under 229.5",
+         "odd": "3.15"
+        },
+        {
+         "value": "Over 230.5",
+         "odd": "1.38"
+        },
+        {
+         "value": "Under 230.5",
+         "odd": "2.80"
+        },
+        {
+         "value": "Over 231",
+         "odd": "1.40"
+        },
+        {
+         "value": "Under 231",
+         "odd": "2.72"
+        },
+        {
+         "value": "Over 231.5",
+         "odd": "1.43"
+        },
+        {
+         "value": "Under 231.5",
+         "odd": "2.65"
+        },
+        {
+         "value": "Over 232",
+         "odd": "1.45"
+        },
+        {
+         "value": "Under 232",
+         "odd": "2.60"
+        },
+        {
+         "value": "Over 232.5",
+         "odd": "1.47"
+        },
+        {
+         "value": "Under 232.5",
+         "odd": "2.55"
+        },
+        {
+         "value": "Over 233",
+         "odd": "1.50"
+        },
+        {
+         "value": "Under 233",
+         "odd": "2.50"
+        },
+        {
+         "value": "Over 233.5",
+         "odd": "1.52"
+        },
+        {
+         "value": "Under 233.5",
+         "odd": "2.40"
+        },
+        {
+         "value": "Over 234",
+         "odd": "1.55"
+        },
+        {
+         "value": "Under 234",
+         "odd": "2.35"
+        },
+        {
+         "value": "Over 234.5",
+         "odd": "1.57"
+        },
+        {
+         "value": "Under 234.5",
+         "odd": "2.30"
+        },
+        {
+         "value": "Over 235",
+         "odd": "1.60"
+        },
+        {
+         "value": "Under 235",
+         "odd": "2.25"
+        },
+        {
+         "value": "Over 235.5",
+         "odd": "1.64"
+        },
+        {
+         "value": "Under 235.5",
+         "odd": "2.20"
+        },
+        {
+         "value": "Over 236",
+         "odd": "1.66"
+        },
+        {
+         "value": "Under 236",
+         "odd": "2.15"
+        },
+        {
+         "value": "Over 236.5",
+         "odd": "1.74"
+        },
+        {
+         "value": "Under 236.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Over 237",
+         "odd": "1.71"
+        },
+        {
+         "value": "Under 237",
+         "odd": "2.05"
+        },
+        {
+         "value": "Over 237.5",
+         "odd": "1.74"
+        },
+        {
+         "value": "Under 237.5",
+         "odd": "2.00"
+        },
+        {
+         "value": "Over 238",
+         "odd": "1.80"
+        },
+        {
+         "value": "Under 238",
+         "odd": "1.95"
+        },
+        {
+         "value": "Over 238.5",
+         "odd": "1.90"
+        },
+        {
+         "value": "Under 238.5",
+         "odd": "1.90"
+        },
+        {
+         "value": "Over 239",
+         "odd": "1.95"
+        },
+        {
+         "value": "Under 239",
+         "odd": "1.80"
+        },
+        {
+         "value": "Over 239.5",
+         "odd": "2.00"
+        },
+        {
+         "value": "Under 239.5",
+         "odd": "1.76"
+        },
+        {
+         "value": "Over 240",
+         "odd": "2.05"
+        },
+        {
+         "value": "Under 240",
+         "odd": "1.74"
+        },
+        {
+         "value": "Over 240.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Under 240.5",
+         "odd": "1.68"
+        },
+        {
+         "value": "Over 241",
+         "odd": "2.15"
+        },
+        {
+         "value": "Under 241",
+         "odd": "1.66"
+        },
+        {
+         "value": "Over 241.5",
+         "odd": "2.20"
+        },
+        {
+         "value": "Under 241.5",
+         "odd": "1.64"
+        },
+        {
+         "value": "Over 242",
+         "odd": "2.25"
+        },
+        {
+         "value": "Under 242",
+         "odd": "1.60"
+        },
+        {
+         "value": "Over 242.5",
+         "odd": "2.30"
+        },
+        {
+         "value": "Under 242.5",
+         "odd": "1.58"
+        },
+        {
+         "value": "Over 243",
+         "odd": "2.35"
+        },
+        {
+         "value": "Under 243",
+         "odd": "1.55"
+        },
+        {
+         "value": "Over 243.5",
+         "odd": "2.40"
+        },
+        {
+         "value": "Under 243.5",
+         "odd": "1.54"
+        },
+        {
+         "value": "Over 244",
+         "odd": "2.45"
+        },
+        {
+         "value": "Under 244",
+         "odd": "1.52"
+        },
+        {
+         "value": "Over 244.5",
+         "odd": "2.50"
+        },
+        {
+         "value": "Under 244.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Over 245",
+         "odd": "2.55"
+        },
+        {
+         "value": "Under 245",
+         "odd": "1.47"
+        },
+        {
+         "value": "Over 245.5",
+         "odd": "2.65"
+        },
+        {
+         "value": "Under 245.5",
+         "odd": "1.43"
+        },
+        {
+         "value": "Over 246",
+         "odd": "2.70"
+        },
+        {
+         "value": "Under 246",
+         "odd": "1.41"
+        },
+        {
+         "value": "Over 246.5",
+         "odd": "2.75"
+        },
+        {
+         "value": "Under 246.5",
+         "odd": "1.40"
+        },
+        {
+         "value": "Over 253.5",
+         "odd": "4.40"
+        },
+        {
+         "value": "Under 253.5",
+         "odd": "1.18"
+        },
+        {
+         "value": "Over 254.5",
+         "odd": "4.40"
+        },
+        {
+         "value": "Under 254.5",
+         "odd": "1.18"
+        },
+        {
+         "value": "Over 249.5",
+         "odd": "3.20"
+        },
+        {
+         "value": "Under 249.5",
+         "odd": "1.31"
+        },
+        {
+         "value": "Over 258.5",
+         "odd": "6.25"
+        },
+        {
+         "value": "Under 258.5",
+         "odd": "1.10"
+        },
+        {
+         "value": "Over 259.5",
+         "odd": "6.25"
+        },
+        {
+         "value": "Under 259.5",
+         "odd": "1.10"
+        },
+        {
+         "value": "Over 247.5",
+         "odd": "2.80"
+        },
+        {
+         "value": "Under 247.5",
+         "odd": "1.38"
+        },
+        {
+         "value": "Over 248.5",
+         "odd": "3.15"
+        },
+        {
+         "value": "Under 248.5",
+         "odd": "1.32"
+        },
+        {
+         "value": "Over 263.5",
+         "odd": "8.25"
+        },
+        {
+         "value": "Under 263.5",
+         "odd": "1.05"
+        },
+        {
+         "value": "Over 264.5",
+         "odd": "8.25"
+        },
+        {
+         "value": "Under 264.5",
+         "odd": "1.05"
+        },
+        {
+         "value": "Over 247",
+         "odd": "2.70"
+        },
+        {
+         "value": "Under 247",
+         "odd": "1.41"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "Betfair",
+     "bets": [
+      {
+       "id": 2,
+       "name": "Home/Away",
+       "values": [
+        {
+         "value": "Home",
+         "odd": "1.90"
+        },
+        {
+         "value": "Away",
+         "odd": "1.90"
+        }
+       ]
+      },
+      {
+       "id": 3,
+       "name": "Asian Handicap",
+       "values": [
+        {
+         "value": "Home -1.5",
+         "odd": "2.00"
+        },
+        {
+         "value": "Away -1.5",
+         "odd": "1.73"
+        },
+        {
+         "value": "Home +1.5",
+         "odd": "1.87"
+        },
+        {
+         "value": "Away +1.5",
+         "odd": "1.95"
+        },
+        {
+         "value": "Home -2.5",
+         "odd": "2.20"
+        },
+        {
+         "value": "Away -2.5",
+         "odd": "1.62"
+        },
+        {
+         "value": "Home +2.5",
+         "odd": "1.67"
+        },
+        {
+         "value": "Away +2.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Home -3.5",
+         "odd": "2.25"
+        },
+        {
+         "value": "Away -3.5",
+         "odd": "1.57"
+        },
+        {
+         "value": "Home -4.5",
+         "odd": "2.50"
+        },
+        {
+         "value": "Away -4.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Home -5.5",
+         "odd": "2.63"
+        },
+        {
+         "value": "Away -5.5",
+         "odd": "1.44"
+        },
+        {
+         "value": "Home +3.5",
+         "odd": "1.62"
+        },
+        {
+         "value": "Away +3.5",
+         "odd": "2.20"
+        },
+        {
+         "value": "Home +4.5",
+         "odd": "1.57"
+        },
+        {
+         "value": "Away +4.5",
+         "odd": "2.25"
+        },
+        {
+         "value": "Home +5.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Away +5.5",
+         "odd": "2.50"
+        },
+        {
+         "value": "Home -6.5",
+         "odd": "2.75"
+        },
+        {
+         "value": "Away -6.5",
+         "odd": "1.40"
+        },
+        {
+         "value": "Home -16.5",
+         "odd": "6.00"
+        },
+        {
+         "value": "Away -16.5",
+         "odd": "1.10"
+        },
+        {
+         "value": "Home -15.5",
+         "odd": "6.00"
+        },
+        {
+         "value": "Away -15.5",
+         "odd": "1.10"
+        },
+        {
+         "value": "Home -14.5",
+         "odd": "6.00"
+        },
+        {
+         "value": "Away -14.5",
+         "odd": "1.11"
+        },
+        {
+         "value": "Home -13.5",
+         "odd": "5.50"
+        },
+        {
+         "value": "Away -13.5",
+         "odd": "1.13"
+        },
+        {
+         "value": "Home -12.5",
+         "odd": "5.00"
+        },
+        {
+         "value": "Away -12.5",
+         "odd": "1.14"
+        },
+        {
+         "value": "Home -11.5",
+         "odd": "4.50"
+        },
+        {
+         "value": "Away -11.5",
+         "odd": "1.17"
+        },
+        {
+         "value": "Home -10.5",
+         "odd": "4.00"
+        },
+        {
+         "value": "Away -10.5",
+         "odd": "1.20"
+        },
+        {
+         "value": "Home -9.5",
+         "odd": "3.50"
+        },
+        {
+         "value": "Away -9.5",
+         "odd": "1.25"
+        },
+        {
+         "value": "Home -8.5",
+         "odd": "3.25"
+        },
+        {
+         "value": "Away -8.5",
+         "odd": "1.29"
+        },
+        {
+         "value": "Home -7.5",
+         "odd": "3.00"
+        },
+        {
+         "value": "Away -7.5",
+         "odd": "1.33"
+        },
+        {
+         "value": "Home +6.5",
+         "odd": "1.40"
+        },
+        {
+         "value": "Away +6.5",
+         "odd": "2.75"
+        },
+        {
+         "value": "Home +7.5",
+         "odd": "1.33"
+        },
+        {
+         "value": "Away +7.5",
+         "odd": "3.00"
+        },
+        {
+         "value": "Home +10.5",
+         "odd": "1.22"
+        },
+        {
+         "value": "Away +10.5",
+         "odd": "3.75"
+        },
+        {
+         "value": "Home +8.5",
+         "odd": "1.30"
+        },
+        {
+         "value": "Away +8.5",
+         "odd": "3.20"
+        },
+        {
+         "value": "Home +9.5",
+         "odd": "1.25"
+        },
+        {
+         "value": "Away +9.5",
+         "odd": "3.50"
+        },
+        {
+         "value": "Home +11.5",
+         "odd": "1.17"
+        },
+        {
+         "value": "Away +11.5",
+         "odd": "4.50"
+        },
+        {
+         "value": "Home +12.5",
+         "odd": "1.14"
+        },
+        {
+         "value": "Away +12.5",
+         "odd": "5.00"
+        },
+        {
+         "value": "Home +13.5",
+         "odd": "1.14"
+        },
+        {
+         "value": "Away +13.5",
+         "odd": "5.00"
+        },
+        {
+         "value": "Home +14.5",
+         "odd": "1.13"
+        },
+        {
+         "value": "Away +14.5",
+         "odd": "5.50"
+        },
+        {
+         "value": "Home +15.5",
+         "odd": "1.10"
+        },
+        {
+         "value": "Away +15.5",
+         "odd": "6.00"
+        },
+        {
+         "value": "Home +16.5",
+         "odd": "1.08"
+        },
+        {
+         "value": "Away +16.5",
+         "odd": "6.50"
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "name": "Over/Under",
+       "values": [
+        {
+         "value": "Over 216.5",
+         "odd": "1.08"
+        },
+        {
+         "value": "Under 216.5",
+         "odd": "7.30"
+        },
+        {
+         "value": "Over 217.5",
+         "odd": "1.10"
+        },
+        {
+         "value": "Under 217.5",
+         "odd": "6.80"
+        },
+        {
+         "value": "Over 218.5",
+         "odd": "1.11"
+        },
+        {
+         "value": "Under 218.5",
+         "odd": "6.20"
+        },
+        {
+         "value": "Over 219.5",
+         "odd": "1.13"
+        },
+        {
+         "value": "Under 219.5",
+         "odd": "5.60"
+        },
+        {
+         "value": "Over 220.5",
+         "odd": "1.15"
+        },
+        {
+         "value": "Under 220.5",
+         "odd": "5.30"
+        },
+        {
+         "value": "Over 221.5",
+         "odd": "1.17"
+        },
+        {
+         "value": "Under 221.5",
+         "odd": "4.90"
+        },
+        {
+         "value": "Over 222.5",
+         "odd": "1.19"
+        },
+        {
+         "value": "Under 222.5",
+         "odd": "4.50"
+        },
+        {
+         "value": "Over 223.5",
+         "odd": "1.23"
+        },
+        {
+         "value": "Under 223.5",
+         "odd": "4.10"
+        },
+        {
+         "value": "Over 224.5",
+         "odd": "1.25"
+        },
+        {
+         "value": "Under 224.5",
+         "odd": "3.85"
+        },
+        {
+         "value": "Over 225.5",
+         "odd": "1.28"
+        },
+        {
+         "value": "Under 225.5",
+         "odd": "3.60"
+        },
+        {
+         "value": "Over 226.5",
+         "odd": "1.31"
+        },
+        {
+         "value": "Under 226.5",
+         "odd": "3.35"
+        },
+        {
+         "value": "Over 227.5",
+         "odd": "1.34"
+        },
+        {
+         "value": "Under 227.5",
+         "odd": "3.20"
+        },
+        {
+         "value": "Over 228.5",
+         "odd": "1.38"
+        },
+        {
+         "value": "Under 228.5",
+         "odd": "3.00"
+        },
+        {
+         "value": "Over 229.5",
+         "odd": "1.40"
+        },
+        {
+         "value": "Under 229.5",
+         "odd": "2.90"
+        },
+        {
+         "value": "Over 230.5",
+         "odd": "1.44"
+        },
+        {
+         "value": "Under 230.5",
+         "odd": "2.74"
+        },
+        {
+         "value": "Over 231.5",
+         "odd": "1.51"
+        },
+        {
+         "value": "Under 231.5",
+         "odd": "2.58"
+        },
+        {
+         "value": "Over 232.5",
+         "odd": "1.54"
+        },
+        {
+         "value": "Under 232.5",
+         "odd": "2.48"
+        },
+        {
+         "value": "Over 233.5",
+         "odd": "1.57"
+        },
+        {
+         "value": "Under 233.5",
+         "odd": "2.40"
+        },
+        {
+         "value": "Over 234.5",
+         "odd": "1.61"
+        },
+        {
+         "value": "Under 234.5",
+         "odd": "2.32"
+        },
+        {
+         "value": "Over 235.5",
+         "odd": "1.68"
+        },
+        {
+         "value": "Under 235.5",
+         "odd": "2.18"
+        },
+        {
+         "value": "Over 236.5",
+         "odd": "1.76"
+        },
+        {
+         "value": "Under 236.5",
+         "odd": "2.08"
+        },
+        {
+         "value": "Over 237.5",
+         "odd": "1.83"
+        },
+        {
+         "value": "Under 237.5",
+         "odd": "1.98"
+        },
+        {
+         "value": "Over 238.5",
+         "odd": "1.91"
+        },
+        {
+         "value": "Under 238.5",
+         "odd": "1.91"
+        },
+        {
+         "value": "Over 239.5",
+         "odd": "1.98"
+        },
+        {
+         "value": "Under 239.5",
+         "odd": "1.83"
+        },
+        {
+         "value": "Over 240.5",
+         "odd": "2.06"
+        },
+        {
+         "value": "Under 240.5",
+         "odd": "1.77"
+        },
+        {
+         "value": "Over 241.5",
+         "odd": "2.16"
+        },
+        {
+         "value": "Under 241.5",
+         "odd": "1.70"
+        },
+        {
+         "value": "Over 242.5",
+         "odd": "2.26"
+        },
+        {
+         "value": "Under 242.5",
+         "odd": "1.64"
+        },
+        {
+         "value": "Over 243.5",
+         "odd": "2.34"
+        },
+        {
+         "value": "Under 243.5",
+         "odd": "1.60"
+        },
+        {
+         "value": "Over 244.5",
+         "odd": "2.44"
+        },
+        {
+         "value": "Under 244.5",
+         "odd": "1.56"
+        },
+        {
+         "value": "Over 245.5",
+         "odd": "2.56"
+        },
+        {
+         "value": "Under 245.5",
+         "odd": "1.51"
+        },
+        {
+         "value": "Over 246.5",
+         "odd": "2.62"
+        },
+        {
+         "value": "Under 246.5",
+         "odd": "1.49"
+        },
+        {
+         "value": "Over 253.5",
+         "odd": "3.80"
+        },
+        {
+         "value": "Under 253.5",
+         "odd": "1.26"
+        },
+        {
+         "value": "Over 254.5",
+         "odd": "4.00"
+        },
+        {
+         "value": "Under 254.5",
+         "odd": "1.23"
+        },
+        {
+         "value": "Over 262.5",
+         "odd": "7.30"
+        },
+        {
+         "value": "Under 262.5",
+         "odd": "1.08"
+        },
+        {
+         "value": "Over 249.5",
+         "odd": "3.05"
+        },
+        {
+         "value": "Under 249.5",
+         "odd": "1.36"
+        },
+        {
+         "value": "Over 252.5",
+         "odd": "3.65"
+        },
+        {
+         "value": "Under 252.5",
+         "odd": "1.27"
+        },
+        {
+         "value": "Over 256.5",
+         "odd": "4.70"
+        },
+        {
+         "value": "Under 256.5",
+         "odd": "1.18"
+        },
+        {
+         "value": "Over 258.5",
+         "odd": "5.40"
+        },
+        {
+         "value": "Under 258.5",
+         "odd": "1.14"
+        },
+        {
+         "value": "Over 251.5",
+         "odd": "3.40"
+        },
+        {
+         "value": "Under 251.5",
+         "odd": "1.30"
+        },
+        {
+         "value": "Over 255.5",
+         "odd": "4.30"
+        },
+        {
+         "value": "Under 255.5",
+         "odd": "1.20"
+        },
+        {
+         "value": "Over 260.5",
+         "odd": "6.40"
+        },
+        {
+         "value": "Under 260.5",
+         "odd": "1.11"
+        },
+        {
+         "value": "Over 257.5",
+         "odd": "4.90"
+        },
+        {
+         "value": "Under 257.5",
+         "odd": "1.17"
+        },
+        {
+         "value": "Over 250.5",
+         "odd": "3.20"
+        },
+        {
+         "value": "Under 250.5",
+         "odd": "1.34"
+        },
+        {
+         "value": "Over 259.5",
+         "odd": "5.80"
+        },
+        {
+         "value": "Under 259.5",
+         "odd": "1.13"
+        },
+        {
+         "value": "Over 247.5",
+         "odd": "2.78"
+        },
+        {
+         "value": "Under 247.5",
+         "odd": "1.43"
+        },
+        {
+         "value": "Over 248.5",
+         "odd": "2.90"
+        },
+        {
+         "value": "Under 248.5",
+         "odd": "1.40"
+        },
+        {
+         "value": "Over 261.5",
+         "odd": "6.80"
+        },
+        {
+         "value": "Under 261.5",
+         "odd": "1.10"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": 34,
+     "name": "BetVictor",
+     "bets": [
+      {
+       "id": 2,
+       "name": "Home/Away",
+       "values": [
+        {
+         "value": "Home",
+         "odd": "1.88"
+        },
+        {
+         "value": "Away",
+         "odd": "1.91"
+        }
+       ]
+      },
+      {
+       "id": 3,
+       "name": "Asian Handicap",
+       "values": [
+        {
+         "value": "Home -1.5",
+         "odd": "1.95"
+        },
+        {
+         "value": "Away -1.5",
+         "odd": "1.80"
+        },
+        {
+         "value": "Home +1.5",
+         "odd": "1.75"
+        },
+        {
+         "value": "Away +1.5",
+         "odd": "2.00"
+        },
+        {
+         "value": "Home -2.5",
+         "odd": "2.05"
+        },
+        {
+         "value": "Away -2.5",
+         "odd": "1.70"
+        },
+        {
+         "value": "Home +2.5",
+         "odd": "1.65"
+        },
+        {
+         "value": "Away +2.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Home -3.5",
+         "odd": "2.20"
+        },
+        {
+         "value": "Away -3.5",
+         "odd": "1.60"
+        },
+        {
+         "value": "Home -4.5",
+         "odd": "2.40"
+        },
+        {
+         "value": "Away -4.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Home -5.5",
+         "odd": "2.50"
+        },
+        {
+         "value": "Away -5.5",
+         "odd": "1.45"
+        },
+        {
+         "value": "Home +3.5",
+         "odd": "1.60"
+        },
+        {
+         "value": "Away +3.5",
+         "odd": "2.20"
+        },
+        {
+         "value": "Home -6.5",
+         "odd": "2.70"
+        },
+        {
+         "value": "Away -6.5",
+         "odd": "1.40"
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "name": "Over/Under",
+       "values": [
+        {
+         "value": "Over 233.5",
+         "odd": "1.50"
+        },
+        {
+         "value": "Under 233.5",
+         "odd": "2.40"
+        },
+        {
+         "value": "Over 234.5",
+         "odd": "1.60"
+        },
+        {
+         "value": "Under 234.5",
+         "odd": "2.20"
+        },
+        {
+         "value": "Over 235.5",
+         "odd": "1.65"
+        },
+        {
+         "value": "Under 235.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Over 236.5",
+         "odd": "1.70"
+        },
+        {
+         "value": "Under 236.5",
+         "odd": "2.05"
+        },
+        {
+         "value": "Over 237.5",
+         "odd": "1.80"
+        },
+        {
+         "value": "Under 237.5",
+         "odd": "1.95"
+        },
+        {
+         "value": "Over 238.5",
+         "odd": "1.90"
+        },
+        {
+         "value": "Under 238.5",
+         "odd": "1.90"
+        },
+        {
+         "value": "Over 239.5",
+         "odd": "1.95"
+        },
+        {
+         "value": "Under 239.5",
+         "odd": "1.80"
+        },
+        {
+         "value": "Over 240.5",
+         "odd": "2.05"
+        },
+        {
+         "value": "Under 240.5",
+         "odd": "1.70"
+        },
+        {
+         "value": "Over 241.5",
+         "odd": "2.10"
+        },
+        {
+         "value": "Under 241.5",
+         "odd": "1.65"
+        },
+        {
+         "value": "Over 242.5",
+         "odd": "2.20"
+        },
+        {
+         "value": "Under 242.5",
+         "odd": "1.60"
+        },
+        {
+         "value": "Over 243.5",
+         "odd": "2.25"
+        },
+        {
+         "value": "Under 243.5",
+         "odd": "1.55"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "Pinnacle",
+     "bets": [
+      {
+       "id": 2,
+       "name": "Home/Away",
+       "values": [
+        {
+         "value": "Home",
+         "odd": "1.97"
+        },
+        {
+         "value": "Away",
+         "odd": "1.92"
+        }
+       ]
+      },
+      {
+       "id": 3,
+       "name": "Asian Handicap",
+       "values": [
+        {
+         "value": "Home -1",
+         "odd": "2.04"
+        },
+        {
+         "value": "Away -1",
+         "odd": "1.84"
+        },
+        {
+         "value": "Home -3",
+         "odd": "2.35"
+        },
+        {
+         "value": "Away -3",
+         "odd": "1.65"
+        },
+        {
+         "value": "Home -2",
+         "odd": "2.17"
+        },
+        {
+         "value": "Away -2",
+         "odd": "1.74"
+        },
+        {
+         "value": "Home +1",
+         "odd": "1.93"
+        },
+        {
+         "value": "Away +1",
+         "odd": "1.95"
+        },
+        {
+         "value": "Home +2",
+         "odd": "1.81"
+        },
+        {
+         "value": "Away +2",
+         "odd": "2.08"
+        },
+        {
+         "value": "Home -1.5",
+         "odd": "2.09"
+        },
+        {
+         "value": "Away -1.5",
+         "odd": "1.80"
+        },
+        {
+         "value": "Home -4",
+         "odd": "2.45"
+        },
+        {
+         "value": "Away -4",
+         "odd": "1.60"
+        },
+        {
+         "value": "Home +3",
+         "odd": "1.69"
+        },
+        {
+         "value": "Away +3",
+         "odd": "2.25"
+        },
+        {
+         "value": "Home +1.5",
+         "odd": "1.88"
+        },
+        {
+         "value": "Away +1.5",
+         "odd": "2.00"
+        },
+        {
+         "value": "Home -2.5",
+         "odd": "2.26"
+        },
+        {
+         "value": "Away -2.5",
+         "odd": "1.69"
+        },
+        {
+         "value": "Home +2.5",
+         "odd": "1.75"
+        },
+        {
+         "value": "Away +2.5",
+         "odd": "2.17"
+        },
+        {
+         "value": "Home -3.5",
+         "odd": "2.35"
+        },
+        {
+         "value": "Away -3.5",
+         "odd": "1.64"
+        },
+        {
+         "value": "Home +3.5",
+         "odd": "1.65"
+        },
+        {
+         "value": "Away +3.5",
+         "odd": "2.34"
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "name": "Over/Under",
+       "values": [
+        {
+         "value": "Over 236",
+         "odd": "1.71"
+        },
+        {
+         "value": "Under 236",
+         "odd": "2.20"
+        },
+        {
+         "value": "Over 236.5",
+         "odd": "1.75"
+        },
+        {
+         "value": "Under 236.5",
+         "odd": "2.14"
+        },
+        {
+         "value": "Over 237",
+         "odd": "1.79"
+        },
+        {
+         "value": "Under 237",
+         "odd": "2.09"
+        },
+        {
+         "value": "Over 237.5",
+         "odd": "1.83"
+        },
+        {
+         "value": "Under 237.5",
+         "odd": "2.04"
+        },
+        {
+         "value": "Over 238",
+         "odd": "1.86"
+        },
+        {
+         "value": "Under 238",
+         "odd": "1.99"
+        },
+        {
+         "value": "Over 238.5",
+         "odd": "1.91"
+        },
+        {
+         "value": "Under 238.5",
+         "odd": "1.96"
+        },
+        {
+         "value": "Over 239",
+         "odd": "1.94"
+        },
+        {
+         "value": "Under 239",
+         "odd": "1.91"
+        },
+        {
+         "value": "Over 239.5",
+         "odd": "1.99"
+        },
+        {
+         "value": "Under 239.5",
+         "odd": "1.87"
+        },
+        {
+         "value": "Over 240",
+         "odd": "2.04"
+        },
+        {
+         "value": "Under 240",
+         "odd": "1.83"
+        },
+        {
+         "value": "Over 240.5",
+         "odd": "2.08"
+        },
+        {
+         "value": "Under 240.5",
+         "odd": "1.79"
+        },
+        {
+         "value": "Over 241",
+         "odd": "2.14"
+        },
+        {
+         "value": "Under 241",
+         "odd": "1.75"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "SBO",
+     "bets": [
+      {
+       "id": 2,
+       "name": "Home/Away",
+       "values": [
+        {
+         "value": "Home",
+         "odd": "1.96"
+        },
+        {
+         "value": "Away",
+         "odd": "1.88"
+        }
+       ]
+      },
+      {
+       "id": 3,
+       "name": "Asian Handicap",
+       "values": [
+        {
+         "value": "Home -2",
+         "odd": "2.04"
+        },
+        {
+         "value": "Away -2",
+         "odd": "1.78"
+        },
+        {
+         "value": "Home +1",
+         "odd": "1.91"
+        },
+        {
+         "value": "Away +1",
+         "odd": "1.91"
+        },
+        {
+         "value": "Home -1.5",
+         "odd": "1.96"
+        },
+        {
+         "value": "Away -1.5",
+         "odd": "1.86"
+        },
+        {
+         "value": "Home +1.5",
+         "odd": "1.85"
+        },
+        {
+         "value": "Away +1.5",
+         "odd": "1.97"
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "name": "Over/Under",
+       "values": [
+        {
+         "value": "Over 238",
+         "odd": "1.84"
+        },
+        {
+         "value": "Under 238",
+         "odd": "1.96"
+        },
+        {
+         "value": "Over 238.5",
+         "odd": "1.90"
+        },
+        {
+         "value": "Under 238.5",
+         "odd": "1.90"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,194 @@
+"""Фоновый процесс: python -m app.worker
+
+Каждую минуту:
+  • синхронизация расписания и счёта (раз в games_sync_interval_min, сегодня и завтра UTC);
+  • сборка экспрессов в моменты build_local_times (коэффициенты — только для кандидатов,
+    в пределах odds_budget_per_sport);
+  • повторная проверка событий за recheck_minutes до начала;
+  • расчёт результатов завершённых матчей.
+Состояние берётся из БД (sync_runs, версии отчётов), поэтому перезапуск не создаёт
+повторных отчётов и уведомлений.
+"""
+
+from __future__ import annotations
+
+import logging
+import signal
+import time
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select
+
+from app.config import Settings, get_settings
+from app.db import SessionLocal
+from app.models import Competition, ExpressReport, Match, SyncRun, utcnow
+from app.providers.api_sports import HOSTS, ApiSportsClient
+from app.services.express import build_expresses
+from app.services.lifecycle import notify_built, run_rechecks, settle
+from app.services.odds import fetch_match_odds, is_fresh, last_fetch_time
+from app.services.seed import seed_catalog
+from app.services.sync import known_remaining, sync_games_by_date
+
+logger = logging.getLogger("sportiq.worker")
+
+# Приоритет турниров при расходе квоты на коэффициенты (меньше — раньше)
+TOP_COMPETITIONS = [
+    "fb-uefa-champions-league", "fb-eng-premier-league", "fb-esp-la-liga", "fb-ita-serie-a", "fb-ger-bundesliga",
+    "fb-fra-ligue-1", "fb-rus-premier-league", "fb-uefa-europa-league", "hk-khl", "hk-nhl", "bk-nba",
+    "bk-euroleague-men", "vb-rus-superleague-men", "vb-ita-top-men", "vb-pol-top-men",
+]
+
+
+def _utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def make_clients(settings: Settings) -> dict[str, ApiSportsClient]:
+    if not settings.api_sports_key:
+        return {}
+    with SessionLocal() as db:
+        return {
+            sport: ApiSportsClient(sport, settings.api_sports_key, reserve=settings.api_sports_reserve,
+                                   initial_remaining=known_remaining(db, sport))
+            for sport in HOSTS
+        }
+
+
+def _last_run(db, kind: str, sport: str | None = None, **params: str) -> SyncRun | None:
+    stmt = select(SyncRun).where(SyncRun.kind == kind)
+    if sport:
+        stmt = stmt.where(SyncRun.sport == sport)
+    for key, value in params.items():
+        stmt = stmt.where(SyncRun.params[key].as_string() == value)
+    return db.scalar(stmt.order_by(SyncRun.id.desc()).limit(1))
+
+
+def sync_if_due(clients: dict[str, ApiSportsClient], settings: Settings, now: datetime) -> None:
+    with SessionLocal() as db:
+        for sport, client in clients.items():
+            last = _last_run(db, "games_by_date", sport)
+            if last and now - _utc(last.started_at) < timedelta(minutes=settings.games_sync_interval_min):
+                continue
+            for day in (now.date(), (now + timedelta(days=1)).date()):
+                sync_games_by_date(db, client, day, settings.timezone_default)
+
+
+def _priority(comp_id: str, kind: str | None) -> int:
+    if comp_id in TOP_COMPETITIONS:
+        return TOP_COMPETITIONS.index(comp_id)
+    return 100 + (0 if kind in ("league", "international_club") else 1)
+
+
+def fetch_candidate_odds(clients: dict[str, ApiSportsClient], settings: Settings, local_date: str, now: datetime) -> int:
+    """Коэффициенты для ближайших матчей дня, подходящих по времени, в пределах бюджета."""
+    earliest = now + timedelta(hours=settings.express_min_lead_hours)
+    fetched = 0
+    with SessionLocal() as db:
+        kinds = dict(db.execute(select(Competition.id, Competition.kind)).all())
+        for sport, client in clients.items():
+            matches = [
+                m for m in db.scalars(select(Match).where(Match.date == local_date, Match.sport == sport,
+                                                          Match.is_demo.is_(False), Match.status == "upcoming"))
+                if _utc(m.start_time) >= earliest
+            ]
+            matches.sort(key=lambda m: (_priority(m.competition_id, kinds.get(m.competition_id)), m.start_time))
+            budget = settings.odds_budget_per_sport
+            for match in matches:
+                if budget <= 0:
+                    break
+                if is_fresh(last_fetch_time(db, match.id), now, timedelta(hours=3)):
+                    continue
+                run = fetch_match_odds(db, client, match)
+                budget -= run.requests_made
+                fetched += 1
+                if run.status == "skipped":  # квота в резерве — дальше не тратим
+                    break
+    return fetched
+
+
+def build_if_due(clients: dict[str, ApiSportsClient], settings: Settings, now: datetime) -> None:
+    tz = ZoneInfo(settings.timezone_default)
+    local_now = now.astimezone(tz)
+    local_date = local_now.date().isoformat()
+    for slot in settings.build_local_times:
+        hh, mm = (int(x) for x in slot.split(":"))
+        if (local_now.hour, local_now.minute) < (hh, mm):
+            continue
+        with SessionLocal() as db:
+            if _last_run(db, "build", date=local_date, slot=slot):
+                continue
+            run = SyncRun(provider="sportiq", sport="all", kind="build", params={"date": local_date, "slot": slot})
+            db.add(run)
+            existing = db.scalar(
+                select(func.count()).select_from(ExpressReport)
+                .where(ExpressReport.date == local_date, ExpressReport.is_demo.is_(False))
+            ) or 0
+            if existing >= settings.express_max_per_day:
+                # Места заняты — квоту на коэффициенты не тратим
+                run.status, run.finished_at, run.error = "skipped", utcnow(), "Экспрессы на дату уже собраны"
+                db.commit()
+                continue
+            db.commit()
+        fetched = fetch_candidate_odds(clients, settings, local_date, now)
+        with SessionLocal() as db:
+            reports = build_expresses(db, settings, local_date, now)
+            notify_built(db, settings, reports)
+            run = db.get(SyncRun, run.id)
+            run.status, run.finished_at = "ok", utcnow()
+            run.items_received, run.items_saved = fetched, len(reports)
+            run.details = {"reports": [r.id for r in reports]}
+            db.commit()
+        logger.info("build %s %s: коэффициенты для %s матчей, экспрессов %s", local_date, slot, fetched, len(reports))
+
+
+def tick(settings: Settings, now: datetime | None = None) -> None:
+    now = now or utcnow()
+    clients = make_clients(settings)
+    try:
+        for step, fn in (("sync", sync_if_due), ("build", build_if_due)):
+            try:
+                fn(clients, settings, now)
+            except Exception:  # noqa: BLE001 — один сбой не останавливает остальные шаги
+                logger.exception("Шаг %s завершился ошибкой", step)
+        with SessionLocal() as db:
+            try:
+                run_rechecks(db, clients, settings, now)
+            except Exception:  # noqa: BLE001
+                logger.exception("Шаг recheck завершился ошибкой")
+                db.rollback()
+            try:
+                settle(db, settings)
+            except Exception:  # noqa: BLE001
+                logger.exception("Шаг settle завершился ошибкой")
+                db.rollback()
+    finally:
+        for client in clients.values():
+            client.close()
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    settings = get_settings()
+    if not settings.api_sports_key:
+        raise SystemExit("API_SPORTS_KEY не задан")
+    with SessionLocal() as db:
+        seed_catalog(db)
+    stop = False
+
+    def _stop(*_: object) -> None:
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGINT, _stop)
+    signal.signal(signal.SIGTERM, _stop)
+    logger.info("worker запущен; сборка в %s (%s)", ", ".join(settings.build_local_times), settings.timezone_default)
+    while not stop:
+        started = time.monotonic()
+        tick(settings)
+        time.sleep(max(1.0, 60 - (time.monotonic() - started)))
+
+
+if __name__ == "__main__":
+    main()

@@ -65,7 +65,9 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   theme: 'system',
   useTelegramTheme: true,
   dataMode: 'demo',
-  apiBaseUrl: 'http://localhost:8000',
+  apiBaseUrl:
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
+    'http://localhost:8000',
 };
 
 function almatyIso(dateStr: string, hhmm: string): string {
