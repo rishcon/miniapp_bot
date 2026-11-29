@@ -347,6 +347,8 @@ def enrich_upcoming(db: Session, clients: dict[str, ApiSportsClient], geo: OpenM
     legs = express_match_ids(db)
     done = 0
     for m in db.scalars(select(Match).where(Match.is_demo.is_(False), Match.status == "upcoming")):
+        if m.sport == "tennis":
+            continue  # теннис обогащается отдельным сервисом tennis_sync
         if not (now <= _utc(m.start_time) <= now + horizon):
             continue
         in_express = m.id in legs

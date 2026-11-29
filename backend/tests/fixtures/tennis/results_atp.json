@@ -1,0 +1,239 @@
+{
+  "data": [
+    {
+      "id": "67772634",
+      "matchId": "67772634",
+      "date": "2026-11-28T23:35:00.000Z",
+      "roundId": 10,
+      "player1Id": 78284,
+      "player2Id": 110769,
+      "tournamentId": 22322,
+      "match_winner": 78284,
+      "result": "7-6(4) 4-1 ret.",
+      "result_type": "retired",
+      "best_of": null,
+      "odd1": "1.51",
+      "odd2": "2.35",
+      "player1": {
+        "id": 78284,
+        "name": "Timo Legout",
+        "countryAcr": "FRA"
+      },
+      "player2": {
+        "id": 110769,
+        "name": "Luis Queiroz Miguel",
+        "countryAcr": "BRA"
+      },
+      "tournament": {
+        "id": 22322,
+        "name": "San Salvador Challenger",
+        "uniqueName": "San Salvador Challenger",
+        "previousEditionId": null,
+        "courtId": 1,
+        "date": "2026-11-23T00:00:00.000Z",
+        "rankId": 1,
+        "countryAcr": "ESA",
+        "court": null,
+        "rank": null,
+        "country": null
+      },
+      "oddsAvailable": true,
+      "links": {
+        "odds": "/tennis/v2/matches/78284-110769-22322-10/odds?type=atp&source=game",
+        "match": "/tennis/v2/matches/78284-110769-22322-10?type=atp&source=game",
+        "stats": "/tennis/v2/matches/78284-110769-22322-10/stats?type=atp&source=game",
+        "pointByPoint": "/tennis/v2/extend/api/event/data/point-by-point/Timo%20Legout/Luis%20Queiroz%20Miguel?date_only=2026-11-28"
+      },
+      "matchKey": "78284-110769-22322-10"
+    },
+    {
+      "id": "66358484",
+      "matchId": "66358484",
+      "date": "2026-11-28T20:10:00.000Z",
+      "roundId": 10,
+      "player1Id": 92059,
+      "player2Id": 105210,
+      "tournamentId": 22322,
+      "match_winner": 92059,
+      "result": "7-6(5) 6-7(3) 6-4",
+      "result_type": "completed",
+      "best_of": "3",
+      "odd1": "1.69",
+      "odd2": "2.02",
+      "player1": {
+        "id": 92059,
+        "name": "Luis Carlos Alvarez Valdes",
+        "countryAcr": "MEX"
+      },
+      "player2": {
+        "id": 105210,
+        "name": "Lucas Andrade Da Silva",
+        "countryAcr": "BRA"
+      },
+      "tournament": {
+        "id": 22322,
+        "name": "San Salvador Challenger",
+        "uniqueName": "San Salvador Challenger",
+        "previousEditionId": null,
+        "courtId": 1,
+        "date": "2026-11-23T00:00:00.000Z",
+        "rankId": 1,
+        "countryAcr": "ESA",
+        "court": null,
+        "rank": null,
+        "country": null
+      },
+      "oddsAvailable": true,
+      "links": {
+        "odds": "/tennis/v2/matches/92059-105210-22322-10/odds?type=atp&source=game",
+        "match": "/tennis/v2/matches/92059-105210-22322-10?type=atp&source=game",
+        "stats": "/tennis/v2/matches/92059-105210-22322-10/stats?type=atp&source=game",
+        "pointByPoint": "/tennis/v2/extend/api/event/data/point-by-point/Luis%20Carlos%20Alvarez%20Valdes/Lucas%20Andrade%20Da%20Silva?date_only=2026-11-28"
+      },
+      "matchKey": "92059-105210-22322-10"
+    },
+    {
+      "id": "73428932",
+      "matchId": "73428932",
+      "date": "2026-11-28T20:05:00.000Z",
+      "roundId": 10,
+      "player1Id": 32811,
+      "player2Id": 109290,
+      "tournamentId": 22279,
+      "match_winner": 32811,
+      "result": "6-2 6-3",
+      "result_type": "completed",
+      "best_of": "3",
+      "odd1": "1.533",
+      "odd2": "2.24",
+      "player1": {
+        "id": 32811,
+        "name": "Ignacio Monzon",
+        "countryAcr": "ARG"
+      },
+      "player2": {
+        "id": 109290,
+        "name": "Victor Hugo Remondy Pagotto",
+        "countryAcr": "BRA"
+      },
+      "tournament": {
+        "id": 22279,
+        "name": "M15 Santa Cruz",
+        "uniqueName": "M15 Santa Cruz 2",
+        "previousEditionId": 22273,
+        "courtId": 2,
+        "date": "2026-11-23T00:00:00.000Z",
+        "rankId": 0,
+        "countryAcr": "BOL",
+        "court": null,
+        "rank": null,
+        "country": null
+      },
+      "oddsAvailable": true,
+      "links": {
+        "odds": "/tennis/v2/matches/32811-109290-22279-10/odds?type=atp&source=game",
+        "match": "/tennis/v2/matches/32811-109290-22279-10?type=atp&source=game",
+        "stats": "/tennis/v2/matches/32811-109290-22279-10/stats?type=atp&source=game",
+        "pointByPoint": "/tennis/v2/extend/api/event/data/point-by-point/Ignacio%20Monzon/Victor%20Hugo%20Remondy%20Pagotto?date_only=2026-11-28"
+      },
+      "matchKey": "32811-109290-22279-10"
+    },
+    {
+      "id": "73428939",
+      "matchId": "73428939",
+      "date": "2026-11-28T20:02:00.000Z",
+      "roundId": 10,
+      "player1Id": 27205,
+      "player2Id": 116098,
+      "tournamentId": 22279,
+      "match_winner": 27205,
+      "result": "6-3 6-4",
+      "result_type": "completed",
+      "best_of": "3",
+      "odd1": "1.054",
+      "odd2": "6.65",
+      "player1": {
+        "id": 27205,
+        "name": "Murkel Dellien",
+        "countryAcr": "BOL"
+      },
+      "player2": {
+        "id": 116098,
+        "name": "Lautaro Rocha",
+        "countryAcr": "ARG"
+      },
+      "tournament": {
+        "id": 22279,
+        "name": "M15 Santa Cruz",
+        "uniqueName": "M15 Santa Cruz 2",
+        "previousEditionId": 22273,
+        "courtId": 2,
+        "date": "2026-11-23T00:00:00.000Z",
+        "rankId": 0,
+        "countryAcr": "BOL",
+        "court": null,
+        "rank": null,
+        "country": null
+      },
+      "oddsAvailable": true,
+      "links": {
+        "odds": "/tennis/v2/matches/27205-116098-22279-10/odds?type=atp&source=game",
+        "match": "/tennis/v2/matches/27205-116098-22279-10?type=atp&source=game",
+        "stats": "/tennis/v2/matches/27205-116098-22279-10/stats?type=atp&source=game",
+        "pointByPoint": "/tennis/v2/extend/api/event/data/point-by-point/Murkel%20Dellien/Lautaro%20Rocha?date_only=2026-11-28"
+      },
+      "matchKey": "27205-116098-22279-10"
+    },
+    {
+      "id": "60697079",
+      "matchId": "60697079",
+      "date": "2026-11-28T19:05:00.000Z",
+      "roundId": 10,
+      "player1Id": 86275,
+      "player2Id": 44217,
+      "tournamentId": 22210,
+      "match_winner": 86275,
+      "result": "6-3 6-3",
+      "result_type": "completed",
+      "best_of": "3",
+      "odd1": "1.83",
+      "odd2": "1.85",
+      "player1": {
+        "id": 86275,
+        "name": "Juan Manuel La Serna",
+        "countryAcr": "ARG"
+      },
+      "player2": {
+        "id": 44217,
+        "name": "Eduardo Ribeiro",
+        "countryAcr": "BRA"
+      },
+      "tournament": {
+        "id": 22210,
+        "name": "Florianopolis Challenger",
+        "uniqueName": "Florianopolis Challenger",
+        "previousEditionId": 21190,
+        "courtId": 2,
+        "date": "2026-11-23T00:00:00.000Z",
+        "rankId": 1,
+        "countryAcr": "BRA",
+        "court": null,
+        "rank": null,
+        "country": null
+      },
+      "oddsAvailable": true,
+      "links": {
+        "odds": "/tennis/v2/matches/86275-44217-22210-10/odds?type=atp&source=game",
+        "match": "/tennis/v2/matches/86275-44217-22210-10?type=atp&source=game",
+        "stats": "/tennis/v2/matches/86275-44217-22210-10/stats?type=atp&source=game",
+        "pointByPoint": "/tennis/v2/extend/api/event/data/point-by-point/Juan%20Manuel%20La%20Serna/Eduardo%20Ribeiro?date_only=2026-11-28"
+      },
+      "matchKey": "86275-44217-22210-10"
+    }
+  ],
+  "page": 1,
+  "pageNo": 1,
+  "pageSize": 5,
+  "limit": 5,
+  "hasNextPage": true
+}

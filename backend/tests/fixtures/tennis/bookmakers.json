@@ -1,0 +1,45 @@
+{
+  "success": true,
+  "results": [
+    {
+      "name": "Bet365",
+      "id": 1
+    },
+    {
+      "name": "MelBet",
+      "id": 18
+    },
+    {
+      "name": "DraftKings",
+      "id": 11
+    },
+    {
+      "name": "FonBet",
+      "id": 13
+    },
+    {
+      "name": "BWin",
+      "id": 4
+    },
+    {
+      "name": "10Bet",
+      "id": 2
+    },
+    {
+      "name": "BetFair",
+      "id": 5
+    },
+    {
+      "name": "VBet",
+      "id": 15
+    },
+    {
+      "name": "Pinnacle",
+      "id": 19
+    },
+    {
+      "name": "Marathonbet",
+      "id": 20
+    }
+  ]
+}

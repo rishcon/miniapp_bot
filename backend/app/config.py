@@ -48,6 +48,15 @@ class Settings(BaseSettings):
     # Сколько запросов оставлять в резерве, не расходуя на синхронизацию
     api_sports_reserve: int = 10
 
+    # Поставщик теннисных данных (docs.tennis-api.com / RapidAPI, FREE: 50 запросов/сутки)
+    tennis_api_key: str = ""
+    tennis_api_host: str = "tennis-api-atp-wta-itf.p.rapidapi.com"
+    tennis_api_daily_limit: int = 50
+    tennis_api_reserve: int = 5
+    tennis_sync_interval_min: int = 360
+    tennis_rankings_ttl_hours: int = 24
+    tennis_profile_ttl_hours: int = 72
+
     # Экспрессы (правила заказчика, раздел 5 ТЗ) и отбор market-v1
     # Букмекеры, чьи коэффициенты показываются и идут в экспресс (по приоритету).
     # Olimpbet и Winline у API-Sports отсутствуют.

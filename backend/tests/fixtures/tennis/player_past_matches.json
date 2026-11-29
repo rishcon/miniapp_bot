@@ -1,0 +1,177 @@
+{
+  "data": [
+    {
+      "id": "53631277",
+      "matchId": "53631277",
+      "date": "2026-11-28T13:15:00.000Z",
+      "roundId": 14,
+      "player1Id": 68074,
+      "player2Id": 79065,
+      "tournamentId": 22329,
+      "match_winner": 68074,
+      "result": "6-2 6-1",
+      "result_type": "completed",
+      "best_of": "3",
+      "odd1": "1.002",
+      "odd2": "11.25",
+      "player1": {
+        "id": 68074,
+        "name": "Carlos Alcaraz",
+        "countryAcr": "ESP"
+      },
+      "player2": {
+        "id": 79065,
+        "name": "Arthur Fery",
+        "countryAcr": "GBR"
+      },
+      "tournament": {
+        "id": 22329,
+        "name": "Davis Cup, World Group, SF, GBR-ESP",
+        "uniqueName": "Davis Cup, World Group, SF, GBR-ESP",
+        "previousEditionId": null,
+        "courtId": 3,
+        "date": "2026-11-23T00:00:00.000Z",
+        "rankId": 5,
+        "countryAcr": "ITA",
+        "court": {
+          "id": 3,
+          "name": "I.hard"
+        },
+        "rank": {
+          "id": 5,
+          "name": "Davis/Fed Cup"
+        },
+        "country": null
+      },
+      "round": {
+        "id": 14,
+        "name": "Rubber 2"
+      },
+      "oddsAvailable": true,
+      "links": {
+        "odds": "/tennis/v2/matches/68074-79065-22329-14/odds?type=atp&source=game",
+        "match": "/tennis/v2/matches/68074-79065-22329-14?type=atp&source=game",
+        "stats": "/tennis/v2/matches/68074-79065-22329-14/stats?type=atp&source=game",
+        "pointByPoint": "/tennis/v2/extend/api/event/data/point-by-point/Carlos%20Alcaraz/Arthur%20Fery?date_only=2026-11-28"
+      },
+      "matchKey": "68074-79065-22329-14"
+    },
+    {
+      "id": "1246461",
+      "matchId": "1246461",
+      "date": "2026-11-22T00:00:00.000Z",
+      "roundId": 12,
+      "player1Id": 68074,
+      "player2Id": 24008,
+      "tournamentId": 21364,
+      "match_winner": 68074,
+      "result": "6-2 7-6",
+      "result_type": "completed",
+      "best_of": "3",
+      "odd1": "1.42",
+      "odd2": "2.89",
+      "player1": {
+        "id": 68074,
+        "name": "Carlos Alcaraz",
+        "countryAcr": "ESP"
+      },
+      "player2": {
+        "id": 24008,
+        "name": "Alexander Zverev",
+        "countryAcr": "GER"
+      },
+      "tournament": {
+        "id": 21364,
+        "name": "Nitto ATP Finals - Turin",
+        "uniqueName": "Nitto ATP Finals - Turin",
+        "previousEditionId": 20375,
+        "courtId": 3,
+        "date": "2026-11-16T00:00:00.000Z",
+        "rankId": 7,
+        "countryAcr": "ITA",
+        "court": {
+          "id": 3,
+          "name": "I.hard"
+        },
+        "rank": {
+          "id": 7,
+          "name": "Tour finals"
+        },
+        "country": null
+      },
+      "round": {
+        "id": 12,
+        "name": "Final"
+      },
+      "oddsAvailable": true,
+      "links": {
+        "odds": "/tennis/v2/matches/68074-24008-21364-12/odds?type=atp&source=game",
+        "match": "/tennis/v2/matches/68074-24008-21364-12?type=atp&source=game",
+        "stats": "/tennis/v2/matches/68074-24008-21364-12/stats?type=atp&source=game",
+        "pointByPoint": "/tennis/v2/extend/api/event/data/point-by-point/Carlos%20Alcaraz/Alexander%20Zverev?date_only=2026-11-22"
+      },
+      "matchKey": "68074-24008-21364-12"
+    },
+    {
+      "id": "1246478",
+      "matchId": "1246478",
+      "date": "2026-11-21T00:00:00.000Z",
+      "roundId": 10,
+      "player1Id": 68074,
+      "player2Id": 87562,
+      "tournamentId": 21364,
+      "match_winner": 68074,
+      "result": "3-6 6-3 7-6(1)",
+      "result_type": "completed",
+      "best_of": "3",
+      "odd1": "1.41",
+      "odd2": "2.94",
+      "player1": {
+        "id": 68074,
+        "name": "Carlos Alcaraz",
+        "countryAcr": "ESP"
+      },
+      "player2": {
+        "id": 87562,
+        "name": "Ben Shelton",
+        "countryAcr": "USA"
+      },
+      "tournament": {
+        "id": 21364,
+        "name": "Nitto ATP Finals - Turin",
+        "uniqueName": "Nitto ATP Finals - Turin",
+        "previousEditionId": 20375,
+        "courtId": 3,
+        "date": "2026-11-16T00:00:00.000Z",
+        "rankId": 7,
+        "countryAcr": "ITA",
+        "court": {
+          "id": 3,
+          "name": "I.hard"
+        },
+        "rank": {
+          "id": 7,
+          "name": "Tour finals"
+        },
+        "country": null
+      },
+      "round": {
+        "id": 10,
+        "name": "1/2"
+      },
+      "oddsAvailable": true,
+      "links": {
+        "odds": "/tennis/v2/matches/68074-87562-21364-10/odds?type=atp&source=game",
+        "match": "/tennis/v2/matches/68074-87562-21364-10?type=atp&source=game",
+        "stats": "/tennis/v2/matches/68074-87562-21364-10/stats?type=atp&source=game",
+        "pointByPoint": "/tennis/v2/extend/api/event/data/point-by-point/Carlos%20Alcaraz/Ben%20Shelton?date_only=2026-11-21"
+      },
+      "matchKey": "68074-87562-21364-10"
+    }
+  ],
+  "hasNextPage": true,
+  "page": 1,
+  "pageNo": 1,
+  "pageSize": 3,
+  "limit": 3
+}

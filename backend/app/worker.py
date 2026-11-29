@@ -56,6 +56,24 @@ def make_clients(settings: Settings) -> dict[str, ApiSportsClient]:
         }
 
 
+def make_tennis_client(settings: Settings):
+    if not settings.tennis_api_key:
+        return None
+    from app.providers.tennis import TennisApiClient
+    from app.services.tennis_sync import known_tennis_remaining, record_tennis_quota_checkpoint
+
+    with SessionLocal() as db:
+        remaining = known_tennis_remaining(db)
+    return TennisApiClient(
+        settings.tennis_api_key,
+        host=settings.tennis_api_host,
+        daily_limit=settings.tennis_api_daily_limit,
+        reserve=settings.tennis_api_reserve,
+        initial_remaining=remaining,
+        on_quota_update=record_tennis_quota_checkpoint,
+    )
+
+
 def _last_run(db, kind: str, sport: str | None = None, **params: str) -> SyncRun | None:
     stmt = select(SyncRun).where(SyncRun.kind == kind)
     if sport:
@@ -193,15 +211,45 @@ def enrich_step(clients: dict[str, ApiSportsClient], now: datetime) -> None:
         enrich_upcoming(db, clients, geo, now)
 
 
+def tennis_step(tennis_client, settings: Settings, now: datetime) -> None:  # noqa: ANN001
+    """Синхронизация расписания, результатов, рейтингов и контекста тенниса."""
+    if tennis_client is None:
+        return
+    from app.services.tennis_sync import (
+        enrich_tennis_upcoming,
+        sync_tennis_rankings,
+        sync_tennis_results,
+        sync_tennis_upcoming,
+    )
+
+    if _due("tennis_sync_cycle", settings.tennis_sync_interval_min, now):
+        with SessionLocal() as db:
+            sync_tennis_upcoming(db, tennis_client, settings)
+    if _due("tennis_results_cycle", 24 * 60, now):
+        with SessionLocal() as db:
+            sync_tennis_results(db, tennis_client, (now - timedelta(days=1)).date(), settings.timezone_default)
+    if _due("tennis_rankings_cycle", settings.tennis_rankings_ttl_hours * 60, now):
+        with SessionLocal() as db:
+            sync_tennis_rankings(db, tennis_client, settings)
+    if _due("tennis_enrich_cycle", 60, now):
+        with SessionLocal() as db:
+            enrich_tennis_upcoming(db, tennis_client, settings, now, max_remote_matches=4)
+
+
 def tick(settings: Settings, now: datetime | None = None) -> None:
     now = now or utcnow()
     clients = make_clients(settings)
+    tennis_client = make_tennis_client(settings)
     try:
         for step, fn in (("sync", sync_if_due), ("build", build_if_due)):
             try:
                 fn(clients, settings, now)
             except Exception:  # noqa: BLE001 — один сбой не останавливает остальные шаги
                 logger.exception("Шаг %s завершился ошибкой", step)
+        try:
+            tennis_step(tennis_client, settings, now)
+        except Exception:  # noqa: BLE001
+            logger.exception("Шаг tennis завершился ошибкой")
         try:
             context_step(settings, now)
         except Exception:  # noqa: BLE001
@@ -230,14 +278,16 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
     finally:
         for client in clients.values():
             client.close()
+        if tennis_client is not None:
+            tennis_client.close()
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     settings = get_settings()
-    if not settings.api_sports_key:
-        raise SystemExit("API_SPORTS_KEY не задан")
+    if not settings.api_sports_key and not settings.tennis_api_key:
+        raise SystemExit("Не заданы ни API_SPORTS_KEY, ни TENNIS_API_KEY")
     with SessionLocal() as db:
         seed_catalog(db)
     stop = False

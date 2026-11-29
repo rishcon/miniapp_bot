@@ -74,9 +74,21 @@ def _unavailable(reason: str) -> dict[str, Any]:
 
 def update_match_weather(db: Session, client: OpenMeteoClient, match: Match, tz: str = "Asia/Almaty") -> WeatherSnapshot | None:
     payload = dict(match.payload)
+    if match.sport == "tennis" and payload.get("isIndoor"):
+        surf = payload.get("surfaceLabel") or payload.get("surface") or "крытый корт"
+        payload["weather"] = {
+            "applicable": False,
+            "noteIfNotApplicable": f"Крытый корт ({surf}) — погодные условия не влияют.",
+            "surfaceCondition": surf,
+        }
+        match.payload = payload
+        db.commit()
+        return None
     city = (payload.get("city") or "").strip()
     if not city:
         payload["weather"] = _unavailable("у источника нет города проведения матча.")
+        if payload.get("surfaceLabel"):
+            payload["weather"]["surfaceCondition"] = payload["surfaceLabel"]
         match.payload = payload
         db.commit()
         return None
@@ -107,7 +119,10 @@ def update_match_weather(db: Session, client: OpenMeteoClient, match: Match, tz:
         weather_code=forecast.weather_code, fetched_at=fetched,
     )
     db.add(snap)
-    payload["weather"] = weather_block(forecast, place.name or city, fetched, country is not None, tz)
+    block = weather_block(forecast, place.name or city, fetched, country is not None, tz)
+    if match.sport == "tennis" and payload.get("surfaceLabel"):
+        block["surfaceCondition"] = payload["surfaceLabel"]
+    payload["weather"] = block
     match.payload = payload
     db.commit()
     return snap

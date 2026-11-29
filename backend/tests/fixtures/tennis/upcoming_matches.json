@@ -1,0 +1,559 @@
+{
+  "total": 552,
+  "matches": [
+    {
+      "id": 3141394,
+      "matchId": 3141394,
+      "liveMatchId": "63572-99691-22330-13",
+      "links": {
+        "match": "/tennis/v2/matches/3141394?type=atp&source=today",
+        "live": "/tennis/v2/matches/3141394/live?type=atp&source=today",
+        "momentum": "/tennis/v2/matches/3141394/momentum?type=atp&source=today"
+      },
+      "tournament": {
+        "id": 22330,
+        "name": "Davis Cup, World Group, F, ITA-ESP",
+        "uniqueName": "Davis Cup, World Group, F, ITA-ESP",
+        "previousEditionId": null,
+        "date": "2026-11-23T00:00:00.000Z",
+        "rankId": 5,
+        "country": "ITA",
+        "court": {
+          "name": "I.hard",
+          "id": 3
+        },
+        "rank": {
+          "id": 5,
+          "name": "Davis/Fed Cup"
+        },
+        "courtId": 3,
+        "countryDetails": {
+          "name": "Italy",
+          "acronym": "ITA"
+        }
+      },
+      "court": "I.hard",
+      "roundId": 13,
+      "rank": 5,
+      "date": "2026-11-29T14:15:00.000Z",
+      "type": "atp",
+      "odds": {
+        "id_b_o": null,
+        "bookmaker": null,
+        "id1_o": null,
+        "id2_o": null,
+        "total": null,
+        "k1": null,
+        "k2": null,
+        "ktb": null,
+        "ktm": null
+      },
+      "player1": {
+        "name": "Lorenzo Musetti",
+        "odd": "2.57",
+        "oddBookmaker": "Marathonbet",
+        "countryAcr": "ITA",
+        "seed": null,
+        "image": "/tennis/v2/ms-api/uploads/Photo/atp/63572.jpg",
+        "image_p_name": "/tennis/v2/ms-api/uploads/Photo/atp_name/lorenzo_musetti.jpg",
+        "id": 63572
+      },
+      "player2": {
+        "id": 99691,
+        "name": "Rafael Jodar",
+        "odd": "1.53",
+        "oddBookmaker": "Marathonbet",
+        "countryAcr": "ESP",
+        "seed": null,
+        "image": "/tennis/v2/ms-api/uploads/Photo/atp/99691.jpg",
+        "image_p_name": "/tennis/v2/ms-api/uploads/Photo/atp/99691.jpg"
+      },
+      "h2h": "0-2",
+      "h2hSummary": {
+        "matchCount": 2,
+        "player1Wins": 0,
+        "player2Wins": 2,
+        "scope": "main_tour"
+      },
+      "startTimeStatus": "scheduled",
+      "preMatchOdds": {
+        "player1": 2.57,
+        "player2": 1.53,
+        "updatedAt": null,
+        "bookmaker": "Marathonbet"
+      },
+      "predictionSummary": {
+        "available": true,
+        "source": "oddsImplied",
+        "predictedWinnerId": 99691,
+        "bookmakerOdds": {
+          "player1": 2.57,
+          "player2": 1.53,
+          "bookmaker": "Marathonbet"
+        },
+        "player1ImpliedProbability": 37.3,
+        "player2ImpliedProbability": 62.7,
+        "normalized": true
+      },
+      "modelPrediction": {
+        "available": false,
+        "error": "plan_restricted",
+        "message": "Upgrade Plan to see this",
+        "requiredPlan": "ULTRA",
+        "upgradeUrl": "https://rapidapi.com/jjrm365-kIFr3Nx_odV/api/tennis-api-atp-wta-itf"
+      },
+      "startTimeSource": "schedule",
+      "startTimeUpdatedAt": null,
+      "round": {
+        "id": 13,
+        "name": "Rubber 1"
+      },
+      "startTime": "2026-11-29T14:15:00.000Z"
+    },
+    {
+      "id": 3141395,
+      "matchId": 3141395,
+      "liveMatchId": "67546-68074-22330-14",
+      "links": {
+        "match": "/tennis/v2/matches/3141395?type=atp&source=today",
+        "live": "/tennis/v2/matches/3141395/live?type=atp&source=today",
+        "momentum": "/tennis/v2/matches/3141395/momentum?type=atp&source=today"
+      },
+      "tournament": {
+        "id": 22330,
+        "name": "Davis Cup, World Group, F, ITA-ESP",
+        "uniqueName": "Davis Cup, World Group, F, ITA-ESP",
+        "previousEditionId": null,
+        "date": "2026-11-23T00:00:00.000Z",
+        "rankId": 5,
+        "country": "ITA",
+        "court": {
+          "name": "I.hard",
+          "id": 3
+        },
+        "rank": {
+          "id": 5,
+          "name": "Davis/Fed Cup"
+        },
+        "courtId": 3,
+        "countryDetails": {
+          "name": "Italy",
+          "acronym": "ITA"
+        }
+      },
+      "court": "I.hard",
+      "roundId": 14,
+      "rank": 5,
+      "date": "2026-11-29T16:00:00.000Z",
+      "type": "atp",
+      "odds": {
+        "id_b_o": null,
+        "bookmaker": null,
+        "id1_o": null,
+        "id2_o": null,
+        "total": null,
+        "k1": null,
+        "k2": null,
+        "ktb": null,
+        "ktm": null
+      },
+      "player1": {
+        "name": "Flavio Cobolli",
+        "odd": "10.75",
+        "oddBookmaker": "Marathonbet",
+        "countryAcr": "ITA",
+        "seed": null,
+        "image": "/tennis/v2/ms-api/uploads/Photo/atp/67546.jpg",
+        "image_p_name": "/tennis/v2/ms-api/uploads/Photo/atp_name/flavio_cobolli.jpg",
+        "id": 67546
+      },
+      "player2": {
+        "id": 68074,
+        "name": "Carlos Alcaraz",
+        "odd": "1.055",
+        "oddBookmaker": "Marathonbet",
+        "countryAcr": "ESP",
+        "seed": null,
+        "image": "/tennis/v2/ms-api/uploads/Photo/atp/68074.jpg",
+        "image_p_name": "/tennis/v2/ms-api/uploads/Photo/atp_name/carlos_alcaraz.jpg"
+      },
+      "h2h": "0-2",
+      "h2hSummary": {
+        "matchCount": 2,
+        "player1Wins": 0,
+        "player2Wins": 2,
+        "scope": "main_tour"
+      },
+      "startTimeStatus": "scheduled",
+      "preMatchOdds": {
+        "player1": 10.75,
+        "player2": 1.055,
+        "updatedAt": null,
+        "bookmaker": "Marathonbet"
+      },
+      "predictionSummary": {
+        "available": true,
+        "source": "oddsImplied",
+        "predictedWinnerId": 68074,
+        "bookmakerOdds": {
+          "player1": 10.75,
+          "player2": 1.055,
+          "bookmaker": "Marathonbet"
+        },
+        "player1ImpliedProbability": 8.9,
+        "player2ImpliedProbability": 91.1,
+        "normalized": true
+      },
+      "modelPrediction": {
+        "available": false,
+        "error": "plan_restricted",
+        "message": "Upgrade Plan to see this",
+        "requiredPlan": "ULTRA",
+        "upgradeUrl": "https://rapidapi.com/jjrm365-kIFr3Nx_odV/api/tennis-api-atp-wta-itf"
+      },
+      "startTimeSource": "schedule",
+      "startTimeUpdatedAt": null,
+      "round": {
+        "id": 14,
+        "name": "Rubber 2"
+      },
+      "startTime": "2026-11-29T16:00:00.000Z"
+    },
+    {
+      "id": 3096509,
+      "matchId": 3096509,
+      "liveMatchId": "68094-36842-22217-1",
+      "links": {
+        "match": "/tennis/v2/matches/3096509?type=atp&source=today",
+        "live": "/tennis/v2/matches/3096509/live?type=atp&source=today",
+        "momentum": "/tennis/v2/matches/3096509/momentum?type=atp&source=today"
+      },
+      "tournament": {
+        "id": 22217,
+        "name": "Chisinau 2 Challenger",
+        "uniqueName": "Chisinau 2 Challenger",
+        "previousEditionId": 21671,
+        "date": "2026-11-30T00:00:00.000Z",
+        "rankId": 1,
+        "country": "MDA",
+        "court": {
+          "name": "I.hard",
+          "id": 3
+        },
+        "rank": {
+          "id": 1,
+          "name": "Challengers/ITF tournaments > $10K"
+        },
+        "courtId": 3,
+        "countryDetails": {
+          "name": "Moldova",
+          "acronym": "MDA"
+        }
+      },
+      "court": "I.hard",
+      "roundId": 1,
+      "rank": 1,
+      "date": "2026-11-29T11:30:00.000Z",
+      "type": "atp",
+      "odds": {
+        "id_b_o": 2,
+        "bookmaker": "Pinnacle",
+        "id1_o": 68094,
+        "id2_o": 36842,
+        "total": 2.5,
+        "k1": 2.96,
+        "k2": 1.39,
+        "ktb": 3.17,
+        "ktm": 1.348,
+        "totalUnit": "sets"
+      },
+      "player1": {
+        "name": "James Mackinlay",
+        "odd": "2.58",
+        "oddBookmaker": "Marathonbet",
+        "countryAcr": "GBR",
+        "seed": null,
+        "image": "/tennis/v2/ms-api/uploads/Photo/atp/68094.jpg",
+        "image_p_name": "/tennis/v2/ms-api/uploads/Photo/atp/68094.jpg",
+        "id": 68094
+      },
+      "player2": {
+        "id": 36842,
+        "name": "Ben Jones",
+        "odd": "1.43",
+        "oddBookmaker": "Marathonbet",
+        "countryAcr": "GBR",
+        "seed": null,
+        "image": "/tennis/v2/ms-api/uploads/Photo/atp/36842.jpg",
+        "image_p_name": "/tennis/v2/ms-api/uploads/Photo/atp/36842.jpg"
+      },
+      "h2h": "0-0",
+      "h2hSummary": {
+        "matchCount": 0,
+        "player1Wins": 0,
+        "player2Wins": 0,
+        "scope": "main_tour"
+      },
+      "startTimeStatus": "scheduled",
+      "preMatchOdds": {
+        "player1": 2.96,
+        "player2": 1.39,
+        "updatedAt": null,
+        "bookmaker": "Pinnacle"
+      },
+      "predictionSummary": {
+        "available": true,
+        "source": "oddsImplied",
+        "predictedWinnerId": 36842,
+        "bookmakerOdds": {
+          "player1": 2.96,
+          "player2": 1.39,
+          "bookmaker": "Pinnacle"
+        },
+        "player1ImpliedProbability": 32,
+        "player2ImpliedProbability": 68,
+        "normalized": true
+      },
+      "modelPrediction": {
+        "available": false,
+        "error": "plan_restricted",
+        "message": "Upgrade Plan to see this",
+        "requiredPlan": "ULTRA",
+        "upgradeUrl": "https://rapidapi.com/jjrm365-kIFr3Nx_odV/api/tennis-api-atp-wta-itf"
+      },
+      "startTimeSource": "live",
+      "startTimeUpdatedAt": null,
+      "round": {
+        "id": 1,
+        "name": "Q1"
+      },
+      "startTime": "2026-11-29T11:30:00.000Z"
+    },
+    {
+      "id": 3096517,
+      "matchId": 3096517,
+      "liveMatchId": "96819-22056-22217-1",
+      "links": {
+        "match": "/tennis/v2/matches/3096517?type=atp&source=today",
+        "live": "/tennis/v2/matches/3096517/live?type=atp&source=today",
+        "momentum": "/tennis/v2/matches/3096517/momentum?type=atp&source=today"
+      },
+      "tournament": {
+        "id": 22217,
+        "name": "Chisinau 2 Challenger",
+        "uniqueName": "Chisinau 2 Challenger",
+        "previousEditionId": 21671,
+        "date": "2026-11-30T00:00:00.000Z",
+        "rankId": 1,
+        "country": "MDA",
+        "court": {
+          "name": "I.hard",
+          "id": 3
+        },
+        "rank": {
+          "id": 1,
+          "name": "Challengers/ITF tournaments > $10K"
+        },
+        "courtId": 3,
+        "countryDetails": {
+          "name": "Moldova",
+          "acronym": "MDA"
+        }
+      },
+      "court": "I.hard",
+      "roundId": 1,
+      "rank": 1,
+      "date": "2026-11-29T11:30:00.000Z",
+      "type": "atp",
+      "odds": {
+        "id_b_o": 2,
+        "bookmaker": "Pinnacle",
+        "id1_o": 96819,
+        "id2_o": 22056,
+        "total": 2.5,
+        "k1": 1.423,
+        "k2": 2.82,
+        "ktb": 2.65,
+        "ktm": 1.473,
+        "totalUnit": "sets"
+      },
+      "player1": {
+        "name": "Robert Guna",
+        "odd": "1.35",
+        "oddBookmaker": "Marathonbet",
+        "countryAcr": "ROU",
+        "seed": null,
+        "image": "/tennis/v2/ms-api/uploads/Photo/atp/96819.jpg",
+        "image_p_name": "/tennis/v2/ms-api/uploads/Photo/atp/96819.jpg",
+        "id": 96819
+      },
+      "player2": {
+        "id": 22056,
+        "name": "Cem Ilkel",
+        "odd": "2.88",
+        "oddBookmaker": "Marathonbet",
+        "countryAcr": "TUR",
+        "seed": null,
+        "image": "/tennis/v2/ms-api/uploads/Photo/atp/22056.jpg",
+        "image_p_name": "/tennis/v2/ms-api/uploads/Photo/atp_name/cem_ilkel.jpg"
+      },
+      "h2h": "0-0",
+      "h2hSummary": {
+        "matchCount": 0,
+        "player1Wins": 0,
+        "player2Wins": 0,
+        "scope": "main_tour"
+      },
+      "startTimeStatus": "scheduled",
+      "preMatchOdds": {
+        "player1": 1.423,
+        "player2": 2.82,
+        "updatedAt": null,
+        "bookmaker": "Pinnacle"
+      },
+      "predictionSummary": {
+        "available": true,
+        "source": "oddsImplied",
+        "predictedWinnerId": 96819,
+        "bookmakerOdds": {
+          "player1": 1.423,
+          "player2": 2.82,
+          "bookmaker": "Pinnacle"
+        },
+        "player1ImpliedProbability": 66.5,
+        "player2ImpliedProbability": 33.5,
+        "normalized": true
+      },
+      "modelPrediction": {
+        "available": false,
+        "error": "plan_restricted",
+        "message": "Upgrade Plan to see this",
+        "requiredPlan": "ULTRA",
+        "upgradeUrl": "https://rapidapi.com/jjrm365-kIFr3Nx_odV/api/tennis-api-atp-wta-itf"
+      },
+      "startTimeSource": "live",
+      "startTimeUpdatedAt": null,
+      "round": {
+        "id": 1,
+        "name": "Q1"
+      },
+      "startTime": "2026-11-29T11:30:00.000Z"
+    },
+    {
+      "id": 3099125,
+      "matchId": 3099125,
+      "liveMatchId": "109942-119217-22220-1",
+      "links": {
+        "match": "/tennis/v2/matches/3099125?type=atp&source=today",
+        "live": "/tennis/v2/matches/3099125/live?type=atp&source=today",
+        "momentum": "/tennis/v2/matches/3099125/momentum?type=atp&source=today"
+      },
+      "tournament": {
+        "id": 22220,
+        "name": "Trnava Challenger",
+        "uniqueName": "Trnava Challenger",
+        "previousEditionId": null,
+        "date": "2026-11-30T00:00:00.000Z",
+        "rankId": 1,
+        "country": "SVK",
+        "court": {
+          "name": "I.hard",
+          "id": 3
+        },
+        "rank": {
+          "id": 1,
+          "name": "Challengers/ITF tournaments > $10K"
+        },
+        "courtId": 3,
+        "countryDetails": {
+          "name": "Slovakia",
+          "acronym": "SVK"
+        }
+      },
+      "court": "I.hard",
+      "roundId": 1,
+      "rank": 1,
+      "date": "2026-11-29T12:00:00.000Z",
+      "type": "atp",
+      "odds": {
+        "id_b_o": 2,
+        "bookmaker": "Pinnacle",
+        "id1_o": 109942,
+        "id2_o": 119217,
+        "total": 2.5,
+        "k1": 10.35,
+        "k2": 1.042,
+        "ktb": 6.64,
+        "ktm": 1.134,
+        "totalUnit": "sets"
+      },
+      "player1": {
+        "name": "Tomas Talajka",
+        "odd": "7.3",
+        "oddBookmaker": "Marathonbet",
+        "countryAcr": "SVK",
+        "seed": null,
+        "image": "/tennis/v2/ms-api/uploads/Photo/atp/09942.jpg",
+        "image_p_name": "/tennis/v2/ms-api/uploads/Photo/atp/09942.jpg",
+        "id": 109942
+      },
+      "player2": {
+        "id": 119217,
+        "name": "Michael Savano",
+        "odd": "1.053",
+        "oddBookmaker": "Marathonbet",
+        "countryAcr": "USA",
+        "seed": null,
+        "image": "/tennis/v2/ms-api/uploads/Photo/atp/19217.jpg",
+        "image_p_name": "/tennis/v2/ms-api/uploads/Photo/atp/19217.jpg"
+      },
+      "h2h": "0-0",
+      "h2hSummary": {
+        "matchCount": 0,
+        "player1Wins": 0,
+        "player2Wins": 0,
+        "scope": "main_tour"
+      },
+      "startTimeStatus": "scheduled",
+      "preMatchOdds": {
+        "player1": 10.35,
+        "player2": 1.042,
+        "updatedAt": null,
+        "bookmaker": "Pinnacle"
+      },
+      "predictionSummary": {
+        "available": true,
+        "source": "oddsImplied",
+        "predictedWinnerId": 119217,
+        "bookmakerOdds": {
+          "player1": 10.35,
+          "player2": 1.042,
+          "bookmaker": "Pinnacle"
+        },
+        "player1ImpliedProbability": 9.1,
+        "player2ImpliedProbability": 90.9,
+        "normalized": true
+      },
+      "modelPrediction": {
+        "available": false,
+        "error": "plan_restricted",
+        "message": "Upgrade Plan to see this",
+        "requiredPlan": "ULTRA",
+        "upgradeUrl": "https://rapidapi.com/jjrm365-kIFr3Nx_odV/api/tennis-api-atp-wta-itf"
+      },
+      "startTimeSource": "live",
+      "startTimeUpdatedAt": null,
+      "round": {
+        "id": 1,
+        "name": "Q1"
+      },
+      "startTime": "2026-11-29T12:00:00.000Z"
+    }
+  ],
+  "page": 1,
+  "pageNo": 1,
+  "pageSize": 5,
+  "limit": 5,
+  "hasNextPage": true,
+  "totalPages": 111
+}

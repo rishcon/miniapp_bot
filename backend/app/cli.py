@@ -41,6 +41,23 @@ def _client(sport: str) -> ApiSportsClient:
     return ApiSportsClient(sport, settings.api_sports_key, reserve=settings.api_sports_reserve, initial_remaining=remaining)
 
 
+def _tennis_client():
+    from app.providers.tennis import TennisApiClient
+    from app.services.tennis_sync import known_tennis_remaining, record_tennis_quota_checkpoint
+
+    settings = get_settings()
+    with SessionLocal() as db:
+        remaining = known_tennis_remaining(db)
+    return TennisApiClient(
+        settings.tennis_api_key,
+        host=settings.tennis_api_host,
+        daily_limit=settings.tennis_api_daily_limit,
+        reserve=settings.tennis_api_reserve,
+        initial_remaining=remaining,
+        on_quota_update=record_tennis_quota_checkpoint,
+    )
+
+
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -56,7 +73,7 @@ def main() -> None:
     cov.add_argument("--refresh", action="store_true", help="запросить /leagues (1 запрос на вид спорта)")
     sync = sub.add_parser("sync")
     sync.add_argument("--date", type=date.fromisoformat, default=None, help="дата UTC, по умолчанию сегодня")
-    sync.add_argument("--sport", choices=sorted(HOSTS), action="append")
+    sync.add_argument("--sport", choices=sorted([*HOSTS, "tennis"]), action="append")
     build = sub.add_parser("build")
     build.add_argument("--date", default=None, help="местная дата YYYY-MM-DD, по умолчанию сегодня")
     sub.add_parser("recheck")
@@ -68,6 +85,7 @@ def main() -> None:
     backfill.add_argument("--ahead", type=int, default=1)
     backfill.add_argument("--sport", choices=sorted(HOSTS), action="append")
     sub.add_parser("enrich")
+    sub.add_parser("tennis-rankings")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -91,6 +109,10 @@ def main() -> None:
                 else:
                     left = known_remaining(db, sport)
                     print(f"{sport:11} осталось {left if left is not None else 'неизвестно'} (по журналу за сутки UTC)")
+            from app.services.tennis_sync import known_tennis_remaining
+
+            t_left = known_tennis_remaining(db)
+            print(f"{'tennis':11} осталось {t_left if t_left is not None else 'неизвестно'} (tennis-api, журнал за сутки UTC)")
 
         elif args.command == "coverage":
             seed_catalog(db)
@@ -109,7 +131,26 @@ def main() -> None:
         elif args.command == "sync":
             seed_catalog(db)
             day = args.date or datetime.now(ZoneInfo("UTC")).date()
-            for sport in args.sport or sorted(HOSTS):
+            selected = args.sport or [*sorted(HOSTS), *(["tennis"] if settings.tennis_api_key else [])]
+            for sport in selected:
+                if sport == "tennis":
+                    from app.services.tennis_sync import sync_tennis_results, sync_tennis_upcoming
+
+                    try:
+                        with _tennis_client() as tc:
+                            if args.date and args.date < datetime.now(ZoneInfo("UTC")).date():
+                                run = sync_tennis_results(db, tc, day, settings.timezone_default)
+                            else:
+                                run = sync_tennis_upcoming(db, tc, settings)
+                    except ProviderError as exc:
+                        print(f"{sport:11} ошибка: {exc}")
+                        continue
+                    print(
+                        f"{sport:11} {run.status:8} получено {run.items_received}, сохранено {run.items_saved}, "
+                        f"запросов {run.requests_made}, остаток {run.quota_remaining}"
+                        + (f" — {run.error}" if run.error else "")
+                    )
+                    continue
                 try:
                     with _client(sport) as c:
                         run = sync_games_by_date(db, c, day)
@@ -195,13 +236,27 @@ def main() -> None:
         elif args.command == "enrich":
             from app.providers.open_meteo import OpenMeteoClient
             from app.services.match_context import enrich_upcoming
-            from app.worker import make_clients
+            from app.services.tennis_sync import enrich_tennis_upcoming
+            from app.worker import make_clients, make_tennis_client
 
             clients = make_clients(settings)
-            with OpenMeteoClient() as geo:
-                print(f"Обновлено карточек: {enrich_upcoming(db, clients, geo)}")
-            for c in clients.values():
-                c.close()
+            tc = make_tennis_client(settings)
+            try:
+                with OpenMeteoClient() as geo:
+                    count = enrich_upcoming(db, clients, geo)
+                    t_count = enrich_tennis_upcoming(db, tc, settings)
+                print(f"Обновлено карточек: {count} (API-Sports) + {t_count} (теннис)")
+            finally:
+                for c in clients.values():
+                    c.close()
+                if tc is not None:
+                    tc.close()
+
+        elif args.command == "tennis-rankings":
+            from app.services.tennis_sync import sync_tennis_rankings
+
+            with _tennis_client() as tc:
+                print(f"Обновлено записей рейтинга: {sync_tennis_rankings(db, tc, settings, force=True)}")
 
 
 def _print_ai_log(db) -> None:  # noqa: ANN001

@@ -365,3 +365,41 @@ class NotificationOutbox(Base):
     last_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TennisPlayerCache(Base):
+    """Кеш профилей, статистики по покрытиям и истории матчей теннисистов (вкл. пары и микст)."""
+
+    __tablename__ = "tennis_player_cache"
+    __table_args__ = (UniqueConstraint("tour", "external_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tour: Mapped[str] = mapped_column(String(10))  # atp | wta
+    external_id: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str] = mapped_column(String(200))
+    country_code: Mapped[str | None] = mapped_column(String(10))
+    profile: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    surface_summary: Mapped[list[Any] | None] = mapped_column(JSON)
+    recent_matches: Mapped[list[Any] | None] = mapped_column(JSON)
+    profile_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    history_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TennisRankingCache(Base):
+    """Кеш рейтингов ATP/WTA (одиночный, парный, гонка)."""
+
+    __tablename__ = "tennis_ranking_cache"
+    __table_args__ = (UniqueConstraint("tour", "group", "race", "player_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tour: Mapped[str] = mapped_column(String(10), index=True)
+    group: Mapped[str] = mapped_column(String(20))  # singles | doubles
+    race: Mapped[bool] = mapped_column(Boolean, default=False)
+    position: Mapped[int] = mapped_column(Integer, index=True)
+    points: Mapped[int] = mapped_column(Integer)
+    player_id: Mapped[str] = mapped_column(String(40))
+    player_name: Mapped[str] = mapped_column(String(200))
+    country: Mapped[str | None] = mapped_column(String(100))
+    country_code: Mapped[str | None] = mapped_column(String(10))
+    ranking_date: Mapped[str | None] = mapped_column(String(40))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
