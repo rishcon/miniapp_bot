@@ -63,7 +63,8 @@ def build_match_payload(m: NormalizedMatch, competition: Competition, match_id: 
         "status": m.status,
         "score": _score_text(m),
         "periodScores": m.periods,
-        "provider": {"name": PROVIDER, "externalId": m.external_id, "status": m.provider_status, "season": m.season, "fetchedAt": fetched},
+        "provider": {"name": PROVIDER, "externalId": m.external_id, "status": m.provider_status, "season": m.season,
+                     "fetchedAt": fetched, "homeId": m.home.external_id, "awayId": m.away.external_id},
         "predictionStatus": "pending_analysis",
         "prediction": {
             "outcomeText": "Анализ не выполнен",
@@ -137,6 +138,23 @@ def known_remaining(db: Session, sport: str) -> int | None:
     return run.quota_remaining if run else None
 
 
+# Поля, которые принадлежат поставщику расписания и обновляются при каждой синхронизации.
+# Остальное (прогноз, отчёты, погода, новости, статистика) добавляется позже и не затирается.
+PROVIDER_KEYS = {
+    "id", "sport", "country", "countryCode", "competitionId", "tournament", "leagueLogoUrl", "round", "gender",
+    "date", "startTimeIso", "lastUpdatedIso", "participantA", "participantB", "participantALogoUrl",
+    "participantBLogoUrl", "venue", "city", "status", "score", "periodScores", "provider",
+}
+
+
+def merge_payload(old: dict[str, Any] | None, new: dict[str, Any]) -> dict[str, Any]:
+    if not old:
+        return new
+    merged = dict(old)
+    merged.update({k: new[k] for k in PROVIDER_KEYS if k in new})
+    return merged
+
+
 def _mapped_competitions(db: Session, sport: str) -> dict[str, Competition]:
     """Внешний ID лиги → включённый турнир каталога."""
     result = {}
@@ -193,7 +211,8 @@ def sync_games_by_date(db: Session, client: ApiSportsClient, day: date, local_tz
                 row = Match(id=match_id, is_demo=False)
                 db.add(row)
             row.sport, row.competition_id, row.date = sport, comp.id, local_date
-            row.start_time, row.status, row.payload = m.start_time, m.status, payload
+            row.start_time, row.status = m.start_time, m.status
+            row.payload = merge_payload(row.payload, payload)
             if link is None:
                 db.add(ProviderMatchLink(provider=PROVIDER, sport=sport, external_id=m.external_id, match_id=match_id, source_updated_at=fetched_at))
             else:

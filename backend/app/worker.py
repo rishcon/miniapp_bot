@@ -171,6 +171,28 @@ def context_step(settings: Settings, now: datetime) -> None:
             refresh_express_news(db, settings, now)
 
 
+def schedule_ahead(clients: dict[str, ApiSportsClient], settings: Settings, now: datetime) -> None:
+    """Раз в сутки — вчерашний день (итоговые счета поздних матчей, накопление формы команд).
+    Бесплатный тариф отдаёт матчи только за вчера, сегодня и завтра (проверено 29.11.2026),
+    поэтому история и календарь копятся постепенно."""
+    if not _due("schedule_cycle", 24 * 60, now):
+        return
+    with SessionLocal() as db:
+        for client in clients.values():
+            sync_games_by_date(db, client, (now - timedelta(days=1)).date(), settings.timezone_default)
+
+
+def enrich_step(clients: dict[str, ApiSportsClient], now: datetime) -> None:
+    """Статистика и контекст карточек ближайших матчей — раз в 30 минут."""
+    from app.providers.open_meteo import OpenMeteoClient
+    from app.services.match_context import enrich_upcoming
+
+    if not _due("enrich_cycle", 30, now):
+        return
+    with SessionLocal() as db, OpenMeteoClient() as geo:
+        enrich_upcoming(db, clients, geo, now)
+
+
 def tick(settings: Settings, now: datetime | None = None) -> None:
     now = now or utcnow()
     clients = make_clients(settings)
@@ -184,6 +206,11 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
             context_step(settings, now)
         except Exception:  # noqa: BLE001
             logger.exception("Шаг context (новости, погода) завершился ошибкой")
+        for step, fn in (("schedule", lambda: schedule_ahead(clients, settings, now)), ("enrich", lambda: enrich_step(clients, now))):
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                logger.exception("Шаг %s завершился ошибкой", step)
         with SessionLocal() as db:
             try:
                 run_rechecks(db, clients, settings, now)

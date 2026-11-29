@@ -227,6 +227,19 @@ class SyncRun(Base):
     details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
+class HeadToHeadCache(Base):
+    """Очные встречи пары команд (обновление раз в 7 дней, 1 запрос)."""
+
+    __tablename__ = "head_to_head_cache"
+    __table_args__ = (UniqueConstraint("sport", "pair_key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sport: Mapped[str] = mapped_column(String(20))
+    pair_key: Mapped[str] = mapped_column(String(60))  # "165-168" (меньший ID первым)
+    entries: Mapped[list[Any]] = mapped_column(JSON)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class GeoCache(Base):
     """Координаты города проведения матча (геокодинг Open-Meteo), чтобы не запрашивать повторно."""
 

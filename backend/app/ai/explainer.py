@@ -32,7 +32,7 @@ from app.models import AiExplanation, ExpressReport, ExpressReportVersion, utcno
 logger = logging.getLogger("sportiq.ai")
 
 PROVIDER = "openai"
-PROMPT_VERSION = "express-v2"
+PROMPT_VERSION = "express-v3"
 
 INSTRUCTIONS = """Ты — редактор аналитических отчётов SPORTIQ. Твоя задача — коротко и понятно объяснить по-русски уже сформированный экспресс.
 
@@ -48,7 +48,8 @@ INSTRUCTIONS = """Ты — редактор аналитических отчё�
 9. match_id каждого события должен точно совпадать с переданным.
 10. Идентификаторы фактов указывай только в полях fact_ids и summary_fact_ids, не в тексте.
 11. Сведения из новостей (факты .news) — это сообщения источников, а не установленные факты: пиши «по данным <источник>» и учитывай степень подтверждения. Упоминай их, если они важны для исхода (травмы, дисквалификации, смена тренера).
-12. Погода (факты .weather) — прогноз; упоминай её, только если она может влиять на игру (сильный дождь, снег, сильный ветер)."""
+12. Погода (факты .weather) — прогноз; упоминай её, только если она может влиять на игру (сильный дождь, снег, сильный ветер).
+13. Травмы, очные встречи, последние матчи и отдых (.injuries, .h2h, .form, .rest) — данные поставщика; упоминай важное для исхода, не делай из них выводов о гарантированном результате."""
 
 
 class LegExplanation(BaseModel):
@@ -125,6 +126,25 @@ def build_facts(payload: dict[str, Any], tz: str = "Asia/Almaty", matches: dict[
                 f"Прогноз погоды на начало матча: {weather.get('temperatureC')} °C, {weather.get('condition')}, "
                 f"ветер {weather.get('windSpeedMs')} м/с, вероятность осадков {weather.get('precipitationPct')}% "
                 f"({weather.get('source')})")})
+        inj = card.get("injuries") or {}
+        for side, team in (("sideA", leg["participantA"]), ("sideB", leg["participantB"])):
+            players = inj.get(side) or []
+            if inj:
+                names = ", ".join(f"{x['name']}" + (f" ({x['reason']})" if x.get("reason") else "") for x in players[:5])
+                facts.append({"id": f"{p}.injuries{'A' if side == 'sideA' else 'B'}", "text": (
+                    f"Травмы и отсутствующие у {team} по данным API-Sports: " + (names if players else "не сообщается") + ".")})
+        h2h = card.get("headToHead") or []
+        if h2h:
+            facts.append({"id": f"{p}.h2h", "text": "Последние очные встречи: " + "; ".join(
+                f"{x['date']} {x['homeTeam']} — {x['awayTeam']} {x['score']}" for x in h2h[:3]) + "."})
+        for key, team in (("recentA", leg["participantA"]), ("recentB", leg["participantB"])):
+            recent = card.get(key) or []
+            if recent:
+                facts.append({"id": f"{p}.form{key[-1]}", "text": f"Последние матчи {team} (турниры каталога): " + "; ".join(
+                    f"{x['date']} против {x['opponent']} {x['score']}" for x in recent[:4]) + "."})
+        fat = card.get("fatigueAndTravel") or {}
+        if fat.get("summary"):
+            facts.append({"id": f"{p}.rest", "text": f"{fat['summary']}. {fat.get('explanation', '')}"})
         for k, item in enumerate((card.get("newsFacts") or [])[:MAX_NEWS_FACTS], start=1):
             when = _local(item["publishedAt"], tz) if item.get("publishedAt") else "дата неизвестна"
             team = {"home": leg["participantA"], "away": leg["participantB"], "both": "обе команды"}.get(item.get("team"), "")

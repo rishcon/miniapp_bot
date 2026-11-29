@@ -347,6 +347,32 @@ class ApiSportsClient:
             ],
         }
 
+    def injuries(self, external_id: str) -> list[dict[str, Any]]:
+        """Травмы и отсутствующие на матч (только футбол, 1 запрос; на бесплатном тарифе доступно)."""
+        if self.sport != "football":
+            raise ProviderError("Травмы у API-Sports доступны только для футбола")
+        body = self._request("/injuries", {"fixture": external_id})
+        return [
+            {"teamId": str((x.get("team") or {}).get("id", "")), "player": (x.get("player") or {}).get("name"),
+             "type": (x.get("player") or {}).get("type"), "reason": (x.get("player") or {}).get("reason")}
+            for x in body.get("response") or []
+        ]
+
+    H2H_PATHS = {"football": ("/fixtures/headtohead", "h2h"), "hockey": ("/games/h2h", "h2h"),
+                 "volleyball": ("/games/h2h", "h2h"), "basketball": ("/games", "h2h")}
+
+    def head_to_head(self, home_id: str, away_id: str) -> list[NormalizedMatch]:
+        """Все очные встречи (1 запрос; без параметра last — он закрыт на бесплатном тарифе)."""
+        path, param = self.H2H_PATHS[self.sport]
+        body = self._request(path, {param: f"{home_id}-{away_id}"})
+        result = []
+        for item in body.get("response") or []:
+            try:
+                result.append(normalize_game(item, self.sport))
+            except (KeyError, TypeError, ValueError, ProviderError):
+                continue
+        return result
+
     def games_by_date(self, day: date) -> tuple[list[NormalizedMatch], list[str]]:
         """Все матчи за дату UTC (один запрос). Возвращает матчи и ошибки разбора отдельных записей."""
         body = self._request(GAMES_PATH[self.sport], {"date": day.isoformat(), "timezone": "UTC"})

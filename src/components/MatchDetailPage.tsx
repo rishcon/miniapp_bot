@@ -136,12 +136,13 @@ export function MatchDetailPage({
   const { prediction } = match;
   const isTennis = match.sport === 'tennis';
 
-  const injuredOrQuestionableA = match.lineups.sideAPlayers.filter(
-    (p) => p.status === 'out' || p.status === 'questionable',
-  );
-  const injuredOrQuestionableB = match.lineups.sideBPlayers.filter(
-    (p) => p.status === 'out' || p.status === 'questionable',
-  );
+  // Травмы: отдельный список от поставщика, если есть; иначе — отметки в составе
+  const injuredOrQuestionableA =
+    match.injuries?.sideA ??
+    match.lineups.sideAPlayers.filter((p) => p.status === 'out' || p.status === 'questionable');
+  const injuredOrQuestionableB =
+    match.injuries?.sideB ??
+    match.lineups.sideBPlayers.filter((p) => p.status === 'out' || p.status === 'questionable');
 
   const groupedOpinions = groupExternalOpinionsByCategory(
     match.externalOpinions.sources,
@@ -611,14 +612,17 @@ export function MatchDetailPage({
             </SectionBlock>
 
             {/* Травмы и отсутствующие */}
-            <SectionBlock title="Травмы и отсутствующие">
-              {match.lineups.sideAPlayers.length === 0 &&
+            <SectionBlock title="Травмы и отсутствующие" subtitle={match.injuries?.source}>
+              {!match.injuries &&
+              match.lineups.sideAPlayers.length === 0 &&
               match.lineups.sideBPlayers.length === 0 ? (
                 <NoDataMessage />
               ) : injuredOrQuestionableA.length === 0 &&
                 injuredOrQuestionableB.length === 0 ? (
                 <p className="text-[13.5px] text-[#6E6E73] dark:text-[#8E8E93]">
-                  Травмированных и отсутствующих игроков в заявке не отмечено.
+                  {match.injuries
+                    ? 'Источник не сообщает о травмированных и отсутствующих.'
+                    : 'Травмированных и отсутствующих игроков в заявке не отмечено.'}
                 </p>
               ) : (
                 <div className="space-y-3">

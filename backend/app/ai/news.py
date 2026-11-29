@@ -249,6 +249,8 @@ def _apply(db: Session, match: Match, row: NewsExtraction, keyed: dict[str, Publ
          if keyed.get(f["publication_id"]) and keyed[f["publication_id"]].published_at else None}
         for f in out["facts"] if f["publication_id"] in keyed
     ]
-    payload["newsCheckedAt"] = row.created_at.isoformat(timespec="seconds") if row.created_at else None
+    from app.models import utcnow
+
+    payload["newsCheckedAt"] = utcnow().isoformat(timespec="seconds")
     match.payload = payload
     db.commit()

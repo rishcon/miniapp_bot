@@ -369,6 +369,13 @@ export interface MatchItem {
     recheck?: AnalyticalReport;
   };
   limitations: DataLimitations;
+  /** Травмы и отсутствующие по данным поставщика (отдельно от состава). */
+  injuries?: {
+    sideA: PlayerAvailability[];
+    sideB: PlayerAvailability[];
+    source: string;
+    fetchedAt: string;
+  };
 }
 
 export interface ExpressLeg {

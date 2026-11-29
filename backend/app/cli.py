@@ -10,6 +10,8 @@
   python -m app.cli settle                  # результаты завершённых матчей → история
   python -m app.cli explain                 # ИИ-объяснения последних версий экспрессов (OpenAI)
   python -m app.cli ai-check                # проверить ключ OpenAI и доступность модели (без генерации)
+  python -m app.cli backfill --days 1 --ahead 1    # даты вне сегодня (бесплатно — только вчера и завтра)
+  python -m app.cli enrich                  # статистика и контекст карточек ближайших матчей
 """
 
 from __future__ import annotations
@@ -61,6 +63,11 @@ def main() -> None:
     sub.add_parser("settle")
     sub.add_parser("explain")
     sub.add_parser("ai-check")
+    backfill = sub.add_parser("backfill")
+    backfill.add_argument("--days", type=int, default=1)
+    backfill.add_argument("--ahead", type=int, default=1)
+    backfill.add_argument("--sport", choices=sorted(HOSTS), action="append")
+    sub.add_parser("enrich")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -167,6 +174,34 @@ def main() -> None:
             print(f"Ключ принят. Доступно моделей: {len(ids)}")
             print(f"Модель из настроек {settings.openai_model}: {'доступна' if settings.openai_model in ids else 'НЕ найдена'}")
             print("Похожие:", ", ".join(i for i in ids if i.startswith(("gpt-5", "gpt-4.1", "o4", "o3")))[:600])
+
+
+        elif args.command == "backfill":
+            from datetime import timedelta
+
+            today = datetime.now(ZoneInfo("UTC")).date()
+            days = [today - timedelta(days=d) for d in range(args.days, 0, -1)] + [today + timedelta(days=d) for d in range(1, args.ahead + 1)]
+            for sport in args.sport or sorted(HOSTS):
+                saved = 0
+                with _client(sport) as c:
+                    for day in days:
+                        run = sync_games_by_date(db, c, day, settings.timezone_default)
+                        saved += run.items_saved
+                        if run.status in ("skipped", "error"):
+                            print(f"{sport:11} остановлено на {day}: {run.error}")
+                            break
+                    print(f"{sport:11} сохранено матчей {saved}, остаток квоты {c.remaining_today}")
+
+        elif args.command == "enrich":
+            from app.providers.open_meteo import OpenMeteoClient
+            from app.services.match_context import enrich_upcoming
+            from app.worker import make_clients
+
+            clients = make_clients(settings)
+            with OpenMeteoClient() as geo:
+                print(f"Обновлено карточек: {enrich_upcoming(db, clients, geo)}")
+            for c in clients.values():
+                c.close()
 
 
 def _print_ai_log(db) -> None:  # noqa: ANN001
