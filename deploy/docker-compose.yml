@@ -1,0 +1,25 @@
+# Запуск: docker compose -f deploy/docker-compose.yml --env-file backend/.env up -d --build
+# web — API (миграции и каталог применяются при старте), bot — Telegram-бот.
+# HTTPS (Caddy/Nginx) добавляется на этапе развёртывания на VPS с доменом.
+services:
+  web:
+    build: ../backend
+    env_file: ../backend/.env
+    volumes:
+      - sportiq-data:/data
+    ports:
+      - "127.0.0.1:8000:8000" # наружу только через reverse proxy
+    restart: unless-stopped
+
+  bot:
+    build: ../backend
+    env_file: ../backend/.env
+    command: ["python", "-m", "app.bot.main"]
+    volumes:
+      - sportiq-data:/data
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  sportiq-data:

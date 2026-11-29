@@ -1,0 +1,187 @@
+"""Модель хранения (раздел 10 ТЗ), первый срез.
+
+Ключевые поля для фильтрации и ограничений вынесены в колонки с индексами.
+Полная структура отчёта/матча пока лежит в `payload` (JSON в формате DTO frontend);
+по мере подключения поставщиков данных она разносится по отдельным таблицам.
+Версии отчётов неизменяемы: исправление = новая версия.
+"""
+
+from datetime import datetime, timezone
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    telegram_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)
+    first_name: Mapped[str | None] = mapped_column(String(255))
+    username: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    settings: Mapped["UserSettings | None"] = relationship(back_populates="user")
+
+
+class UserSettings(Base):
+    __tablename__ = "user_settings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="settings")
+
+
+class Competition(Base):
+    __tablename__ = "competitions"
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    sport: Mapped[str] = mapped_column(String(20), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    country: Mapped[str] = mapped_column(String(100))
+    country_code: Mapped[str | None] = mapped_column(String(10))
+    gender: Mapped[str] = mapped_column(String(10))
+    kind: Mapped[str] = mapped_column(String(30))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Внешние ID у поставщиков: {"api-sports": "39"}
+    provider_ids: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # Покрытие данных: {"schedule": true, "lineups": null, ...}; null = не проверено
+    coverage: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    note: Mapped[str | None] = mapped_column(Text)
+
+
+class Match(Base):
+    __tablename__ = "matches"
+    __table_args__ = (Index("ix_matches_date_sport", "date", "sport"),)
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    sport: Mapped[str] = mapped_column(String(20))
+    competition_id: Mapped[str] = mapped_column(ForeignKey("competitions.id"), index=True)
+    date: Mapped[str] = mapped_column(String(10))  # календарная дата YYYY-MM-DD
+    start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    status: Mapped[str] = mapped_column(String(20))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ExpressReport(Base):
+    """Сводный отчёт (экспресс). Содержимое — в неизменяемых версиях."""
+
+    __tablename__ = "express_reports"
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    date: Mapped[str] = mapped_column(String(10), index=True)
+    title: Mapped[str] = mapped_column(String(100))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    versions: Mapped[list["ExpressReportVersion"]] = relationship(
+        back_populates="report", order_by="ExpressReportVersion.version"
+    )
+
+
+class ExpressReportVersion(Base):
+    __tablename__ = "express_report_versions"
+    __table_args__ = (UniqueConstraint("report_id", "version"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("express_reports.id"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    previous_version_id: Mapped[int | None] = mapped_column(ForeignKey("express_report_versions.id"))
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(30))
+    is_changed: Mapped[bool] = mapped_column(Boolean, default=False)
+    total_odds: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    analysis_version: Mapped[str] = mapped_column(String(50), default="demo")
+    change_reason: Mapped[str | None] = mapped_column(Text)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+    report: Mapped[ExpressReport] = relationship(back_populates="versions")
+    items: Mapped[list["ExpressItem"]] = relationship(back_populates="version_row")
+
+
+class ExpressItem(Base):
+    """Событие экспресса: ссылка версии отчёта на матч (для проверки повторов)."""
+
+    __tablename__ = "express_items"
+    __table_args__ = (UniqueConstraint("version_id", "match_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    version_id: Mapped[int] = mapped_column(ForeignKey("express_report_versions.id"), index=True)
+    match_id: Mapped[str] = mapped_column(ForeignKey("matches.id"))
+    position: Mapped[int] = mapped_column(Integer)
+    odds: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    status: Mapped[str] = mapped_column(String(30))
+
+    version_row: Mapped[ExpressReportVersion] = relationship(back_populates="items")
+
+
+class HistoryExpress(Base):
+    __tablename__ = "history_expresses"
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    date: Mapped[str] = mapped_column(String(10), index=True)
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class HistoryEvent(Base):
+    __tablename__ = "history_events"
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    date: Mapped[str] = mapped_column(String(10), index=True)
+    sport: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class DataSource(Base):
+    __tablename__ = "data_sources"
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    scope: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(20))
+    last_sync: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class NotificationOutbox(Base):
+    """Очередь уведомлений бота. idempotency_key исключает дубли при перезапуске."""
+
+    __tablename__ = "notification_outbox"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
+    telegram_id: Mapped[int] = mapped_column(Integer, index=True)
+    text: Mapped[str] = mapped_column(Text)
+    deep_link: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

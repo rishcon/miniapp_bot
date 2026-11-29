@@ -68,6 +68,9 @@ export interface DateRangeQuery {
   cursor?: string | null;
 }
 
+/** Настройки, которые хранит сервер: без клиентских полей dataMode и apiBaseUrl. */
+export type ServerSettings = Omit<UserSettings, 'dataMode' | 'apiBaseUrl'>;
+
 export interface TelegramSession {
   token: string;
   expiresAt: string; // ISO 8601
@@ -175,6 +178,15 @@ class SportiqApiService {
   /** POST /api/v1/auth/telegram: сервер проверяет подпись initData и выдаёт сессию. */
   public async authenticateTelegram(initData: string): Promise<void> {
     if (!this.useRemoteBackend) return;
+    if (!initData && IS_DEV) {
+      // Локальная разработка вне Telegram: сервер разрешает это только при ENV=dev
+      this.session = await this.requestJson<TelegramSession>(
+        '/api/v1/auth/dev',
+        { method: 'POST' },
+        { auth: false },
+      );
+      return;
+    }
     if (!initData) {
       throw new ApiServiceError(
         'unauthorized',
@@ -344,18 +356,18 @@ class SportiqApiService {
   }
 
   /** GET /api/v1/settings: настройки пользователя с сервера (null в демо). */
-  public async fetchSettings(): Promise<UserSettings | null> {
+  public async fetchSettings(): Promise<ServerSettings | null> {
     if (!this.useRemoteBackend) return null;
-    return this.requestJson<UserSettings>('/api/v1/settings');
+    return this.requestJson<ServerSettings>('/api/v1/settings');
   }
 
   /**
    * PUT /api/v1/settings. Возвращает настройки, подтверждённые сервером.
    * Ошибка пробрасывается вызывающему коду — молча не теряется.
    */
-  public async saveSettings(settings: UserSettings): Promise<UserSettings> {
+  public async saveSettings(settings: UserSettings): Promise<ServerSettings> {
     if (!this.useRemoteBackend) return settings;
-    return this.requestJson<UserSettings>('/api/v1/settings', {
+    return this.requestJson<ServerSettings>('/api/v1/settings', {
       method: 'PUT',
       body: JSON.stringify(settings),
     });

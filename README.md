@@ -1,6 +1,6 @@
 # SPORTIQ
 
-Telegram Mini App спортивной аналитики. Сейчас это frontend на демонстрационных данных, сервер ещё не подключён. Техническое задание: [SPORTIQ_TZ_full.md](SPORTIQ_TZ_full.md).
+Telegram Mini App спортивной аналитики: frontend (React/Vite, корень репозитория) и backend (FastAPI + SQLite + aiogram, папка `backend/`). Поставщики спортивных данных пока не подключены — работает демо-набор. Техническое задание: [SPORTIQ_TZ_full.md](SPORTIQ_TZ_full.md).
 
 ## Локальный запуск
 
@@ -15,7 +15,7 @@ npm run dev        # http://localhost:3000
 
 ```bash
 npm run lint       # проверка типов TypeScript
-npm test           # тесты src/utils/analyticsLogic
+npm test           # тесты src/utils/*.test.ts
 npm run build      # production-сборка в dist/
 ```
 
@@ -32,4 +32,46 @@ Pages публикуют ветку `gh-pages` (**Settings → Pages → Deploy 
 2. Вставьте URL `https://rishcon.github.io/miniapp_bot/` и задайте название кнопки, например «Открыть».
 3. Откройте бота и нажмите кнопку меню.
 
-Опубликованная сборка работает только в демо-режиме, доступ к ней не ограничен. Закрытый доступ по Telegram ID появится вместе с backend (раздел 11 ТЗ).
+Опубликованная на Pages сборка работает в демо-режиме без сервера, доступ к ней не ограничен. Закрытый доступ по Telegram ID реализован в backend и заработает, когда backend будет развёрнут на сервере с HTTPS.
+
+## Backend
+
+Требуется Python 3.12+.
+
+```bash
+cd backend
+py -3.12 -m venv .venv                 # Linux/macOS: python3.12 -m venv .venv
+.venv/Scripts/pip install -r requirements.lock   # Linux/macOS: .venv/bin/pip
+cp .env.example .env                   # заполнить BOT_TOKEN, ALLOWED_TELEGRAM_IDS, SESSION_SECRET
+.venv/Scripts/alembic upgrade head     # схема БД (SQLite)
+.venv/Scripts/python -m app.cli seed-demo   # каталог + демо-набор (не в prod)
+.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
+.venv/Scripts/python -m app.bot.main   # бот, отдельный процесс
+.venv/Scripts/python -m pytest         # тесты
+```
+
+Документация API (только ENV=dev): http://localhost:8000/api/docs
+
+**Frontend против локального backend** (вход без Telegram, только dev): в `backend/.env` задать `ENV=dev` и `DEV_AUTH_USER_ID=1`, затем
+
+```bash
+VITE_DATA_MODE=fastapi VITE_API_BASE_URL=http://localhost:8000 npm run dev
+```
+
+Демо-набор для backend выгружается из `src/data/mockData.ts` командой `npm run export:demo`.
+
+### Устройство
+
+| Путь | Назначение |
+| --- | --- |
+| `app/api/v1.py` | HTTP-маршруты `/api/v1/*` (контракт `src/services/api.ts`) |
+| `app/security.py` | проверка Telegram initData, подписанные сессии |
+| `app/models/` | таблицы БД; миграции в `migrations/` |
+| `app/services/catalog_data.py` | каталог соревнований из раздела 4 ТЗ |
+| `app/services/seed.py` | загрузка каталога и демо-набора |
+| `app/services/notifications.py` | очередь уведомлений с ключами идемпотентности |
+| `app/bot/main.py` | бот: `/start`, `/help`, кнопка приложения, отправка уведомлений |
+
+Доступ: `/api/v1/auth/telegram` проверяет подпись `initData` и срок `auth_date`, пускает только `ALLOWED_TELEGRAM_IDS` и выдаёт сессию на `SESSION_TTL_SEC`. Список ID проверяется на каждом запросе. При `ENV=prod` демо-записи в ответы не попадают, а запуск без `BOT_TOKEN`/`SESSION_SECRET`/`ALLOWED_TELEGRAM_IDS` невозможен.
+
+Docker: `docker compose -f deploy/docker-compose.yml --env-file backend/.env up -d --build` (web + bot, БД в томе).

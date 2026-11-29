@@ -1,0 +1,3205 @@
+{
+ "baseDate": "2026-11-29",
+ "competitions": [
+  {
+   "id": "fb-eng-premier-league",
+   "sport": "football",
+   "name": "Английская Премьер-лига",
+   "country": "Англия",
+   "countryCode": "gb-eng",
+   "gender": "men",
+   "kind": "league",
+   "enabled": true
+  },
+  {
+   "id": "fb-ger-bundesliga",
+   "sport": "football",
+   "name": "Бундеслига",
+   "country": "Германия",
+   "countryCode": "de",
+   "gender": "men",
+   "kind": "league",
+   "enabled": true
+  },
+  {
+   "id": "fb-rus-premier-league",
+   "sport": "football",
+   "name": "Российская Премьер-лига",
+   "country": "Россия",
+   "countryCode": "ru",
+   "gender": "men",
+   "kind": "league",
+   "enabled": true
+  },
+  {
+   "id": "hk-khl",
+   "sport": "hockey",
+   "name": "КХЛ",
+   "country": "Россия",
+   "countryCode": "ru",
+   "gender": "men",
+   "kind": "league",
+   "enabled": true
+  },
+  {
+   "id": "hk-nhl",
+   "sport": "hockey",
+   "name": "НХЛ",
+   "country": "США",
+   "countryCode": "us",
+   "gender": "men",
+   "kind": "league",
+   "enabled": true
+  },
+  {
+   "id": "vb-rus-superleague-men",
+   "sport": "volleyball",
+   "name": "Суперлига (мужчины)",
+   "country": "Россия",
+   "countryCode": "ru",
+   "gender": "men",
+   "kind": "league",
+   "enabled": true
+  },
+  {
+   "id": "vb-cev-champions-league-women",
+   "sport": "volleyball",
+   "name": "Лига чемпионов ЕКВ (женщины)",
+   "country": "Европа",
+   "countryCode": "eu",
+   "gender": "women",
+   "kind": "international_club",
+   "enabled": true
+  },
+  {
+   "id": "bk-vtb-united-league",
+   "sport": "basketball",
+   "name": "Единая лига ВТБ (мужчины)",
+   "country": "Россия",
+   "countryCode": "ru",
+   "gender": "men",
+   "kind": "league",
+   "enabled": true
+  },
+  {
+   "id": "bk-euroleague-men",
+   "sport": "basketball",
+   "name": "Евролига (мужчины)",
+   "country": "Европа",
+   "countryCode": "eu",
+   "gender": "men",
+   "kind": "international_club",
+   "enabled": true
+  },
+  {
+   "id": "bk-rus-premier-league-women",
+   "sport": "basketball",
+   "name": "Премьер-лига (женщины)",
+   "country": "Россия",
+   "countryCode": "ru",
+   "gender": "women",
+   "kind": "league",
+   "enabled": true
+  },
+  {
+   "id": "tn-atp-masters-1000",
+   "sport": "tennis",
+   "name": "ATP Masters 1000",
+   "country": "Мир",
+   "gender": "men",
+   "kind": "tour",
+   "enabled": true
+  },
+  {
+   "id": "tn-wta-1000",
+   "sport": "tennis",
+   "name": "WTA 1000",
+   "country": "Мир",
+   "gender": "women",
+   "kind": "tour",
+   "enabled": true
+  }
+ ],
+ "matches": [
+  {
+   "id": "m-fb-ars-che",
+   "sport": "football",
+   "country": "Англия",
+   "countryCode": "gb-eng",
+   "competitionId": "fb-eng-premier-league",
+   "tournament": "Английская Премьер-лига",
+   "leagueLogoUrl": "https://media.api-sports.io/football/leagues/39.png",
+   "round": "Тур 14",
+   "gender": "men",
+   "date": "2026-11-29",
+   "startTimeIso": "2026-11-29T14:00:00.000Z",
+   "lastUpdatedIso": "2026-11-29T13:30:00.000Z",
+   "participantA": "Арсенал",
+   "participantB": "Челси",
+   "participantALogoUrl": "https://media.api-sports.io/football/teams/42.png",
+   "participantBLogoUrl": "https://media.api-sports.io/football/teams/49.png",
+   "participantACountry": "Англия",
+   "participantBCountry": "Англия",
+   "participantACountryCode": "gb-eng",
+   "participantBCountryCode": "gb-eng",
+   "venue": "Эмирейтс Стэдиум",
+   "city": "Лондон",
+   "status": "upcoming",
+   "predictionStatus": "confirmed",
+   "analyticsAvailable": true,
+   "prediction": {
+    "outcomeText": "Фора Арсенал (0)",
+    "outcomeType": "handicap",
+    "gamePeriod": "Основное время",
+    "odds": 1.62,
+    "calculatedProbabilityPct": null,
+    "status": "confirmed",
+    "generatedAt": "2026-11-29T13:30:00.000Z",
+    "recheckScheduledAt": "2026-11-29T13:30:00.000Z",
+    "reasoning": "Подтверждена центральная ось Райс–Эдегор–Парти, хозяева дома стабильно контролируют мяч и стандарты. Нулевая фора страхует от ничейного сценария.",
+    "limitations": "Быстрые выходы Палмера в переходных фазах сохраняют риск для высокой линии обороны Арсенала.",
+    "changeHistory": [
+     {
+      "id": "ch-ars-1",
+      "changedAt": "2026-11-29T05:30:00.000Z",
+      "title": "Сформирован предварительный прогноз",
+      "reason": "Первичная оценка после анализа xG и пресс-конференций.",
+      "newValue": "Фора Арсенал (0) · кэф 1.71"
+     },
+     {
+      "id": "ch-ars-2",
+      "changedAt": "2026-11-29T13:30:00.000Z",
+      "title": "Прогноз подтверждён",
+      "reason": "Вышли официальные стартовые протоколы, Эдегор и Сака в основе.",
+      "previousValue": "Предварительный (кэф 1.71)",
+      "newValue": "Подтверждён (кэф 1.62)"
+     }
+    ]
+   },
+   "standings": [
+    {
+     "position": 1,
+     "participant": "Ливерпуль",
+     "played": 13,
+     "wins": 10,
+     "draws": 2,
+     "losses": 1,
+     "diff": "29:11",
+     "points": 32
+    },
+    {
+     "position": 2,
+     "participant": "Арсенал",
+     "played": 13,
+     "wins": 9,
+     "draws": 3,
+     "losses": 1,
+     "diff": "27:10",
+     "points": 30,
+     "isHighlighted": true
+    },
+    {
+     "position": 3,
+     "participant": "Манчестер Сити",
+     "played": 13,
+     "wins": 8,
+     "draws": 3,
+     "losses": 2,
+     "diff": "25:14",
+     "points": 27
+    },
+    {
+     "position": 4,
+     "participant": "Челси",
+     "played": 13,
+     "wins": 7,
+     "draws": 4,
+     "losses": 2,
+     "diff": "26:15",
+     "points": 25,
+     "isHighlighted": true
+    }
+   ],
+   "standingsSource": "Официальная таблица АПЛ",
+   "recentA": [
+    {
+     "date": "2026-11-25",
+     "opponent": "Спортинг",
+     "homeOrAway": "away",
+     "score": "3:1",
+     "outcome": "W",
+     "tournament": "Лига чемпионов"
+    },
+    {
+     "date": "2026-11-22",
+     "opponent": "Ноттингем Форест",
+     "homeOrAway": "home",
+     "score": "2:0",
+     "outcome": "W",
+     "tournament": "АПЛ"
+    },
+    {
+     "date": "2026-11-13",
+     "opponent": "Брайтон",
+     "homeOrAway": "away",
+     "score": "1:1",
+     "outcome": "D",
+     "tournament": "АПЛ"
+    }
+   ],
+   "recentB": [
+    {
+     "date": "2026-11-25",
+     "opponent": "Хайденхайм",
+     "homeOrAway": "away",
+     "score": "2:0",
+     "outcome": "W",
+     "tournament": "Лига конференций"
+    },
+    {
+     "date": "2026-11-22",
+     "opponent": "Лестер",
+     "homeOrAway": "away",
+     "score": "2:1",
+     "outcome": "W",
+     "tournament": "АПЛ"
+    },
+    {
+     "date": "2026-11-13",
+     "opponent": "Манчестер Юнайтед",
+     "homeOrAway": "home",
+     "score": "1:1",
+     "outcome": "D",
+     "tournament": "АПЛ"
+    }
+   ],
+   "recentSource": "Opta Event Feed",
+   "headToHead": [
+    {
+     "date": "2026-05-03",
+     "tournament": "АПЛ",
+     "homeTeam": "Арсенал",
+     "awayTeam": "Челси",
+     "score": "3:1",
+     "winner": "home"
+    },
+    {
+     "date": "2025-11-24",
+     "tournament": "АПЛ",
+     "homeTeam": "Челси",
+     "awayTeam": "Арсенал",
+     "score": "1:1",
+     "winner": "draw"
+    }
+   ],
+   "headToHeadSource": "Архив АПЛ",
+   "lineups": {
+    "sideAName": "Арсенал",
+    "sideBName": "Челси",
+    "formationOrFormat": "4-3-3 / 4-2-3-1",
+    "confirmed": true,
+    "confirmedAt": "2026-11-29T13:25:00.000Z",
+    "source": "Официальный протокол АПЛ",
+    "sideAPlayers": [
+     {
+      "name": "Давид Райя",
+      "role": "Вратарь",
+      "status": "starting"
+     },
+     {
+      "name": "Вильям Салиба",
+      "role": "Защитник",
+      "status": "starting"
+     },
+     {
+      "name": "Мартин Эдегор",
+      "role": "Полузащитник",
+      "status": "starting"
+     },
+     {
+      "name": "Букайо Сака",
+      "role": "Вингер",
+      "status": "starting"
+     },
+     {
+      "name": "Риккардо Калафьори",
+      "role": "Левый защитник",
+      "status": "out",
+      "reason": "Травма колена"
+     }
+    ],
+    "sideBPlayers": [
+     {
+      "name": "Роберт Санчес",
+      "role": "Вратарь",
+      "status": "starting"
+     },
+     {
+      "name": "Мойсес Кайседо",
+      "role": "Полузащитник",
+      "status": "starting"
+     },
+     {
+      "name": "Коул Палмер",
+      "role": "Полузащитник",
+      "status": "starting"
+     },
+     {
+      "name": "Николас Джексон",
+      "role": "Нападающий",
+      "status": "starting"
+     },
+     {
+      "name": "Рис Джеймс",
+      "role": "Правый защитник",
+      "status": "out",
+      "reason": "Травма бедра"
+     }
+    ]
+   },
+   "motivation": {
+    "summary": "Прямая борьба за первую четвёрку и чемпионскую гонку АПЛ.",
+    "explanation": "Арсенал отстаёт от первого места на 2 очка; победа Челси сокращает разрыв до минимума.",
+    "source": "Таблица АПЛ"
+   },
+   "fatigueAndTravel": {
+    "summary": "У основы Челси больше времени на восстановление.",
+    "explanation": "Арсенал играл в Лиссабоне основным составом, Челси в середине недели задействовал резерв.",
+    "source": "Календарь УЕФА"
+   },
+   "coachingChange": {
+    "summary": "Смены тренеров не зафиксировано.",
+    "explanation": "Микель Артета и Энцо Мареска продолжают работу без перестановок в штабах.",
+    "source": "Пресс-службы клубов"
+   },
+   "upcomingSchedule": [
+    {
+     "date": "2026-12-03",
+     "team": "Арсенал",
+     "opponent": "Брентфорд",
+     "tournament": "АПЛ",
+     "daysRest": 4
+    },
+    {
+     "date": "2026-12-03",
+     "team": "Челси",
+     "opponent": "Саутгемптон",
+     "tournament": "АПЛ",
+     "daysRest": 4
+    }
+   ],
+   "upcomingSource": "Календарь АПЛ",
+   "weather": {
+    "applicable": true,
+    "temperatureC": 8,
+    "condition": "Облачно, без осадков",
+    "windSpeedMs": 4.2,
+    "humidityPct": 74,
+    "precipitationPct": 10,
+    "surfaceCondition": "Натуральный газон, сухой",
+    "source": "Met Office London"
+   },
+   "oddsHistory": {
+    "available": true,
+    "openingOdds": 1.71,
+    "currentOdds": 1.62,
+    "movementSummary": "Коэффициент на фору Арсенала (0) снизился с 1.71 до 1.62 после подтверждения выхода Эдегора.",
+    "source": "Агрегатор линий",
+    "timeline": [
+     {
+      "recordedAt": "2026-11-29T05:30:00.000Z",
+      "outcomeLabel": "Фора Арсенал (0)",
+      "odds": 1.71,
+      "source": "Линия открытия"
+     },
+     {
+      "recordedAt": "2026-11-29T10:00:00.000Z",
+      "outcomeLabel": "Фора Арсенал (0)",
+      "odds": 1.66,
+      "source": "Промежуточная сводка"
+     },
+     {
+      "recordedAt": "2026-11-29T13:30:00.000Z",
+      "outcomeLabel": "Фора Арсенал (0)",
+      "odds": 1.62,
+      "source": "Перед матчем"
+     }
+    ]
+   },
+   "bettingVolume": {
+    "available": false,
+    "unavailableReason": "Подтверждённые данные о денежном объёме ставок отсутствуют. Движение коэффициентов не используется как замена объёмов."
+   },
+   "tournamentPrestige": {
+    "tier": "Высший национальный дивизион (мужчины)",
+    "prizePool": "Призовой пул АПЛ распределяется по итоговому месту (~£170 млн победителю)",
+    "significanceNote": "Матчи топ-4 имеют максимальный турнирный приоритет.",
+    "source": "Регламент АПЛ"
+   },
+   "significantDates": {
+    "summary": "50-й домашний матч Артеты в лондонских дерби в АПЛ.",
+    "explanation": "Существенных личных дат и юбилеев игроков старта, влияющих на заявку, не отмечено.",
+    "source": "Статистический справочник АПЛ"
+   },
+   "teamAtmosphere": {
+    "summary": "Рабочая атмосфера в обоих штабах без публичных конфликтов.",
+    "explanation": "После возвращения Эдегора тренировочный цикл Арсенала прошёл в полном объёме.",
+    "source": "BBC Sport / Sky Sports"
+   },
+   "climateAdaptation": {
+    "summary": "Обе команды базируются в Лондоне — адаптация не требуется.",
+    "explanation": "Привычный климат и газон без переезда между часовыми поясами.",
+    "source": "Met Office London"
+   },
+   "rivalryContext": {
+    "summary": "Лондонское дерби с высокой игровой интенсивностью.",
+    "explanation": "Историческое противостояние двух претендентов на места в Лиге чемпионов.",
+    "source": "Архив дерби Лондона"
+   },
+   "news": [
+    {
+     "id": "n-ars-1",
+     "title": "Эдегор полностью восстановился к дерби",
+     "source": "BBC Sport",
+     "publishedAt": "2026-11-29T08:20:00.000Z",
+     "summary": "Капитан Арсенала провёл три полные тренировки и заявлен в старт.",
+     "kind": "interview"
+    },
+    {
+     "id": "n-che-2",
+     "title": "Челси сохранил лидеров перед выездом на Эмирейтс",
+     "source": "Sky Sports",
+     "publishedAt": "2026-11-28T16:40:00.000Z",
+     "summary": "Палмер, Джексон и Кайседо отдыхали в еврокубковой встрече.",
+     "kind": "news"
+    }
+   ],
+   "externalOpinions": {
+    "available": true,
+    "publicationsStudied": 7,
+    "outcomeDistribution": [
+     {
+      "outcomeLabel": "Арсенал не проиграет / Фора (0)",
+      "count": 4
+     },
+     {
+      "outcomeLabel": "Ничья",
+      "count": 2
+     },
+     {
+      "outcomeLabel": "Победа Челси",
+      "count": 1
+     }
+    ],
+    "alignedCount": 4,
+    "opposingCount": 1,
+    "neutralCount": 2,
+    "preliminaryVsFinalComparison": "На предварительном этапе мнения делились (3 за Арсенал, 2 ничья, 2 за Челси). После выхода составов без Риса Джеймса одна оценка сместилась в сторону хозяев.",
+    "sources": [
+     {
+      "id": "ext-1",
+      "category": "foreign_sites",
+      "author": "Дэнни Мёрфи",
+      "outlet": "BBC Match of the Day",
+      "publishedAt": "2026-11-29T09:15:00.000Z",
+      "stance": "Отмечает преимущество Арсенала при стандартах и фланговых подачах Сака.",
+      "alignment": "aligned",
+      "url": "https://www.bbc.com/sport"
+     },
+     {
+      "id": "ext-2",
+      "category": "foreign_sites",
+      "author": "Джейми Каррагер",
+      "outlet": "Sky Sports",
+      "publishedAt": "2026-11-29T10:40:00.000Z",
+      "stance": "Ожидает равный темп во втором тайме, базовый сценарий — ничья 1:1.",
+      "alignment": "neutral",
+      "url": "https://www.skysports.com"
+     },
+     {
+      "id": "ext-3",
+      "category": "ru_sites",
+      "author": "Вадим Лукомский",
+      "outlet": "Sports.ru",
+      "publishedAt": "2026-11-29T12:10:00.000Z",
+      "stance": "Выделяет баланс прессинга Арсенала с возвращением Эдегора и страховку нулевой форой.",
+      "alignment": "aligned",
+      "url": "https://www.sports.ru"
+     },
+     {
+      "id": "ext-4",
+      "category": "youtube",
+      "author": "Футбольный разбор",
+      "outlet": "YouTube · Аналитика АПЛ",
+      "publishedAt": "2026-11-29T13:05:00.000Z",
+      "stance": "В видеоразборе отмечает риск быстрых атак Челси через Палмера и допускает победу гостей.",
+      "alignment": "opposing",
+      "url": "https://www.youtube.com"
+     }
+    ]
+   },
+   "sources": [
+    {
+     "id": "s-1",
+     "name": "Официальный протокол АПЛ",
+     "category": "Составы",
+     "url": "https://www.premierleague.com",
+     "updatedAt": "2026-11-29T13:28:00.000Z",
+     "reliability": "high"
+    },
+    {
+     "id": "s-2",
+     "name": "Opta Event Feed",
+     "category": "Статистика матчей",
+     "url": "https://www.statsperform.com",
+     "updatedAt": "2026-11-29T11:10:00.000Z",
+     "reliability": "high"
+    },
+    {
+     "id": "s-3",
+     "name": "Met Office London",
+     "category": "Погода",
+     "url": "https://www.metoffice.gov.uk",
+     "updatedAt": "2026-11-29T12:00:00.000Z",
+     "reliability": "high"
+    }
+   ],
+   "reports": {
+    "preliminary": {
+     "type": "preliminary",
+     "windowLabel": "Предварительный отчёт (за 8–9 ч до начала)",
+     "generatedAt": "2026-11-29T05:30:00.000Z",
+     "predictedOutcome": "Фора Арсенал (0)",
+     "outcomeType": "handicap",
+     "gamePeriod": "Основное время",
+     "odds": 1.71,
+     "calculatedProbabilityPct": null,
+     "verdict": "Преимущество Арсенала по контролю мяча и стандартам при рисках в переходах",
+     "summary": "Хозяева создают 2.08 xG дома, но свежесть основы Челси требует подстраховки ничейного исхода через нулевую фору.",
+     "factors": [
+      {
+       "title": "Домашняя структура обороны",
+       "explanation": "Арсенал пропускает в среднем 0.75 гола за игру на Эмирейтс.",
+       "source": "Opta Event Feed"
+      },
+      {
+       "title": "Потеря Риса Джеймса",
+       "explanation": "Правый фланг Челси ослаблен перед дуэлью с Мартинелли.",
+       "source": "Пресс-конференция Челси"
+      }
+     ],
+     "risks": [
+      "Неокончательный статус левого фланга обороны Арсенала до выхода протокола."
+     ]
+    },
+    "recheck": {
+     "type": "recheck",
+     "windowLabel": "Повторный отчёт (за 30 мин до начала)",
+     "generatedAt": "2026-11-29T13:30:00.000Z",
+     "predictedOutcome": "Фора Арсенал (0)",
+     "outcomeType": "handicap",
+     "gamePeriod": "Основное время",
+     "odds": 1.62,
+     "calculatedProbabilityPct": null,
+     "verdict": "Прогноз «Фора Арсенал (0)» подтверждён после выхода протоколов",
+     "summary": "В старте Арсенала подтверждена тройка Райс–Эдегор–Парти, осадки маловероятны.",
+     "factors": [
+      {
+       "title": "Подтверждённая центральная ось",
+       "explanation": "Эдегор и Сака выходят с первой минуты без ограничений.",
+       "source": "Официальный протокол АПЛ"
+      }
+     ],
+     "risks": [
+      "Быстрые переходы Челси через Палмера остаются ключевым риском."
+     ],
+     "changesSincePreliminary": [
+      "Подтверждены официальные стартовые составы обеих команд.",
+      "Уточнено отсутствие Калафьори у Арсенала — позиция закрыта Тимбером."
+     ]
+    }
+   },
+   "limitations": {
+    "completenessPct": 94,
+    "missingBlocks": [
+     "Подтверждённые данные по денежным объёмам ставок"
+    ],
+    "notes": "Основные спортивные и погодные источники обновлены."
+   }
+  },
+  {
+   "id": "m-hk-ska-cska",
+   "sport": "hockey",
+   "country": "Россия",
+   "countryCode": "ru",
+   "competitionId": "hk-khl",
+   "tournament": "КХЛ",
+   "leagueLogoUrl": "https://media.api-sports.io/hockey/leagues/35.png",
+   "round": "Регулярный чемпионат",
+   "gender": "men",
+   "date": "2026-11-29",
+   "startTimeIso": "2026-11-29T16:30:00.000Z",
+   "lastUpdatedIso": "2026-11-29T13:45:00.000Z",
+   "participantA": "СКА",
+   "participantB": "ЦСКА",
+   "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/6k17p41771447068.png",
+   "participantACountry": "Россия",
+   "participantBCountry": "Россия",
+   "participantACountryCode": "ru",
+   "participantBCountryCode": "ru",
+   "venue": "СКА Арена",
+   "city": "Санкт-Петербург",
+   "status": "upcoming",
+   "predictionStatus": "awaiting_recheck",
+   "analyticsAvailable": true,
+   "prediction": {
+    "outcomeText": "Индивидуальный тотал СКА больше (2.5)",
+    "outcomeType": "individual_total",
+    "gamePeriod": "Основное время",
+    "odds": 1.55,
+    "calculatedProbabilityPct": null,
+    "status": "awaiting_recheck",
+    "isChanged": true,
+    "generatedAt": "2026-11-29T13:45:00.000Z",
+    "recheckScheduledAt": "2026-11-29T16:00:00.000Z",
+    "reasoning": "После выхода заявки СКА сохраняет высокую результативность первых двух звеньев и лучшую реализацию большинства (28%), но ограничение игрового времени Грицюка повышает риск в оборонительных сменах — выбран индивидуальный тотал вместо чистой победы.",
+    "limitations": "Удаления СКА в дерби и возможная закрытая модель игры ЦСКА в третьем периоде.",
+    "previousVersion": {
+     "outcomeText": "Победа СКА",
+     "outcomeType": "win",
+     "gamePeriod": "Основное время",
+     "odds": 1.85,
+     "status": "preliminary",
+     "generatedAt": "2026-11-29T07:30:00.000Z",
+     "reasoning": "Базовое преимущество СКА по бросковой активности дома и потеря Соркина у ЦСКА.",
+     "limitations": "Требовалось подтверждение стартовых вратарей и состояния Грицюка."
+    },
+    "changeReason": "Игровое время Арсения Грицюка ограничено в 3-м звене, что снижает глубину двухсторонней игры. Вместо чистой победы СКА в основное время прогноз изменён на индивидуальный тотал СКА больше (2.5).",
+    "changeHistory": [
+     {
+      "id": "ch-ska-1",
+      "changedAt": "2026-11-29T07:30:00.000Z",
+      "title": "Предварительный прогноз",
+      "reason": "Первичная оценка перед утренней раскаткой команд.",
+      "newValue": "Победа СКА · кэф 1.85"
+     },
+     {
+      "id": "ch-ska-2",
+      "changedAt": "2026-11-29T13:45:00.000Z",
+      "title": "Исход изменён после утренней и дневной сводки",
+      "reason": "Ограничение игрового времени Грицюка в третьем звене СКА.",
+      "previousValue": "Победа СКА (1.85)",
+      "newValue": "ИТБ СКА (2.5) · кэф 1.55"
+     }
+    ]
+   },
+   "standings": [
+    {
+     "position": 1,
+     "participant": "Локомотив",
+     "played": 31,
+     "wins": 24,
+     "losses": 7,
+     "diff": "94:52",
+     "points": 50
+    },
+    {
+     "position": 2,
+     "participant": "СКА",
+     "played": 31,
+     "wins": 20,
+     "losses": 11,
+     "diff": "108:79",
+     "points": 42,
+     "isHighlighted": true
+    },
+    {
+     "position": 4,
+     "participant": "ЦСКА",
+     "played": 30,
+     "wins": 17,
+     "losses": 13,
+     "diff": "84:74",
+     "points": 38,
+     "isHighlighted": true
+    }
+   ],
+   "standingsSource": "КХЛ",
+   "recentA": [
+    {
+     "date": "2026-11-26",
+     "opponent": "Торпедо",
+     "homeOrAway": "home",
+     "score": "4:2",
+     "outcome": "W",
+     "tournament": "КХЛ"
+    },
+    {
+     "date": "2026-11-23",
+     "opponent": "Авангард",
+     "homeOrAway": "away",
+     "score": "2:3",
+     "outcome": "L",
+     "tournament": "КХЛ"
+    },
+    {
+     "date": "2026-11-20",
+     "opponent": "Ак Барс",
+     "homeOrAway": "home",
+     "score": "5:3",
+     "outcome": "W",
+     "tournament": "КХЛ"
+    }
+   ],
+   "recentB": [
+    {
+     "date": "2026-11-26",
+     "opponent": "Динамо Мск",
+     "homeOrAway": "home",
+     "score": "3:2",
+     "outcome": "W",
+     "tournament": "КХЛ"
+    },
+    {
+     "date": "2026-11-24",
+     "opponent": "Локомотив",
+     "homeOrAway": "away",
+     "score": "1:3",
+     "outcome": "L",
+     "tournament": "КХЛ"
+    }
+   ],
+   "recentSource": "Протоколы КХЛ",
+   "headToHead": [
+    {
+     "date": "2026-10-20",
+     "tournament": "КХЛ",
+     "homeTeam": "ЦСКА",
+     "awayTeam": "СКА",
+     "score": "4:5 ОТ",
+     "winner": "away"
+    },
+    {
+     "date": "2026-05-23",
+     "tournament": "КХЛ",
+     "homeTeam": "СКА",
+     "awayTeam": "ЦСКА",
+     "score": "3:2",
+     "winner": "home"
+    }
+   ],
+   "headToHeadSource": "Архив КХЛ",
+   "lineups": {
+    "sideAName": "СКА",
+    "sideBName": "ЦСКА",
+    "confirmed": true,
+    "confirmedAt": "2026-11-29T13:40:00.000Z",
+    "source": "Заявка КХЛ",
+    "sideAPlayers": [
+     {
+      "name": "Егор Заврагин",
+      "role": "Вратарь",
+      "status": "starting"
+     },
+     {
+      "name": "Александр Никишин",
+      "role": "Защитник",
+      "status": "starting"
+     },
+     {
+      "name": "Арсений Грицюк",
+      "role": "Нападающий",
+      "status": "questionable",
+      "reason": "Ограниченное игровое время"
+     }
+    ],
+    "sideBPlayers": [
+     {
+      "name": "Иван Просветов",
+      "role": "Вратарь",
+      "status": "starting"
+     },
+     {
+      "name": "Никита Нестеров",
+      "role": "Защитник",
+      "status": "starting"
+     },
+     {
+      "name": "Максим Соркин",
+      "role": "Центрфорвард",
+      "status": "out",
+      "reason": "Травма"
+     }
+    ]
+   },
+   "motivation": {
+    "summary": "Принципиальное армейское дерби за посев в Западной конференции.",
+    "explanation": "Команды разделяют 4 очка в таблице Запада.",
+    "source": "КХЛ"
+   },
+   "fatigueAndTravel": {
+    "summary": "Равный график отдыха (по 2 дня без перелётов в последние сутки).",
+    "explanation": "ЦСКА прибыл в Санкт-Петербург накануне игры.",
+    "source": "Календарь КХЛ"
+   },
+   "upcomingSchedule": [
+    {
+     "date": "2026-12-01",
+     "team": "СКА",
+     "opponent": "Адмирал",
+     "tournament": "КХЛ",
+     "daysRest": 1
+    },
+    {
+     "date": "2026-12-02",
+     "team": "ЦСКА",
+     "opponent": "Салават Юлаев",
+     "tournament": "КХЛ",
+     "daysRest": 2
+    }
+   ],
+   "upcomingSource": "Календарь КХЛ",
+   "weather": {
+    "applicable": false,
+    "noteIfNotApplicable": "Закрытая ледовая арена (СКА Арена). Погодные условия не применимы."
+   },
+   "oddsHistory": {
+    "available": true,
+    "openingOdds": 1.64,
+    "currentOdds": 1.55,
+    "movementSummary": "Коэффициент на ИТБ1 (2.5) снизился с 1.64 до 1.55 после подтверждения Просветова и потери Соркина у ЦСКА.",
+    "source": "Мониторинг линий",
+    "timeline": [
+     {
+      "recordedAt": "2026-11-29T07:00:00.000Z",
+      "outcomeLabel": "ИТБ1 (2.5) СКА",
+      "odds": 1.64,
+      "source": "Линия открытия"
+     },
+     {
+      "recordedAt": "2026-11-29T13:45:00.000Z",
+      "outcomeLabel": "ИТБ1 (2.5) СКА",
+      "odds": 1.55,
+      "source": "После уточнения заявки"
+     }
+    ]
+   },
+   "bettingVolume": {
+    "available": false,
+    "unavailableReason": "Открытые данные по объёмам ставок на регулярный чемпионат КХЛ недоступны."
+   },
+   "tournamentPrestige": {
+    "tier": "Регулярный чемпионат КХЛ (мужчины)",
+    "significanceNote": "Борьба за преимущество домашнего льда в плей-офф Кубка Гагарина.",
+    "source": "Регламент КХЛ"
+   },
+   "rivalryContext": {
+    "summary": "Армейское дерби СКА — ЦСКА.",
+    "explanation": "Матчи между клубами стабильно проходят с повышенной результативностью спецбригад.",
+    "source": "Архив КХЛ"
+   },
+   "news": [
+    {
+     "id": "n-hk-1",
+     "title": "Большинство СКА — лучшее в лиге в текущем месяце",
+     "source": "КХЛ",
+     "publishedAt": "2026-11-29T12:00:00.000Z",
+     "summary": "Реализация лишнего составила 28% за последние 8 матчей.",
+     "kind": "news"
+    }
+   ],
+   "externalOpinions": {
+    "available": true,
+    "publicationsStudied": 5,
+    "outcomeDistribution": [
+     {
+      "outcomeLabel": "ИТБ СКА (2.5) / Тотал больше",
+      "count": 3
+     },
+     {
+      "outcomeLabel": "Победа ЦСКА (с ОТ)",
+      "count": 2
+     }
+    ],
+    "alignedCount": 3,
+    "opposingCount": 2,
+    "neutralCount": 0,
+    "preliminaryVsFinalComparison": "Предварительно два обозревателя поддерживали победу СКА, после новости об ограничении Грицюка акцент сместился на результативность большинства хозяев.",
+    "sources": [
+     {
+      "id": "ext-hk-1",
+      "category": "ru_sites",
+      "author": "Алексей Шевченко",
+      "outlet": "Спорт-Экспресс",
+      "publishedAt": "2026-11-29T11:10:00.000Z",
+      "stance": "Отмечает слабость меньшинства ЦСКА без Соркина при высокой атаке СКА.",
+      "alignment": "aligned",
+      "url": "https://www.sport-express.ru"
+     },
+     {
+      "id": "ext-hk-2",
+      "category": "ru_sites",
+      "author": "Дарья Тубольцева",
+      "outlet": "Чемпионат",
+      "publishedAt": "2026-11-29T12:30:00.000Z",
+      "stance": "Допускает плотный счёт и шанс ЦСКА зацепиться за овертайм за счёт дисциплины.",
+      "alignment": "opposing",
+      "url": "https://www.championat.com"
+     },
+     {
+      "id": "ext-hk-3",
+      "category": "youtube",
+      "author": "Скользкий лёд",
+      "outlet": "YouTube · Разбор КХЛ",
+      "publishedAt": "2026-11-29T13:20:00.000Z",
+      "stance": "Разбирает спецбригады СКА и прогнозирует не менее 3 шайб хозяев.",
+      "alignment": "aligned",
+      "url": "https://www.youtube.com"
+     },
+     {
+      "id": "ext-hk-4",
+      "category": "foreign_sites",
+      "author": "KHL Analytics Desk",
+      "outlet": "Eurohockey",
+      "publishedAt": "2026-11-29T13:45:00.000Z",
+      "stance": "Указывает на высокий ожидаемый темп смен в первой половине встречи.",
+      "alignment": "aligned",
+      "url": "https://www.eurohockey.com"
+     }
+    ]
+   },
+   "sources": [
+    {
+     "id": "s-hk-1",
+     "name": "Официальный сайт КХЛ",
+     "category": "Протоколы",
+     "url": "https://www.khl.ru",
+     "updatedAt": "2026-11-29T13:40:00.000Z",
+     "reliability": "high"
+    }
+   ],
+   "reports": {
+    "preliminary": {
+     "type": "preliminary",
+     "windowLabel": "Предварительный отчёт (за 9 ч до начала)",
+     "generatedAt": "2026-11-29T07:30:00.000Z",
+     "predictedOutcome": "Победа СКА",
+     "outcomeType": "win",
+     "gamePeriod": "Основное время",
+     "odds": 1.85,
+     "calculatedProbabilityPct": null,
+     "verdict": "Предварительный выбор: победа СКА в основное время",
+     "summary": "Потеря Соркина снижает устойчивость ЦСКА на вбрасываниях в своей зоне.",
+     "factors": [
+      {
+       "title": "Потеря центрфорварда гостей",
+       "explanation": "Максим Соркин пропускает встречу, ослабляя меньшинство.",
+       "source": "Список травмированных КХЛ"
+      }
+     ],
+     "risks": [
+      "Высокий показатель удалений СКА в дерби."
+     ]
+    },
+    "recheck": {
+     "type": "recheck",
+     "windowLabel": "Обновлённый отчёт (предматчевая сводка)",
+     "generatedAt": "2026-11-29T13:45:00.000Z",
+     "predictedOutcome": "Индивидуальный тотал СКА больше (2.5)",
+     "outcomeType": "individual_total",
+     "gamePeriod": "Основное время",
+     "odds": 1.55,
+     "calculatedProbabilityPct": null,
+     "verdict": "Прогноз изменён на «Индивидуальный тотал СКА больше (2.5)»",
+     "summary": "Ограниченное участие Грицюка повышает риск при игре в равных составах, поэтому исход заменён на результативность атаки СКА.",
+     "factors": [
+      {
+       "title": "Спецбригада большинства хозяев",
+       "explanation": "28% реализации лишнего против ослабленного меньшинства ЦСКА.",
+       "source": "КХЛ Telemetry"
+      }
+     ],
+     "risks": [
+      "Высокий процент спасений Просветова в стартовые минуты."
+     ],
+     "previousVersionNote": "Ранее (12:30): Победа СКА (Основное время) · кэф 1.85",
+     "changesSincePreliminary": [
+      "Прогноз заменён: Победа СКА (1.85) → Индивидуальный тотал СКА больше 2.5 (1.55).",
+      "Статус Арсения Грицюка переведён в «ограниченное игровое время».",
+      "Подтверждены стартовые вратари: Заврагин против Просветова."
+     ]
+    }
+   },
+   "limitations": {
+    "completenessPct": 91,
+    "missingBlocks": [
+     "Денежные объёмы ставок"
+    ],
+    "notes": "Данные протокола обновлены перед матчем."
+   }
+  },
+  {
+   "id": "m-bk-cska-zen",
+   "sport": "basketball",
+   "country": "Россия",
+   "countryCode": "ru",
+   "competitionId": "bk-vtb-united-league",
+   "tournament": "Единая лига ВТБ (мужчины)",
+   "round": "Тур 16",
+   "gender": "men",
+   "date": "2026-11-29",
+   "startTimeIso": "2026-11-29T15:00:00.000Z",
+   "lastUpdatedIso": "2026-11-29T09:00:00.000Z",
+   "participantA": "ЦСКА",
+   "participantB": "Зенит",
+   "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/dzmymh1680700687.png",
+   "participantBLogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/6o7td41521741546.png",
+   "participantACountry": "Россия",
+   "participantBCountry": "Россия",
+   "participantACountryCode": "ru",
+   "participantBCountryCode": "ru",
+   "venue": "Мегаспорт",
+   "city": "Москва",
+   "status": "upcoming",
+   "predictionStatus": "preliminary",
+   "analyticsAvailable": true,
+   "prediction": {
+    "outcomeText": "Тотал больше (161.5)",
+    "outcomeType": "total",
+    "gamePeriod": "Весь матч (с ОТ)",
+    "odds": 1.48,
+    "calculatedProbabilityPct": null,
+    "status": "preliminary",
+    "generatedAt": "2026-11-29T09:00:00.000Z",
+    "recheckScheduledAt": "2026-11-29T14:30:00.000Z",
+    "reasoning": "Обе команды входят в топ-3 лиги по атакующему рейтингу (87.5 и 86.3 очка за игру) при высоком темпе владений.",
+    "limitations": "Уточняется участие Алексы Аврамовича в утренней заявке.",
+    "changeHistory": [
+     {
+      "id": "ch-bk-1",
+      "changedAt": "2026-11-29T09:00:00.000Z",
+      "title": "Сформирован предварительный прогноз",
+      "reason": "Базовая оценка атакующих рейтингов команд до выхода заявки на 12 игроков.",
+      "newValue": "Тотал больше (161.5) · кэф 1.48"
+     }
+    ]
+   },
+   "standings": [
+    {
+     "position": 1,
+     "participant": "ЦСКА",
+     "played": 15,
+     "wins": 13,
+     "losses": 2,
+     "diff": "1312:1104",
+     "points": 28,
+     "isHighlighted": true
+    },
+    {
+     "position": 2,
+     "participant": "Зенит",
+     "played": 15,
+     "wins": 12,
+     "losses": 3,
+     "diff": "1295:1118",
+     "points": 27,
+     "isHighlighted": true
+    }
+   ],
+   "standingsSource": "Единая лига ВТБ",
+   "recentA": [
+    {
+     "date": "2026-11-25",
+     "opponent": "Локомотив-Кубань",
+     "homeOrAway": "away",
+     "score": "88:84",
+     "outcome": "W",
+     "tournament": "Лига ВТБ"
+    },
+    {
+     "date": "2026-11-21",
+     "opponent": "Парма",
+     "homeOrAway": "home",
+     "score": "96:72",
+     "outcome": "W",
+     "tournament": "Лига ВТБ"
+    }
+   ],
+   "recentB": [
+    {
+     "date": "2026-11-26",
+     "opponent": "МБА-МАИ",
+     "homeOrAway": "home",
+     "score": "91:69",
+     "outcome": "W",
+     "tournament": "Лига ВТБ"
+    },
+    {
+     "date": "2026-11-22",
+     "opponent": "УНИКС",
+     "homeOrAway": "away",
+     "score": "79:83",
+     "outcome": "L",
+     "tournament": "Лига ВТБ"
+    }
+   ],
+   "recentSource": "Единая лига ВТБ",
+   "headToHead": [
+    {
+     "date": "2026-10-15",
+     "tournament": "Лига ВТБ",
+     "homeTeam": "Зенит",
+     "awayTeam": "ЦСКА",
+     "score": "77:83",
+     "winner": "away"
+    }
+   ],
+   "headToHeadSource": "Единая лига ВТБ",
+   "lineups": {
+    "sideAName": "ЦСКА",
+    "sideBName": "Зенит",
+    "confirmed": false,
+    "source": "Предварительная заявка клубов",
+    "sideAPlayers": [
+     {
+      "name": "Мело Тримбл",
+      "role": "Разыгрывающий",
+      "status": "starting"
+     },
+     {
+      "name": "Алекса Аврамович",
+      "role": "Защитник",
+      "status": "questionable",
+      "reason": "Ушиб кисти"
+     }
+    ],
+    "sideBPlayers": [
+     {
+      "name": "Трент Фрейзер",
+      "role": "Разыгрывающий",
+      "status": "starting"
+     },
+     {
+      "name": "Дуэйн Бэйкон",
+      "role": "Форвард",
+      "status": "starting"
+     }
+    ]
+   },
+   "upcomingSchedule": [
+    {
+     "date": "2026-12-04",
+     "team": "ЦСКА",
+     "opponent": "Автодор",
+     "tournament": "Лига ВТБ",
+     "daysRest": 5
+    }
+   ],
+   "upcomingSource": "Календарь ВТБ",
+   "weather": {
+    "applicable": false,
+    "noteIfNotApplicable": "Закрытый баскетбольный зал (Мегаспорт). Погодные условия не применимы."
+   },
+   "oddsHistory": {
+    "available": true,
+    "openingOdds": 1.52,
+    "currentOdds": 1.48,
+    "movementSummary": "Планка тотала сдвинулась со 160.5 до 161.5, коэффициент скорректирован к 1.48.",
+    "source": "Линия дня",
+    "timeline": [
+     {
+      "recordedAt": "2026-11-29T05:00:00.000Z",
+      "outcomeLabel": "ТБ (161.5)",
+      "odds": 1.52,
+      "source": "Утренняя линия"
+     },
+     {
+      "recordedAt": "2026-11-29T09:00:00.000Z",
+      "outcomeLabel": "ТБ (161.5)",
+      "odds": 1.48,
+      "source": "Текущая линия"
+     }
+    ]
+   },
+   "bettingVolume": {
+    "available": false,
+    "unavailableReason": "Данные об объёмах ставок недоступны."
+   },
+   "tournamentPrestige": {
+    "tier": "Высший клубный турнир (мужчины)",
+    "significanceNote": "Матч за первое место регулярного чемпионата Лиги ВТБ.",
+    "source": "Единая лига ВТБ"
+   },
+   "rivalryContext": {
+    "summary": "Центральное противостояние лидеров Лиги ВТБ.",
+    "explanation": "Регулярные соперники по финальным сериям последних сезонов.",
+    "source": "Единая лига ВТБ"
+   },
+   "news": [
+    {
+     "id": "n-bk-1",
+     "title": "Решение по участию Аврамовича примут на разминке",
+     "source": "ПБК ЦСКА",
+     "publishedAt": "2026-11-29T08:10:00.000Z",
+     "summary": "Защитник тренируется в щадящем режиме.",
+     "kind": "news"
+    }
+   ],
+   "externalOpinions": {
+    "available": false,
+    "publicationsStudied": 0,
+    "outcomeDistribution": [],
+    "alignedCount": 0,
+    "opposingCount": 0,
+    "neutralCount": 0,
+    "sources": []
+   },
+   "sources": [
+    {
+     "id": "s-bk-1",
+     "name": "Единая лига ВТБ",
+     "category": "Статистика",
+     "url": "https://vtb-league.com",
+     "updatedAt": "2026-11-29T09:00:00.000Z",
+     "reliability": "high"
+    }
+   ],
+   "reports": {
+    "preliminary": {
+     "type": "preliminary",
+     "windowLabel": "Предварительный отчёт",
+     "generatedAt": "2026-11-29T09:00:00.000Z",
+     "predictedOutcome": "Тотал больше (161.5)",
+     "outcomeType": "total",
+     "gamePeriod": "Весь матч (с ОТ)",
+     "odds": 1.48,
+     "calculatedProbabilityPct": null,
+     "verdict": "Высокий темп обеих команд поддерживает верхний тотал",
+     "summary": "При выходе Аврамовича и Фрейзера команды стабильно набирают от 80 очков каждая.",
+     "factors": [
+      {
+       "title": "Средняя результативность",
+       "explanation": "ЦСКА набирает 87.5, Зенит — 86.3 очка за встречу.",
+       "source": "Единая лига ВТБ"
+      }
+     ],
+     "risks": [
+      "Неподтверждённый статус Аврамовича до финальной заявки."
+     ]
+    }
+   },
+   "limitations": {
+    "completenessPct": 80,
+    "missingBlocks": [
+     "Официальная заявка на 12 игроков",
+     "Мнения сторонних аналитиков"
+    ],
+    "notes": "Запланирована повторная проверка за 30 минут до начала."
+   }
+  },
+  {
+   "id": "m-tn-sin-alc",
+   "sport": "tennis",
+   "country": "Италия",
+   "countryCode": "it",
+   "competitionId": "tn-atp-masters-1000",
+   "tournament": "ATP Masters 1000",
+   "round": "Полуфинал (одиночный разряд)",
+   "gender": "men",
+   "date": "2026-11-29",
+   "startTimeIso": "2026-11-29T18:00:00.000Z",
+   "lastUpdatedIso": "2026-11-29T10:20:00.000Z",
+   "participantA": "Янник Синнер",
+   "participantB": "Карлос Алькарас",
+   "participantACountry": "Италия",
+   "participantBCountry": "Испания",
+   "participantACountryCode": "it",
+   "participantBCountryCode": "es",
+   "participantAPhotoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Jannik_Sinner_2025_US_Open.jpg/330px-Jannik_Sinner_2025_US_Open.jpg",
+   "participantBPhotoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/25th_Laureus_World_Sports_Awards_-_Red_Carpet_-_Carlos_Alcaraz_-_240422_192324_%28cropped%29.jpg/330px-25th_Laureus_World_Sports_Awards_-_Red_Carpet_-_Carlos_Alcaraz_-_240422_192324_%28cropped%29.jpg",
+   "venue": "Центральный корт",
+   "city": "Турин",
+   "status": "upcoming",
+   "predictionStatus": "awaiting_recheck",
+   "analyticsAvailable": true,
+   "prediction": {
+    "outcomeText": "Победа Янник Синнер",
+    "outcomeType": "win",
+    "gamePeriod": "Весь матч",
+    "odds": 1.85,
+    "calculatedProbabilityPct": null,
+    "status": "awaiting_recheck",
+    "generatedAt": "2026-11-29T10:20:00.000Z",
+    "recheckScheduledAt": "2026-11-29T17:30:00.000Z",
+    "reasoning": "Прохладный быстрый хард усиливает первую подачу Синнера (91% удержанных геймов), тогда как у Алькараса зафиксирована сокращённая утренняя тренировка.",
+    "limitations": "Положительный баланс личных встреч Алькараса в текущем сезоне.",
+    "changeHistory": [
+     {
+      "id": "ch-tn-1",
+      "changedAt": "2026-11-29T10:20:00.000Z",
+      "title": "Ожидается повторная проверка",
+      "reason": "Алькарас сократил утреннюю тренировку; назначен контрольный просмотр разминки в 22:30.",
+      "newValue": "Победа Янник Синнер · кэф 1.85"
+     }
+    ]
+   },
+   "standings": [
+    {
+     "position": 1,
+     "participant": "Янник Синнер",
+     "played": 68,
+     "wins": 62,
+     "losses": 6,
+     "diff": "142:29",
+     "points": 11240,
+     "isHighlighted": true
+    },
+    {
+     "position": 3,
+     "participant": "Карлос Алькарас",
+     "played": 65,
+     "wins": 54,
+     "losses": 11,
+     "diff": "126:38",
+     "points": 7940,
+     "isHighlighted": true
+    }
+   ],
+   "standingsSource": "Рейтинг ATP",
+   "recentA": [
+    {
+     "date": "2026-11-27",
+     "opponent": "Тейлор Фриц",
+     "homeOrAway": "neutral",
+     "score": "6:4, 6:3",
+     "outcome": "W",
+     "tournament": "ATP"
+    },
+    {
+     "date": "2026-11-25",
+     "opponent": "Даниил Медведев",
+     "homeOrAway": "neutral",
+     "score": "6:3, 6:4",
+     "outcome": "W",
+     "tournament": "ATP"
+    }
+   ],
+   "recentB": [
+    {
+     "date": "2026-11-27",
+     "opponent": "Александр Зверев",
+     "homeOrAway": "neutral",
+     "score": "6:7, 6:4, 6:3",
+     "outcome": "W",
+     "tournament": "ATP"
+    },
+    {
+     "date": "2026-11-25",
+     "opponent": "Андрей Рублёв",
+     "homeOrAway": "neutral",
+     "score": "6:3, 7:6",
+     "outcome": "W",
+     "tournament": "ATP"
+    }
+   ],
+   "recentSource": "ATP Infosys Stats",
+   "headToHead": [
+    {
+     "date": "2026-10-04",
+     "tournament": "Пекин ATP 500",
+     "homeTeam": "Янник Синнер",
+     "awayTeam": "Карлос Алькарас",
+     "score": "7:6, 4:6, 6:7",
+     "winner": "away"
+    },
+    {
+     "date": "2026-06-12",
+     "tournament": "Ролан Гаррос",
+     "homeTeam": "Карлос Алькарас",
+     "awayTeam": "Янник Синнер",
+     "score": "2:6, 6:3, 3:6, 6:4, 6:3",
+     "winner": "home"
+    }
+   ],
+   "headToHeadSource": "ATP Head2Head",
+   "lineups": {
+    "sideAName": "Янник Синнер",
+    "sideBName": "Карлос Алькарас",
+    "formationOrFormat": "Одиночный разряд (мужчины)",
+    "confirmed": true,
+    "confirmedAt": "2026-11-29T10:00:00.000Z",
+    "source": "Сетка ATP",
+    "sideAPlayers": [
+     {
+      "name": "Янник Синнер",
+      "role": "Правша, двуручный бэкхенд",
+      "status": "starting"
+     }
+    ],
+    "sideBPlayers": [
+     {
+      "name": "Карлос Алькарас",
+      "role": "Правша, двуручный бэкхенд",
+      "status": "questionable",
+      "reason": "Дискомфорт голеностопа"
+     }
+    ]
+   },
+   "fatigueAndTravel": {
+    "summary": "Синнер провёл на корте на 1 ч 16 мин меньше за два предыдущих круга.",
+    "explanation": "Алькарас отыграл затяжной трёхсетовый четвертьфинал.",
+    "source": "ATP Match Telemetry"
+   },
+   "upcomingSchedule": [],
+   "weather": {
+    "applicable": true,
+    "temperatureC": 11,
+    "condition": "Ясно, без осадков",
+    "windSpeedMs": 2.1,
+    "humidityPct": 58,
+    "precipitationPct": 0,
+    "surfaceCondition": "Хард (CPI 37, быстрый отскок)",
+    "source": "MeteoAM Italy"
+   },
+   "oddsHistory": {
+    "available": true,
+    "openingOdds": 1.92,
+    "currentOdds": 1.85,
+    "movementSummary": "Победа Синнера опустилась с 1.92 до 1.85 после сокращённой тренировки Алькараса.",
+    "source": "ATP Odds Monitor",
+    "timeline": [
+     {
+      "recordedAt": "2026-11-29T05:00:00.000Z",
+      "outcomeLabel": "Победа Синнер",
+      "odds": 1.92,
+      "source": "Линия открытия"
+     },
+     {
+      "recordedAt": "2026-11-29T10:20:00.000Z",
+      "outcomeLabel": "Победа Синнер",
+      "odds": 1.85,
+      "source": "Текущая линия"
+     }
+    ]
+   },
+   "bettingVolume": {
+    "available": true,
+    "totalVolumeText": "€ 412 000 на биржевых рынках исхода (оценка)",
+    "distributionNote": "58% объёма приходится на победу Синнера, 42% — на победу Алькараса.",
+    "source": "Открытая сводка биржевой ликвидности"
+   },
+   "tournamentPrestige": {
+    "tier": "ATP Masters 1000 / Итоговая серия",
+    "prizePool": "$ 15.25 млн общий призовой фонд",
+    "significanceNote": "Высокие рейтинговые очки (до 1500) обеспечивают максимальную мотивацию лидеров.",
+    "source": "Официальный регламент ATP"
+   },
+   "climateAdaptation": {
+    "summary": "Синнер выступает в домашних условиях Турина и прошёл полную неделю адаптации.",
+    "explanation": "Уровень влажности и высота над уровнем моря знакомы обоим участникам.",
+    "source": "ATP Media Notes"
+   },
+   "rivalryContext": {
+    "summary": "Ключевое соперничество поколения в мужском туре.",
+    "explanation": "Десятая официальная встреча игроков в рамках ATP.",
+    "source": "ATP Head2Head"
+   },
+   "tennisPlayerTraits": {
+    "summary": "Синнер стабильнее на первой подаче, Алькарас опаснее в укороченных и выходах к сетке.",
+    "explanation": "Оба правши; на быстром харде плоские удары Синнера с задней линии сокращают время на подготовку ответа.",
+    "source": "ATP Infosys Stats"
+   },
+   "tennisDoublesParticipation": {
+    "available": true,
+    "playerADoubles": "Янник Синнер не заявлен в парный разряд и микст на этом турнире.",
+    "playerBDoubles": "Карлос Алькарас не участвует в парном разряде и миксте на этом турнире.",
+    "extraLoadNote": "Дополнительная нагрузка от парных матчей отсутствует у обоих теннисистов.",
+    "source": "Заявочный лист парного разряда ATP"
+   },
+   "news": [
+    {
+     "id": "n-tn-1",
+     "title": "Алькарас сократил утреннюю тренировку до 35 минут",
+     "source": "ATP Tour Media",
+     "publishedAt": "2026-11-29T09:45:00.000Z",
+     "summary": "Испанец тренировал преимущественно подачу, избегая длинных рывков.",
+     "kind": "news"
+    }
+   ],
+   "externalOpinions": {
+    "available": true,
+    "publicationsStudied": 6,
+    "outcomeDistribution": [
+     {
+      "outcomeLabel": "Победа Синнера",
+      "count": 4
+     },
+     {
+      "outcomeLabel": "Победа Алькараса",
+      "count": 2
+     }
+    ],
+    "alignedCount": 4,
+    "opposingCount": 2,
+    "neutralCount": 0,
+    "preliminaryVsFinalComparison": "Повторный отчёт ещё не сформирован; ожидается контроль разминки в 22:30.",
+    "sources": [
+     {
+      "id": "ext-tn-1",
+      "category": "foreign_sites",
+      "author": "Грег Руседски",
+      "outlet": "Tennis Channel",
+      "publishedAt": "2026-11-29T09:00:00.000Z",
+      "stance": "Быстрый вечерний хард даёт заметное преимущество первой подаче Синнера.",
+      "alignment": "aligned",
+      "url": "https://www.tennischannel.com"
+     },
+     {
+      "id": "ext-tn-2",
+      "category": "foreign_sites",
+      "author": "Алекс Корретха",
+      "outlet": "Eurosport",
+      "publishedAt": "2026-11-29T09:50:00.000Z",
+      "stance": "Считает, что разнообразие приёма Алькараса переломит ход затяжных геймов.",
+      "alignment": "opposing",
+      "url": "https://www.eurosport.com"
+     },
+     {
+      "id": "ext-tn-3",
+      "category": "ru_sites",
+      "author": "Даниил Сальников",
+      "outlet": "Чемпионат · Теннис",
+      "publishedAt": "2026-11-29T10:10:00.000Z",
+      "stance": "Указывает на высокий процент первой подачи Синнера на харде в зале.",
+      "alignment": "aligned",
+      "url": "https://www.championat.com"
+     },
+     {
+      "id": "ext-tn-4",
+      "category": "youtube",
+      "author": "Больше! Теннис",
+      "outlet": "YouTube",
+      "publishedAt": "2026-11-29T11:00:00.000Z",
+      "stance": "Разбор утренней тренировки в Турине: акцент на усталость Алькараса после четвертьфинала.",
+      "alignment": "aligned",
+      "url": "https://www.youtube.com"
+     }
+    ]
+   },
+   "sources": [
+    {
+     "id": "s-tn-1",
+     "name": "ATP Infosys Stats",
+     "category": "Статистика",
+     "url": "https://www.atptour.com",
+     "updatedAt": "2026-11-29T10:00:00.000Z",
+     "reliability": "high"
+    },
+    {
+     "id": "s-tn-2",
+     "name": "MeteoAM Italy",
+     "category": "Погода",
+     "url": "https://www.meteoam.it",
+     "updatedAt": "2026-11-29T10:10:00.000Z",
+     "reliability": "high"
+    }
+   ],
+   "reports": {
+    "preliminary": {
+     "type": "preliminary",
+     "windowLabel": "Предварительный отчёт (ожидается проверка в 22:30)",
+     "generatedAt": "2026-11-29T10:20:00.000Z",
+     "predictedOutcome": "Победа Янник Синнер",
+     "outcomeType": "win",
+     "gamePeriod": "Весь матч",
+     "odds": 1.85,
+     "calculatedProbabilityPct": null,
+     "verdict": "Перевес Синнера за счёт первой подачи и меньшей усталости",
+     "summary": "Требуется повторная проверка перед выходом на корт после вечерней разминки Алькараса.",
+     "factors": [
+      {
+       "title": "Процент удержания подачи",
+       "explanation": "91% удержанных геймов на своей подаче у Синнера на турнире.",
+       "source": "ATP Infosys Stats"
+      }
+     ],
+     "risks": [
+      "Положительный счёт личных встреч в сезоне в пользу Алькараса."
+     ]
+    }
+   },
+   "limitations": {
+    "completenessPct": 86,
+    "missingBlocks": [
+     "Повторная проверка за 30 минут до начала матча"
+    ],
+    "notes": "Повторная проверка назначена на 22:30."
+   }
+  },
+  {
+   "id": "m-vb-din-loc",
+   "sport": "volleyball",
+   "country": "Россия",
+   "countryCode": "ru",
+   "competitionId": "vb-cev-champions-league-women",
+   "tournament": "Лига чемпионов ЕКВ (женщины)",
+   "round": "Групповой этап · Тур 3",
+   "gender": "women",
+   "date": "2026-11-29",
+   "startTimeIso": "2026-11-29T16:00:00.000Z",
+   "lastUpdatedIso": "2026-11-29T10:15:00.000Z",
+   "participantA": "Динамо-Ак Барс",
+   "participantB": "Локомотив-Калининград",
+   "participantACountry": "Россия",
+   "participantBCountry": "Россия",
+   "participantACountryCode": "ru",
+   "participantBCountryCode": "ru",
+   "venue": "Центр волейбола",
+   "city": "Казань",
+   "status": "upcoming",
+   "predictionStatus": "preliminary",
+   "analyticsAvailable": true,
+   "prediction": {
+    "outcomeText": "Фора Динамо-Ак Барс (-1.5) по партиям",
+    "outcomeType": "handicap",
+    "gamePeriod": "Весь матч",
+    "odds": 1.72,
+    "calculatedProbabilityPct": null,
+    "status": "preliminary",
+    "generatedAt": "2026-11-29T10:15:00.000Z",
+    "recheckScheduledAt": "2026-11-29T15:30:00.000Z",
+    "reasoning": "Казанский клуб лидирует в группе (6:1 по сетам) и имеет более стабильный приём на домашней площадке.",
+    "limitations": "Ожидается подтверждение стартового протокола ЕКВ за час до игры.",
+    "changeHistory": [
+     {
+      "id": "ch-vb-1",
+      "changedAt": "2026-11-29T10:15:00.000Z",
+      "title": "Сформирован предварительный отчёт",
+      "reason": "Анализ групповой статистики CEV и домашних матчей.",
+      "newValue": "Фора Динамо-Ак Барс (-1.5) · кэф 1.72"
+     }
+    ]
+   },
+   "standings": [
+    {
+     "position": 1,
+     "participant": "Динамо-Ак Барс",
+     "played": 2,
+     "wins": 2,
+     "losses": 0,
+     "diff": "6:1",
+     "points": 6,
+     "isHighlighted": true
+    },
+    {
+     "position": 2,
+     "participant": "Локомотив-Калининград",
+     "played": 2,
+     "wins": 1,
+     "losses": 1,
+     "diff": "4:4",
+     "points": 3,
+     "isHighlighted": true
+    }
+   ],
+   "standingsSource": "CEV",
+   "recentA": [
+    {
+     "date": "2026-11-25",
+     "opponent": "Заречье-Одинцово",
+     "homeOrAway": "home",
+     "score": "3:0",
+     "outcome": "W",
+     "tournament": "Суперлига"
+    }
+   ],
+   "recentB": [
+    {
+     "date": "2026-11-25",
+     "opponent": "Протон",
+     "homeOrAway": "home",
+     "score": "3:1",
+     "outcome": "W",
+     "tournament": "Суперлига"
+    }
+   ],
+   "recentSource": "ВФВ",
+   "headToHead": [
+    {
+     "date": "2026-10-10",
+     "tournament": "Кубок Столетия",
+     "homeTeam": "Динамо-Ак Барс",
+     "awayTeam": "Локомотив-Калининград",
+     "score": "3:2",
+     "winner": "home"
+    }
+   ],
+   "headToHeadSource": "ВФВ",
+   "lineups": {
+    "sideAName": "Динамо-Ак Барс",
+    "sideBName": "Локомотив-Калининград",
+    "confirmed": false,
+    "sideAPlayers": [],
+    "sideBPlayers": []
+   },
+   "upcomingSchedule": [],
+   "weather": {
+    "applicable": false,
+    "noteIfNotApplicable": "Закрытый волейбольный зал. Погодные условия не применимы."
+   },
+   "oddsHistory": {
+    "available": false,
+    "timeline": []
+   },
+   "bettingVolume": {
+    "available": false,
+    "unavailableReason": "Данные об объёмах ставок недоступны."
+   },
+   "tournamentPrestige": {
+    "tier": "Лига чемпионов ЕКВ (женщины)",
+    "significanceNote": "Прямой выход в четвертьфинал получает только победитель группы.",
+    "source": "Регламент CEV"
+   },
+   "news": [],
+   "externalOpinions": {
+    "available": false,
+    "publicationsStudied": 0,
+    "outcomeDistribution": [],
+    "alignedCount": 0,
+    "opposingCount": 0,
+    "neutralCount": 0,
+    "sources": []
+   },
+   "sources": [
+    {
+     "id": "s-vb-1",
+     "name": "CEV Data Hub",
+     "category": "Еврокубки",
+     "url": "https://www.cev.eu",
+     "updatedAt": "2026-11-29T10:10:00.000Z",
+     "reliability": "medium"
+    }
+   ],
+   "reports": {
+    "preliminary": {
+     "type": "preliminary",
+     "windowLabel": "Предварительный отчёт",
+     "generatedAt": "2026-11-29T10:15:00.000Z",
+     "predictedOutcome": "Фора Динамо-Ак Барс (-1.5) по партиям",
+     "outcomeType": "handicap",
+     "gamePeriod": "Весь матч",
+     "odds": 1.72,
+     "calculatedProbabilityPct": null,
+     "verdict": "Домашнее преимущество и качество блока в пользу Динамо-Ак Барс",
+     "summary": "Команда уверенно проводит домашние матчи группового этапа.",
+     "factors": [
+      {
+       "title": "Баланс партий в группе",
+       "explanation": "Динамо-Ак Барс уступило лишь одну партию за два стартовых тура.",
+       "source": "CEV Data Hub"
+      }
+     ],
+     "risks": [
+      "Стартовая заявка на матч будет опубликована перед разминкой."
+     ]
+    }
+   },
+   "limitations": {
+    "completenessPct": 68,
+    "missingBlocks": [
+     "Стартовые составы ЕКВ",
+     "История коэффициентов",
+     "Мнения аналитиков"
+    ],
+    "notes": "Ожидается финальный протокол перед началом встречи."
+   }
+  },
+  {
+   "id": "m-fb-bay-lev",
+   "sport": "football",
+   "country": "Германия",
+   "countryCode": "de",
+   "competitionId": "fb-ger-bundesliga",
+   "tournament": "Бундеслига",
+   "leagueLogoUrl": "https://media.api-sports.io/football/leagues/78.png",
+   "round": "Тур 13",
+   "gender": "men",
+   "date": "2026-11-30",
+   "startTimeIso": "2026-11-30T17:30:00.000Z",
+   "lastUpdatedIso": "2026-11-29T11:00:00.000Z",
+   "participantA": "Бавария",
+   "participantB": "Байер",
+   "participantALogoUrl": "https://media.api-sports.io/football/teams/157.png",
+   "participantBLogoUrl": "https://media.api-sports.io/football/teams/168.png",
+   "participantACountry": "Германия",
+   "participantBCountry": "Германия",
+   "participantACountryCode": "de",
+   "participantBCountryCode": "de",
+   "venue": "Альянц Арена",
+   "city": "Мюнхен",
+   "status": "upcoming",
+   "predictionStatus": "pending_analysis",
+   "analyticsAvailable": false,
+   "prediction": {
+    "outcomeText": "Ожидается формирование прогноза",
+    "outcomeType": "win",
+    "gamePeriod": "Основное время",
+    "odds": null,
+    "calculatedProbabilityPct": null,
+    "status": "pending_analysis",
+    "generatedAt": "2026-11-29T11:00:00.000Z",
+    "recheckScheduledAt": "2026-11-30T08:30:00.000Z",
+    "reasoning": "Матч запланирован на завтра; первичный анализ ещё не запущен.",
+    "limitations": "Ожидается утренняя сводка составов и тренировочных отчётов.",
+    "changeHistory": []
+   },
+   "standings": [
+    {
+     "position": 1,
+     "participant": "Бавария",
+     "played": 12,
+     "wins": 9,
+     "draws": 3,
+     "losses": 0,
+     "diff": "36:10",
+     "points": 30,
+     "isHighlighted": true
+    },
+    {
+     "position": 3,
+     "participant": "Байер",
+     "played": 12,
+     "wins": 7,
+     "draws": 4,
+     "losses": 1,
+     "diff": "28:17",
+     "points": 25,
+     "isHighlighted": true
+    }
+   ],
+   "standingsSource": "Бундеслига",
+   "recentA": [],
+   "recentB": [],
+   "headToHead": [],
+   "lineups": {
+    "sideAName": "Бавария",
+    "sideBName": "Байер",
+    "confirmed": false,
+    "sideAPlayers": [],
+    "sideBPlayers": []
+   },
+   "upcomingSchedule": [],
+   "weather": {
+    "applicable": true,
+    "temperatureC": 3,
+    "condition": "Пасмурно",
+    "windSpeedMs": 3.1,
+    "humidityPct": 79,
+    "precipitationPct": 15,
+    "surfaceCondition": "Натуральный газон",
+    "source": "DWD Wetter"
+   },
+   "oddsHistory": {
+    "available": false,
+    "timeline": []
+   },
+   "bettingVolume": {
+    "available": false,
+    "unavailableReason": "Данные недоступны."
+   },
+   "news": [],
+   "externalOpinions": {
+    "available": false,
+    "publicationsStudied": 0,
+    "outcomeDistribution": [],
+    "alignedCount": 0,
+    "opposingCount": 0,
+    "neutralCount": 0,
+    "sources": []
+   },
+   "sources": [
+    {
+     "id": "s-bl-1",
+     "name": "Bundesliga Official",
+     "category": "Календарь",
+     "url": "https://www.bundesliga.com",
+     "updatedAt": "2026-11-29T11:00:00.000Z",
+     "reliability": "high"
+    }
+   ],
+   "reports": {},
+   "limitations": {
+    "completenessPct": 40,
+    "missingBlocks": [
+     "Предварительный разбор",
+     "Официальные заявки"
+    ],
+    "notes": "Ожидает анализа."
+   }
+  },
+  {
+   "id": "m-bk-w-ekb-cur",
+   "sport": "basketball",
+   "country": "Россия",
+   "competitionId": "bk-rus-premier-league-women",
+   "tournament": "Премьер-лига (женщины)",
+   "round": "Регулярный чемпионат",
+   "gender": "women",
+   "date": "2026-11-30",
+   "startTimeIso": "2026-11-30T14:00:00.000Z",
+   "lastUpdatedIso": "2026-11-29T09:15:00.000Z",
+   "participantA": "УГМК",
+   "participantB": "Динамо Курск",
+   "participantACountry": "Россия",
+   "participantBCountry": "Россия",
+   "venue": "ДИВС",
+   "city": "Екатеринбург",
+   "status": "upcoming",
+   "predictionStatus": "insufficient_data",
+   "analyticsAvailable": false,
+   "prediction": {
+    "outcomeText": "Прогноз не сформирован (недостаточно данных)",
+    "outcomeType": "total",
+    "gamePeriod": "Весь матч (с ОТ)",
+    "odds": null,
+    "calculatedProbabilityPct": null,
+    "status": "insufficient_data",
+    "generatedAt": "2026-11-29T09:15:00.000Z",
+    "reasoning": "Отсутствуют подтверждённые медицинские сводки и составы команд после паузы.",
+    "limitations": "Недостаточная полнота входных источников (36%).",
+    "changeHistory": []
+   },
+   "standings": [
+    {
+     "position": 1,
+     "participant": "УГМК",
+     "played": 10,
+     "wins": 10,
+     "losses": 0,
+     "diff": "892:640",
+     "points": 20,
+     "isHighlighted": true
+    },
+    {
+     "position": 2,
+     "participant": "Динамо Курск",
+     "played": 10,
+     "wins": 8,
+     "losses": 2,
+     "diff": "811:695",
+     "points": 18,
+     "isHighlighted": true
+    }
+   ],
+   "standingsSource": "РФБ",
+   "recentA": [],
+   "recentB": [],
+   "headToHead": [],
+   "lineups": {
+    "sideAName": "УГМК",
+    "sideBName": "Динамо Курск",
+    "confirmed": false,
+    "sideAPlayers": [],
+    "sideBPlayers": []
+   },
+   "upcomingSchedule": [],
+   "weather": {
+    "applicable": false,
+    "noteIfNotApplicable": "Закрытый зал (ДИВС). Погодные условия не применимы."
+   },
+   "oddsHistory": {
+    "available": false,
+    "timeline": []
+   },
+   "bettingVolume": {
+    "available": false,
+    "unavailableReason": "Данные недоступны."
+   },
+   "news": [],
+   "externalOpinions": {
+    "available": false,
+    "publicationsStudied": 0,
+    "outcomeDistribution": [],
+    "alignedCount": 0,
+    "opposingCount": 0,
+    "neutralCount": 0,
+    "sources": []
+   },
+   "sources": [
+    {
+     "id": "s-rfb-1",
+     "name": "РФБ Официальный сайт",
+     "category": "Таблица",
+     "url": "https://russiabasket.ru",
+     "updatedAt": "2026-11-29T09:00:00.000Z",
+     "reliability": "limited"
+    }
+   ],
+   "reports": {},
+   "limitations": {
+    "completenessPct": 36,
+    "missingBlocks": [
+     "Составы команд",
+     "Медицинские данные",
+     "Статистика последних игр"
+    ],
+    "notes": "Недостаточно данных для выдачи прогноза."
+   }
+  },
+  {
+   "id": "m-vb-m-zen-bel",
+   "sport": "volleyball",
+   "country": "Россия",
+   "competitionId": "vb-rus-superleague-men",
+   "tournament": "Суперлига (мужчины)",
+   "round": "Тур 14",
+   "gender": "men",
+   "date": "2026-11-30",
+   "startTimeIso": "2026-11-30T15:00:00.000Z",
+   "lastUpdatedIso": "2026-11-29T13:20:00.000Z",
+   "participantA": "Зенит-Казань",
+   "participantB": "Белогорье",
+   "participantACountry": "Россия",
+   "participantBCountry": "Россия",
+   "venue": "Центр волейбола",
+   "city": "Казань",
+   "status": "upcoming",
+   "predictionStatus": "cancelled",
+   "analyticsAvailable": true,
+   "prediction": {
+    "outcomeText": "Прогноз отменён",
+    "outcomeType": "win",
+    "gamePeriod": "Весь матч",
+    "odds": null,
+    "calculatedProbabilityPct": null,
+    "status": "cancelled",
+    "generatedAt": "2026-11-29T13:20:00.000Z",
+    "reasoning": "Предварительный прогноз отменён из-за подтверждённого пропуска матча основным связующим хозяев и неопределённости ротации.",
+    "limitations": "Решение об отмене принято до выхода итоговых котировок.",
+    "previousVersion": {
+     "outcomeText": "Победа Зенит-Казань",
+     "outcomeType": "win",
+     "gamePeriod": "Весь матч",
+     "odds": 1.45,
+     "status": "preliminary",
+     "generatedAt": "2026-11-29T06:00:00.000Z",
+     "reasoning": "Базовое превосходство на подаче и в атаке дома.",
+     "limitations": "Требовалась проверка готовности связующего."
+    },
+    "changeReason": "Ключевой связующий внесён в список травмированных — исход снят с прогнозирования.",
+    "changeHistory": [
+     {
+      "id": "ch-vbm-1",
+      "changedAt": "2026-11-29T06:00:00.000Z",
+      "title": "Предварительный прогноз",
+      "reason": "Базовая оценка перед вечерней тренировкой.",
+      "newValue": "Победа Зенит-Казань · кэф 1.45"
+     },
+     {
+      "id": "ch-vbm-2",
+      "changedAt": "2026-11-29T13:20:00.000Z",
+      "title": "Прогноз отменён",
+      "reason": "Основной связующий хозяев получил повреждение на тренировке.",
+      "previousValue": "Победа Зенит-Казань (1.45)",
+      "newValue": "Отменён"
+     }
+    ]
+   },
+   "standings": [
+    {
+     "position": 1,
+     "participant": "Зенит-Казань",
+     "played": 13,
+     "wins": 12,
+     "losses": 1,
+     "diff": "37:9",
+     "points": 36,
+     "isHighlighted": true
+    },
+    {
+     "position": 3,
+     "participant": "Белогорье",
+     "played": 13,
+     "wins": 10,
+     "losses": 3,
+     "diff": "33:16",
+     "points": 29,
+     "isHighlighted": true
+    }
+   ],
+   "standingsSource": "ВФВ",
+   "recentA": [],
+   "recentB": [],
+   "headToHead": [],
+   "lineups": {
+    "sideAName": "Зенит-Казань",
+    "sideBName": "Белогорье",
+    "confirmed": false,
+    "sideAPlayers": [
+     {
+      "name": "Майка Кристенсон",
+      "role": "Связующий",
+      "status": "out",
+      "reason": "Повреждение голеностопа"
+     }
+    ],
+    "sideBPlayers": []
+   },
+   "upcomingSchedule": [],
+   "weather": {
+    "applicable": false,
+    "noteIfNotApplicable": "Закрытый волейбольный зал."
+   },
+   "oddsHistory": {
+    "available": false,
+    "timeline": []
+   },
+   "bettingVolume": {
+    "available": false,
+    "unavailableReason": "Данные недоступны."
+   },
+   "news": [],
+   "externalOpinions": {
+    "available": false,
+    "publicationsStudied": 0,
+    "outcomeDistribution": [],
+    "alignedCount": 0,
+    "opposingCount": 0,
+    "neutralCount": 0,
+    "sources": []
+   },
+   "sources": [
+    {
+     "id": "s-vfv-1",
+     "name": "ВФВ",
+     "category": "Заявки",
+     "url": "https://volley.ru",
+     "updatedAt": "2026-11-29T13:20:00.000Z",
+     "reliability": "high"
+    }
+   ],
+   "reports": {
+    "preliminary": {
+     "type": "preliminary",
+     "windowLabel": "Предварительный отчёт",
+     "generatedAt": "2026-11-29T06:00:00.000Z",
+     "predictedOutcome": "Победа Зенит-Казань",
+     "outcomeType": "win",
+     "gamePeriod": "Весь матч",
+     "odds": 1.45,
+     "calculatedProbabilityPct": null,
+     "verdict": "Преимущество Зенит-Казань на своей площадке",
+     "summary": "Стабильный приём и высокая эффективность первого темпа.",
+     "factors": [
+      {
+       "title": "Домашняя серия",
+       "explanation": "7 побед подряд на домашнем паркете.",
+       "source": "ВФВ"
+      }
+     ],
+     "risks": [
+      "Потенциальное отсутствие основного связующего."
+     ]
+    },
+    "recheck": {
+     "type": "recheck",
+     "windowLabel": "Повторный отчёт (прогноз отменён)",
+     "generatedAt": "2026-11-29T13:20:00.000Z",
+     "predictedOutcome": "Прогноз отменён",
+     "outcomeType": "win",
+     "gamePeriod": "Весь матч",
+     "odds": null,
+     "calculatedProbabilityPct": null,
+     "verdict": "Публикация прогноза отменена после новости о травме",
+     "summary": "Потеря основного связующего меняет рисунок игры команды; прогноз снят.",
+     "factors": [],
+     "risks": [
+      "Существенное изменение стартовой обоймы хозяев."
+     ],
+     "previousVersionNote": "Ранее (11:00): Победа Зенит-Казань · кэф 1.45",
+     "changesSincePreliminary": [
+      "Прогноз отменён из-за травмы основного связующего."
+     ]
+    }
+   },
+   "limitations": {
+    "completenessPct": 72,
+    "missingBlocks": [
+     "Замена в заявке связующего"
+    ],
+    "notes": "Прогноз отменён до стабилизации состава."
+   }
+  },
+  {
+   "id": "m-tn-w-sab-swi",
+   "sport": "tennis",
+   "country": "Саудовская Аравия",
+   "countryCode": "sa",
+   "competitionId": "tn-wta-1000",
+   "tournament": "WTA 1000",
+   "round": "Финал (одиночный разряд)",
+   "gender": "women",
+   "date": "2026-12-01",
+   "startTimeIso": "2026-12-01T16:30:00.000Z",
+   "lastUpdatedIso": "2026-11-29T14:50:00.000Z",
+   "participantA": "Арина Соболенко",
+   "participantB": "Ига Швёнтек",
+   "participantACountry": "Беларусь",
+   "participantBCountry": "Польша",
+   "participantACountryCode": "by",
+   "participantBCountryCode": "pl",
+   "participantAPhotoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Aryna_Sabalenka_Miami_Open_Final.jpg/330px-Aryna_Sabalenka_Miami_Open_Final.jpg",
+   "participantBPhotoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Iga_Swiatek_2023_Cropped_%2B_Retouched.jpg/330px-Iga_Swiatek_2023_Cropped_%2B_Retouched.jpg",
+   "venue": "King Saud University Stadium",
+   "city": "Эр-Рияд",
+   "status": "upcoming",
+   "predictionStatus": "preliminary",
+   "analyticsAvailable": true,
+   "prediction": {
+    "outcomeText": "Тотал больше (21.5) геймов",
+    "outcomeType": "total",
+    "gamePeriod": "Весь матч",
+    "odds": 1.76,
+    "calculatedProbabilityPct": null,
+    "status": "preliminary",
+    "generatedAt": "2026-11-29T14:50:00.000Z",
+    "recheckScheduledAt": "2026-12-01T16:00:00.000Z",
+    "reasoning": "Финал двух лидеров рейтинга WTA на быстром харде: высокая эффективность первой подачи Соболенко и стабильный приём Швёнтек формируют плотный сценарий.",
+    "limitations": "Требуется проверка состояния корта перед финалом.",
+    "changeHistory": [
+     {
+      "id": "ch-wta-1",
+      "changedAt": "2026-11-29T14:50:00.000Z",
+      "title": "Сформирован предварительный прогноз",
+      "reason": "Базовая оценка после полуфиналов.",
+      "newValue": "Тотал больше (21.5) геймов · кэф 1.76"
+     }
+    ]
+   },
+   "standings": [
+    {
+     "position": 1,
+     "participant": "Арина Соболенко",
+     "played": 66,
+     "wins": 58,
+     "losses": 8,
+     "diff": "124:31",
+     "points": 9416,
+     "isHighlighted": true
+    },
+    {
+     "position": 2,
+     "participant": "Ига Швёнтек",
+     "played": 68,
+     "wins": 59,
+     "losses": 9,
+     "diff": "126:28",
+     "points": 8970,
+     "isHighlighted": true
+    }
+   ],
+   "standingsSource": "Рейтинг WTA",
+   "recentA": [
+    {
+     "date": "2026-11-28",
+     "opponent": "Коко Гауфф",
+     "homeOrAway": "neutral",
+     "score": "6:4, 7:5",
+     "outcome": "W",
+     "tournament": "WTA 1000"
+    }
+   ],
+   "recentB": [
+    {
+     "date": "2026-11-28",
+     "opponent": "Елена Рыбакина",
+     "homeOrAway": "neutral",
+     "score": "6:3, 6:4",
+     "outcome": "W",
+     "tournament": "WTA 1000"
+    }
+   ],
+   "recentSource": "WTA Stats Center",
+   "headToHead": [
+    {
+     "date": "2026-08-31",
+     "tournament": "Цинциннати",
+     "homeTeam": "Арина Соболенко",
+     "awayTeam": "Ига Швёнтек",
+     "score": "6:3, 6:3",
+     "winner": "home"
+    },
+    {
+     "date": "2026-06-02",
+     "tournament": "Рим",
+     "homeTeam": "Ига Швёнтек",
+     "awayTeam": "Арина Соболенко",
+     "score": "6:2, 6:3",
+     "winner": "home"
+    }
+   ],
+   "headToHeadSource": "WTA Head2Head",
+   "lineups": {
+    "sideAName": "Арина Соболенко",
+    "sideBName": "Ига Швёнтек",
+    "formationOrFormat": "Одиночный разряд (женщины)",
+    "confirmed": true,
+    "confirmedAt": "2026-11-29T14:00:00.000Z",
+    "source": "WTA",
+    "sideAPlayers": [
+     {
+      "name": "Арина Соболенко",
+      "role": "Правша",
+      "status": "starting"
+     }
+    ],
+    "sideBPlayers": [
+     {
+      "name": "Ига Швёнтек",
+      "role": "Правша",
+      "status": "starting"
+     }
+    ]
+   },
+   "upcomingSchedule": [],
+   "weather": {
+    "applicable": true,
+    "temperatureC": 23,
+    "condition": "Сухо, слабый бриз",
+    "windSpeedMs": 1.8,
+    "humidityPct": 31,
+    "precipitationPct": 0,
+    "surfaceCondition": "Быстрый хард",
+    "source": "WTA Weather Feed"
+   },
+   "oddsHistory": {
+    "available": false,
+    "timeline": []
+   },
+   "bettingVolume": {
+    "available": false,
+    "unavailableReason": "Данные недоступны."
+   },
+   "tournamentPrestige": {
+    "tier": "Финал WTA 1000",
+    "prizePool": "$ 15.25 млн призовой фонд",
+    "significanceNote": "Битва за итоговую первую строчку рейтинга WTA.",
+    "source": "WTA Tour"
+   },
+   "tennisPlayerTraits": {
+    "summary": "Силовая подача и плоский форхенд Соболенко против топ-спина и приёма Швёнтек.",
+    "explanation": "Обе теннисистки демонстрируют высокий процент выигрыша на второй подаче на этом покрытии.",
+    "source": "WTA Stats Center"
+   },
+   "tennisDoublesParticipation": {
+    "available": true,
+    "playerADoubles": "Не участвует в парном разряде и миксте на этом турнире.",
+    "playerBDoubles": "Не участвует в парном разряде и миксте на этом турнире.",
+    "extraLoadNote": "Обе участницы полностью сосредоточены на одиночном финале.",
+    "source": "Сетка WTA"
+   },
+   "news": [],
+   "externalOpinions": {
+    "available": false,
+    "publicationsStudied": 0,
+    "outcomeDistribution": [],
+    "alignedCount": 0,
+    "opposingCount": 0,
+    "neutralCount": 0,
+    "sources": []
+   },
+   "sources": [
+    {
+     "id": "s-wta-1",
+     "name": "WTA Stats Center",
+     "category": "Статистика",
+     "url": "https://www.wtatennis.com",
+     "updatedAt": "2026-11-29T14:40:00.000Z",
+     "reliability": "high"
+    }
+   ],
+   "reports": {
+    "preliminary": {
+     "type": "preliminary",
+     "windowLabel": "Предварительный отчёт",
+     "generatedAt": "2026-11-29T14:50:00.000Z",
+     "predictedOutcome": "Тотал больше (21.5) геймов",
+     "outcomeType": "total",
+     "gamePeriod": "Весь матч",
+     "odds": 1.76,
+     "calculatedProbabilityPct": null,
+     "verdict": "Высокая вероятность затяжных сетов или трёх партий в финале",
+     "summary": "Баланс подачи и приёма лидеров WTA указывает на конкурентный матч.",
+     "factors": [
+      {
+       "title": "Средняя скорость первой подачи",
+       "explanation": "У Соболенко скорость 1-й подачи достигает 183 км/ч на турнире.",
+       "source": "WTA Stats Center"
+      }
+     ],
+     "risks": [
+      "Резкий спад процента первой подачи у одной из финалисток."
+     ]
+    }
+   },
+   "limitations": {
+    "completenessPct": 86,
+    "missingBlocks": [
+     "Повторная проверка за 30 минут до финала"
+    ],
+    "notes": "Финальный контроль запланирован в день матча."
+   }
+  }
+ ],
+ "expresses": [
+  {
+   "id": "exp-1",
+   "title": "Экспресс №1",
+   "date": "2026-11-29",
+   "totalOdds": 3.72,
+   "calculatedProbabilityPct": null,
+   "status": "awaiting_recheck",
+   "isChanged": true,
+   "lastUpdatedIso": "2026-11-29T13:45:00.000Z",
+   "recheckScheduledIso": "2026-11-29T14:30:00.000Z",
+   "summaryNote": "Три события из разных лиг без пересечения матчей.",
+   "analyticalConclusion": "Комбинация сформирована из трёх независимых турниров (АПЛ, КХЛ, Единая лига ВТБ). После подтверждения стартовых составов в Лондоне и корректировки исхода в матче СКА — ЦСКА на индивидуальный тотал СКА больше (2.5) итоговый коэффициент составляет 3.72. По баскетбольному матчу ожидается контрольная проверка заявки в 19:30.",
+   "verificationStages": [
+    {
+     "id": "st-1-1",
+     "title": "Первичный отбор событий и исключение пересечений",
+     "completedAt": "2026-11-29T05:30:00.000Z",
+     "status": "completed",
+     "note": "Подобраны 3 независимые встречи без пересечений со вторым экспрессом."
+    },
+    {
+     "id": "st-1-2",
+     "title": "Предварительный отчёт по всем событиям",
+     "completedAt": "2026-11-29T09:00:00.000Z",
+     "status": "completed",
+     "note": "Опубликованы предварительные обоснования и риски для каждого матча."
+    },
+    {
+     "id": "st-1-3",
+     "title": "Подтверждение составов АПЛ и корректировка СКА — ЦСКА",
+     "completedAt": "2026-11-29T13:45:00.000Z",
+     "status": "completed",
+     "note": "Составы Арсенал — Челси подтверждены в 18:30; в матче КХЛ победа СКА заменена на ИТБ СКА (2.5)."
+    },
+    {
+     "id": "st-1-4",
+     "title": "Финальный контроль заявки ЦСКА — Зенит (за 30 мин)",
+     "scheduledAt": "2026-11-29T14:30:00.000Z",
+     "status": "scheduled",
+     "note": "Ожидается статус Алексы Аврамовича перед началом матча."
+    }
+   ],
+   "sources": [
+    {
+     "id": "es-1",
+     "name": "Официальный протокол АПЛ",
+     "category": "Футбол · Составы",
+     "url": "https://www.premierleague.com",
+     "updatedAt": "2026-11-29T13:28:00.000Z",
+     "reliability": "high"
+    },
+    {
+     "id": "es-2",
+     "name": "Официальный сайт КХЛ",
+     "category": "Хоккей · Протоколы",
+     "url": "https://www.khl.ru",
+     "updatedAt": "2026-11-29T13:40:00.000Z",
+     "reliability": "high"
+    },
+    {
+     "id": "es-3",
+     "name": "Единая лига ВТБ",
+     "category": "Баскетбол · Статистика",
+     "url": "https://vtb-league.com",
+     "updatedAt": "2026-11-29T09:00:00.000Z",
+     "reliability": "high"
+    }
+   ],
+   "limitations": [
+    "Статус Алексы Аврамовича в заявке ЦСКА остаётся под вопросом до предматчевой разминки.",
+    "Подтверждённые данные о денежном объёме ставок по всем трём событиям отсутствуют.",
+    "Расчётные вероятности появятся после подключения расчётного модуля backend."
+   ],
+   "changeHistory": [
+    {
+     "id": "ech-1-1",
+     "changedAt": "2026-11-29T09:00:00.000Z",
+     "title": "Сформирован предварительный экспресс",
+     "reason": "Первичная сборка 3 событий.",
+     "newValue": "Общий кэф 4.44 · Предварительный"
+    },
+    {
+     "id": "ech-1-2",
+     "changedAt": "2026-11-29T13:30:00.000Z",
+     "title": "Обновление коэффициента в матче Арсенал — Челси",
+     "reason": "После подтверждения стартовых составов линия на фору Арсенала (0) скорректирована до 1.62.",
+     "previousValue": "Общий кэф 4.44",
+     "newValue": "Общий кэф 4.21 · В обработке"
+    },
+    {
+     "id": "ech-1-3",
+     "changedAt": "2026-11-29T13:45:00.000Z",
+     "title": "Пересчёт после изменения в матче СКА — ЦСКА",
+     "reason": "Исход П1 (1.85) заменён на ИТБ СКА 2.5 (1.55) из-за ограничения времени Грицюка.",
+     "previousValue": "Общий кэф 4.21",
+     "newValue": "Общий кэф 3.72 · Изменён"
+    }
+   ],
+   "legs": [
+    {
+     "id": "leg-1-1",
+     "matchId": "m-fb-ars-che",
+     "sport": "football",
+     "country": "Англия",
+     "countryCode": "gb-eng",
+     "competitionId": "fb-eng-premier-league",
+     "tournament": "Английская Премьер-лига",
+     "leagueLogoUrl": "https://media.api-sports.io/football/leagues/39.png",
+     "participantA": "Арсенал",
+     "participantB": "Челси",
+     "participantALogoUrl": "https://media.api-sports.io/football/teams/42.png",
+     "participantBLogoUrl": "https://media.api-sports.io/football/teams/49.png",
+     "startTimeIso": "2026-11-29T14:00:00.000Z",
+     "outcomeText": "Фора Арсенал (0)",
+     "outcomeType": "handicap",
+     "gamePeriod": "Основное время",
+     "odds": 1.62,
+     "oddsQuote": {
+      "bookmaker": "Демо-линия",
+      "source": "Демонстрационные данные",
+      "fetchedAt": "2026-11-29T13:30:00.000Z"
+     },
+     "calculatedProbabilityPct": null,
+     "status": "confirmed"
+    },
+    {
+     "id": "leg-1-2",
+     "matchId": "m-hk-ska-cska",
+     "sport": "hockey",
+     "country": "Россия",
+     "countryCode": "ru",
+     "competitionId": "hk-khl",
+     "tournament": "КХЛ",
+     "leagueLogoUrl": "https://media.api-sports.io/hockey/leagues/35.png",
+     "participantA": "СКА",
+     "participantB": "ЦСКА",
+     "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/6k17p41771447068.png",
+     "startTimeIso": "2026-11-29T16:30:00.000Z",
+     "outcomeText": "Индивидуальный тотал СКА больше (2.5)",
+     "outcomeType": "individual_total",
+     "gamePeriod": "Основное время",
+     "odds": 1.55,
+     "oddsQuote": {
+      "bookmaker": "Демо-линия",
+      "source": "Демонстрационные данные",
+      "fetchedAt": "2026-11-29T13:45:00.000Z"
+     },
+     "calculatedProbabilityPct": null,
+     "status": "awaiting_recheck",
+     "isChanged": true
+    },
+    {
+     "id": "leg-1-3",
+     "matchId": "m-bk-cska-zen",
+     "sport": "basketball",
+     "country": "Россия",
+     "countryCode": "ru",
+     "competitionId": "bk-vtb-united-league",
+     "tournament": "Единая лига ВТБ (мужчины)",
+     "participantA": "ЦСКА",
+     "participantB": "Зенит",
+     "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/dzmymh1680700687.png",
+     "participantBLogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/6o7td41521741546.png",
+     "startTimeIso": "2026-11-29T15:00:00.000Z",
+     "outcomeText": "Тотал больше (161.5)",
+     "outcomeType": "total",
+     "gamePeriod": "Весь матч (с ОТ)",
+     "odds": 1.48,
+     "oddsQuote": {
+      "bookmaker": "Демо-линия",
+      "source": "Демонстрационные данные",
+      "fetchedAt": "2026-11-29T09:00:00.000Z"
+     },
+     "calculatedProbabilityPct": null,
+     "status": "preliminary"
+    }
+   ]
+  },
+  {
+   "id": "exp-2",
+   "title": "Экспресс №2",
+   "date": "2026-11-29",
+   "totalOdds": 3.18,
+   "calculatedProbabilityPct": null,
+   "status": "awaiting_recheck",
+   "isChanged": false,
+   "lastUpdatedIso": "2026-11-29T10:20:00.000Z",
+   "recheckScheduledIso": "2026-11-29T15:30:00.000Z",
+   "summaryNote": "Два события без совпадения матчей с первым экспрессом.",
+   "analyticalConclusion": "Второй демонстрационный экспресс включает полуфинал ATP Masters 1000 в одиночном разряде и встречу женской волейбольной Лиги чемпионов ЕКВ. Общий статус «Ожидает повторной проверки» определяется необходимостью дождаться вечерней разминки Карлоса Алькараса и стартового протокола ЕКВ.",
+   "verificationStages": [
+    {
+     "id": "st-2-1",
+     "title": "Первичный отбор и проверка отсутствия пересечений",
+     "completedAt": "2026-11-29T10:00:00.000Z",
+     "status": "completed",
+     "note": "Отобраны 2 события, не пересекающиеся с Экспрессом №1."
+    },
+    {
+     "id": "st-2-2",
+     "title": "Предварительная оценка нагрузки и покрытий",
+     "completedAt": "2026-11-29T10:20:00.000Z",
+     "status": "completed",
+     "note": "Учтена разница во времени на корте у Синнера и домашний приём Динамо-Ак Барс."
+    },
+    {
+     "id": "st-2-3",
+     "title": "Повторная проверка волейбольного протокола (за 30 мин)",
+     "scheduledAt": "2026-11-29T15:30:00.000Z",
+     "status": "scheduled",
+     "note": "Подтверждение стартовой шестёрки Динамо-Ак Барс."
+    },
+    {
+     "id": "st-2-4",
+     "title": "Повторная проверка теннисного матча (за 30 мин)",
+     "scheduledAt": "2026-11-29T17:30:00.000Z",
+     "status": "pending",
+     "note": "Контроль состояния голеностопа Алькараса перед выходом на корт."
+    }
+   ],
+   "sources": [
+    {
+     "id": "es-4",
+     "name": "ATP Infosys Stats",
+     "category": "Теннис · Статистика",
+     "url": "https://www.atptour.com",
+     "updatedAt": "2026-11-29T10:00:00.000Z",
+     "reliability": "high"
+    },
+    {
+     "id": "es-5",
+     "name": "CEV Data Hub",
+     "category": "Волейбол · Еврокубки",
+     "url": "https://www.cev.eu",
+     "updatedAt": "2026-11-29T10:10:00.000Z",
+     "reliability": "medium"
+    }
+   ],
+   "limitations": [
+    "Стартовый состав Динамо-Ак Барс не подтверждён на момент предварительного отчёта.",
+    "Физическое состояние Алькараса требует повторного осмотра перед началом игры.",
+    "Расчётные вероятности отсутствуют до подключения серверного расчётного модуля."
+   ],
+   "changeHistory": [
+    {
+     "id": "ech-2-1",
+     "changedAt": "2026-11-29T10:20:00.000Z",
+     "title": "Сформирован предварительный экспресс",
+     "reason": "Оба события добавлены после публикации дневных тренировочных сводок.",
+     "newValue": "Общий кэф 3.18 · Ожидает повторной проверки"
+    }
+   ],
+   "legs": [
+    {
+     "id": "leg-2-1",
+     "matchId": "m-tn-sin-alc",
+     "sport": "tennis",
+     "country": "Италия",
+     "countryCode": "it",
+     "competitionId": "tn-atp-masters-1000",
+     "tournament": "ATP Masters 1000",
+     "participantA": "Янник Синнер",
+     "participantB": "Карлос Алькарас",
+     "participantACountry": "Италия",
+     "participantBCountry": "Испания",
+     "participantAPhotoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Jannik_Sinner_2025_US_Open.jpg/330px-Jannik_Sinner_2025_US_Open.jpg",
+     "participantBPhotoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/25th_Laureus_World_Sports_Awards_-_Red_Carpet_-_Carlos_Alcaraz_-_240422_192324_%28cropped%29.jpg/330px-25th_Laureus_World_Sports_Awards_-_Red_Carpet_-_Carlos_Alcaraz_-_240422_192324_%28cropped%29.jpg",
+     "startTimeIso": "2026-11-29T18:00:00.000Z",
+     "outcomeText": "Победа Янник Синнер",
+     "outcomeType": "win",
+     "gamePeriod": "Весь матч",
+     "odds": 1.85,
+     "oddsQuote": {
+      "bookmaker": "Демо-линия",
+      "source": "Демонстрационные данные",
+      "fetchedAt": "2026-11-29T10:00:00.000Z"
+     },
+     "calculatedProbabilityPct": null,
+     "status": "awaiting_recheck"
+    },
+    {
+     "id": "leg-2-2",
+     "matchId": "m-vb-din-loc",
+     "sport": "volleyball",
+     "country": "Россия",
+     "countryCode": "ru",
+     "competitionId": "vb-cev-champions-league-women",
+     "tournament": "Лига чемпионов ЕКВ (женщины)",
+     "participantA": "Динамо-Ак Барс",
+     "participantB": "Локомотив-Калининград",
+     "startTimeIso": "2026-11-29T16:00:00.000Z",
+     "outcomeText": "Фора Динамо-Ак Барс (-1.5) по партиям",
+     "outcomeType": "handicap",
+     "gamePeriod": "Весь матч",
+     "odds": 1.72,
+     "oddsQuote": {
+      "bookmaker": "Демо-линия",
+      "source": "Демонстрационные данные",
+      "fetchedAt": "2026-11-29T10:10:00.000Z"
+     },
+     "calculatedProbabilityPct": null,
+     "status": "preliminary"
+    }
+   ]
+  }
+ ],
+ "expressHistory": [
+  {
+   "id": "eh-0",
+   "title": "Экспресс №1",
+   "date": "2026-11-29",
+   "totalOdds": 3.72,
+   "status": "pending",
+   "note": "Текущий экспресс дня; два события подтверждены/скорректированы, ожидается заявка баскетбола.",
+   "legs": [
+    {
+     "matchId": "m-fb-ars-che",
+     "sport": "football",
+     "countryCode": "gb-eng",
+     "competitionId": "fb-eng-premier-league",
+     "tournament": "Английская Премьер-лига",
+     "leagueLogoUrl": "https://media.api-sports.io/football/leagues/39.png",
+     "participantA": "Арсенал",
+     "participantB": "Челси",
+     "participantALogoUrl": "https://media.api-sports.io/football/teams/42.png",
+     "participantBLogoUrl": "https://media.api-sports.io/football/teams/49.png",
+     "outcomeText": "Фора Арсенал (0)",
+     "previousOutcomeText": "Фора Арсенал (0)",
+     "previousOdds": 1.71,
+     "changeReason": "Коэффициент обновлён после подтверждения стартовых составов.",
+     "odds": 1.62,
+     "actualScore": "—",
+     "status": "pending"
+    },
+    {
+     "matchId": "m-hk-ska-cska",
+     "sport": "hockey",
+     "countryCode": "ru",
+     "competitionId": "hk-khl",
+     "tournament": "КХЛ",
+     "leagueLogoUrl": "https://media.api-sports.io/hockey/leagues/35.png",
+     "participantA": "СКА",
+     "participantB": "ЦСКА",
+     "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/6k17p41771447068.png",
+     "outcomeText": "Индивидуальный тотал СКА больше (2.5)",
+     "previousOutcomeText": "Победа СКА",
+     "previousOdds": 1.85,
+     "changeReason": "Игровое время Арсения Грицюка ограничено; исход заменён на ИТБ СКА (2.5).",
+     "odds": 1.55,
+     "actualScore": "—",
+     "status": "pending"
+    },
+    {
+     "matchId": "m-bk-cska-zen",
+     "sport": "basketball",
+     "countryCode": "ru",
+     "competitionId": "bk-vtb-united-league",
+     "tournament": "Единая лига ВТБ (мужчины)",
+     "participantA": "ЦСКА",
+     "participantB": "Зенит",
+     "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/dzmymh1680700687.png",
+     "participantBLogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/6o7td41521741546.png",
+     "outcomeText": "Тотал больше (161.5)",
+     "odds": 1.48,
+     "actualScore": "—",
+     "status": "pending"
+    }
+   ]
+  },
+  {
+   "id": "eh-1",
+   "title": "Экспресс №1",
+   "date": "2026-11-28",
+   "totalOdds": 3.44,
+   "status": "won",
+   "note": "Оба события подтверждены за 30 минут до старта и сыграли в основное время.",
+   "legs": [
+    {
+     "sport": "football",
+     "countryCode": "ru",
+     "competitionId": "fb-rus-premier-league",
+     "tournament": "Российская Премьер-лига",
+     "leagueLogoUrl": "https://media.api-sports.io/football/leagues/235.png",
+     "participantA": "Зенит",
+     "participantB": "Спартак",
+     "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/t20z2n1782186629.png",
+     "participantBLogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/zpj2el1754674286.png",
+     "outcomeText": "Победа Зенит (Основное время)",
+     "odds": 1.78,
+     "actualScore": "2:1",
+     "status": "won"
+    },
+    {
+     "sport": "hockey",
+     "countryCode": "ru",
+     "competitionId": "hk-khl",
+     "tournament": "КХЛ",
+     "leagueLogoUrl": "https://media.api-sports.io/hockey/leagues/35.png",
+     "participantA": "Локомотив",
+     "participantB": "Спартак",
+     "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/u5l89y1615576119.png",
+     "outcomeText": "Тотал меньше (5.5)",
+     "odds": 1.93,
+     "actualScore": "3:1",
+     "status": "won"
+    }
+   ]
+  },
+  {
+   "id": "eh-2",
+   "title": "Экспресс №2",
+   "date": "2026-11-27",
+   "totalOdds": 3.26,
+   "status": "lost",
+   "note": "Экспресс не прошёл из-за поражения Фенербахче в 4-й четверти.",
+   "legs": [
+    {
+     "sport": "basketball",
+     "countryCode": "eu",
+     "competitionId": "bk-euroleague-men",
+     "tournament": "Евролига (мужчины)",
+     "leagueLogoUrl": "https://media.api-sports.io/basketball/leagues/120.png",
+     "participantA": "Фенербахче",
+     "participantB": "Олимпиакос",
+     "participantBLogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/4s5lug1676581220.png",
+     "outcomeText": "Фора Фенербахче (-2.5)",
+     "previousOutcomeText": "Победа Фенербахче",
+     "previousOdds": 1.68,
+     "changeReason": "Линия сместилась после возвращения основного центрового в заявку.",
+     "odds": 1.82,
+     "actualScore": "76:82",
+     "status": "lost"
+    },
+    {
+     "sport": "tennis",
+     "countryCode": "it",
+     "competitionId": "tn-atp-masters-1000",
+     "tournament": "ATP Masters 1000",
+     "participantA": "Янник Синнер",
+     "participantB": "Даниил Медведев",
+     "outcomeText": "Победа Синнера (Весь матч)",
+     "odds": 1.79,
+     "actualScore": "6:3, 6:4",
+     "status": "won"
+    }
+   ]
+  },
+  {
+   "id": "eh-3",
+   "title": "Экспресс №1",
+   "date": "2026-11-22",
+   "totalOdds": 3.12,
+   "status": "refund",
+   "note": "По матчу Ливерпуль — Астон Вилла зафиксирован возврат по целочисленной форе (-1.0) при счёте 2:1.",
+   "legs": [
+    {
+     "sport": "football",
+     "countryCode": "gb-eng",
+     "competitionId": "fb-eng-premier-league",
+     "tournament": "Английская Премьер-лига",
+     "leagueLogoUrl": "https://media.api-sports.io/football/leagues/39.png",
+     "participantA": "Ливерпуль",
+     "participantB": "Астон Вилла",
+     "participantALogoUrl": "https://media.api-sports.io/football/teams/40.png",
+     "participantBLogoUrl": "https://media.api-sports.io/football/teams/66.png",
+     "outcomeText": "Фора Ливерпуль (-1.0)",
+     "odds": 1.65,
+     "actualScore": "2:1 (возврат по форе)",
+     "status": "refund"
+    },
+    {
+     "sport": "volleyball",
+     "countryCode": "ru",
+     "competitionId": "vb-rus-superleague-men",
+     "tournament": "Суперлига (мужчины)",
+     "participantA": "Зенит-Казань",
+     "participantB": "Белогорье",
+     "outcomeText": "Победа Зенит-Казань (1-я партия)",
+     "odds": 1.89,
+     "actualScore": "25:20 (3:1)",
+     "status": "won"
+    }
+   ]
+  },
+  {
+   "id": "eh-4",
+   "title": "Экспресс №2",
+   "date": "2026-11-18",
+   "totalOdds": 3.58,
+   "status": "cancelled",
+   "note": "Отменён и исключён из итоговой статистики из-за снятия участницы до начала теннисного матча.",
+   "legs": [
+    {
+     "sport": "tennis",
+     "countryCode": "sa",
+     "competitionId": "tn-wta-1000",
+     "tournament": "WTA 1000",
+     "participantA": "Ига Швёнтек",
+     "participantB": "Джессика Пегула",
+     "outcomeText": "Тотал больше (20.5)",
+     "previousOutcomeText": "Тотал больше (20.5)",
+     "previousOdds": 1.85,
+     "changeReason": "Джессика Пегула снялась с турнира до начала матча; событие отменено.",
+     "odds": 1.85,
+     "actualScore": "Матч отменён до старта (снятие)",
+     "status": "cancelled"
+    },
+    {
+     "sport": "hockey",
+     "countryCode": "ca",
+     "competitionId": "hk-nhl",
+     "tournament": "НХЛ",
+     "leagueLogoUrl": "https://media.api-sports.io/hockey/leagues/57.png",
+     "participantA": "Эдмонтон",
+     "participantB": "Ванкувер",
+     "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/uxxsyw1421618428.png",
+     "participantBLogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/xqxxpw1421875519.png",
+     "outcomeText": "ИТБ Эдмонтон (2.5)",
+     "odds": 1.94,
+     "actualScore": "4:2",
+     "status": "won"
+    }
+   ]
+  }
+ ],
+ "eventHistory": [
+  {
+   "id": "ev-0",
+   "matchId": "m-fb-ars-che",
+   "sport": "football",
+   "countryCode": "gb-eng",
+   "competitionId": "fb-eng-premier-league",
+   "tournament": "Английская Премьер-лига",
+   "leagueLogoUrl": "https://media.api-sports.io/football/leagues/39.png",
+   "date": "2026-11-29",
+   "participantA": "Арсенал",
+   "participantB": "Челси",
+   "participantALogoUrl": "https://media.api-sports.io/football/teams/42.png",
+   "participantBLogoUrl": "https://media.api-sports.io/football/teams/49.png",
+   "outcomeText": "Фора Арсенал (0)",
+   "previousOutcomeText": "Фора Арсенал (0)",
+   "previousOdds": 1.71,
+   "changeReason": "Подтверждены официальные стартовые протоколы, кэф обновлён с 1.71 до 1.62.",
+   "outcomeType": "handicap",
+   "gamePeriod": "Основное время",
+   "odds": 1.62,
+   "actualScore": "—",
+   "status": "pending"
+  },
+  {
+   "id": "ev-1",
+   "sport": "football",
+   "countryCode": "ru",
+   "competitionId": "fb-rus-premier-league",
+   "tournament": "Российская Премьер-лига",
+   "leagueLogoUrl": "https://media.api-sports.io/football/leagues/235.png",
+   "date": "2026-11-28",
+   "participantA": "Зенит",
+   "participantB": "Спартак",
+   "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/t20z2n1782186629.png",
+   "participantBLogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/zpj2el1754674286.png",
+   "outcomeText": "Победа Зенит",
+   "outcomeType": "win",
+   "gamePeriod": "Основное время",
+   "odds": 1.78,
+   "actualScore": "2:1",
+   "status": "won"
+  },
+  {
+   "id": "ev-2",
+   "sport": "hockey",
+   "countryCode": "ru",
+   "competitionId": "hk-khl",
+   "tournament": "КХЛ",
+   "leagueLogoUrl": "https://media.api-sports.io/hockey/leagues/35.png",
+   "date": "2026-11-28",
+   "participantA": "Локомотив",
+   "participantB": "Спартак",
+   "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/u5l89y1615576119.png",
+   "outcomeText": "Тотал меньше (5.5)",
+   "outcomeType": "total",
+   "gamePeriod": "Основное время",
+   "odds": 1.93,
+   "actualScore": "3:1",
+   "status": "won"
+  },
+  {
+   "id": "ev-3",
+   "sport": "basketball",
+   "countryCode": "eu",
+   "competitionId": "bk-euroleague-men",
+   "tournament": "Евролига (мужчины)",
+   "leagueLogoUrl": "https://media.api-sports.io/basketball/leagues/120.png",
+   "date": "2026-11-27",
+   "participantA": "Фенербахче",
+   "participantB": "Олимпиакос",
+   "participantBLogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/4s5lug1676581220.png",
+   "outcomeText": "Фора Фенербахче (-2.5)",
+   "previousOutcomeText": "Победа Фенербахче",
+   "previousOdds": 1.68,
+   "changeReason": "После заявки стартовых пятёрок прогноз скорректирован на фору (-2.5).",
+   "outcomeType": "handicap",
+   "gamePeriod": "Весь матч (с ОТ)",
+   "odds": 1.82,
+   "actualScore": "76:82",
+   "status": "lost"
+  },
+  {
+   "id": "ev-4",
+   "sport": "tennis",
+   "countryCode": "it",
+   "competitionId": "tn-atp-masters-1000",
+   "tournament": "ATP Masters 1000",
+   "date": "2026-11-27",
+   "participantA": "Янник Синнер",
+   "participantB": "Даниил Медведев",
+   "outcomeText": "Победа Синнера",
+   "outcomeType": "win",
+   "gamePeriod": "Весь матч",
+   "odds": 1.79,
+   "actualScore": "6:3, 6:4",
+   "status": "won"
+  },
+  {
+   "id": "ev-5",
+   "sport": "football",
+   "countryCode": "gb-eng",
+   "competitionId": "fb-eng-premier-league",
+   "tournament": "Английская Премьер-лига",
+   "leagueLogoUrl": "https://media.api-sports.io/football/leagues/39.png",
+   "date": "2026-11-22",
+   "participantA": "Ливерпуль",
+   "participantB": "Астон Вилла",
+   "participantALogoUrl": "https://media.api-sports.io/football/teams/40.png",
+   "participantBLogoUrl": "https://media.api-sports.io/football/teams/66.png",
+   "outcomeText": "Фора Ливерпуль (-1.0)",
+   "outcomeType": "handicap",
+   "gamePeriod": "Основное время",
+   "odds": 1.65,
+   "actualScore": "2:1",
+   "status": "refund"
+  },
+  {
+   "id": "ev-6",
+   "sport": "volleyball",
+   "countryCode": "ru",
+   "competitionId": "vb-rus-superleague-men",
+   "tournament": "Суперлига (мужчины)",
+   "date": "2026-11-22",
+   "participantA": "Зенит-Казань",
+   "participantB": "Белогорье",
+   "outcomeText": "Победа Зенит-Казань (1-я партия)",
+   "outcomeType": "win",
+   "gamePeriod": "1-я партия",
+   "odds": 1.89,
+   "actualScore": "25:20 (3:1)",
+   "status": "won"
+  },
+  {
+   "id": "ev-7",
+   "sport": "tennis",
+   "countryCode": "sa",
+   "competitionId": "tn-wta-1000",
+   "tournament": "WTA 1000",
+   "date": "2026-11-18",
+   "participantA": "Ига Швёнтек",
+   "participantB": "Джессика Пегула",
+   "outcomeText": "Тотал больше (20.5)",
+   "previousOutcomeText": "Тотал больше (20.5)",
+   "previousOdds": 1.85,
+   "changeReason": "Джессика Пегула снялась до начала встречи — прогноз отменён.",
+   "outcomeType": "total",
+   "gamePeriod": "Весь матч",
+   "odds": 1.85,
+   "actualScore": "Отменён до старта",
+   "status": "cancelled"
+  },
+  {
+   "id": "ev-8",
+   "sport": "basketball",
+   "countryCode": "ru",
+   "competitionId": "bk-rus-premier-league-women",
+   "tournament": "Премьер-лига (женщины)",
+   "date": "2026-11-13",
+   "participantA": "УГМК",
+   "participantB": "МБА",
+   "outcomeText": "Индивидуальный тотал УГМК больше (78.5)",
+   "outcomeType": "individual_total",
+   "gamePeriod": "Весь матч (с ОТ)",
+   "odds": 1.74,
+   "actualScore": "84:68",
+   "status": "won"
+  },
+  {
+   "id": "ev-9",
+   "sport": "hockey",
+   "countryCode": "ca",
+   "competitionId": "hk-nhl",
+   "tournament": "НХЛ",
+   "leagueLogoUrl": "https://media.api-sports.io/hockey/leagues/57.png",
+   "date": "2026-11-07",
+   "participantA": "Эдмонтон",
+   "participantB": "Ванкувер",
+   "participantALogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/uxxsyw1421618428.png",
+   "participantBLogoUrl": "https://r2.thesportsdb.com/images/media/team/badge/xqxxpw1421875519.png",
+   "outcomeText": "Победа Эдмонтона",
+   "outcomeType": "win",
+   "gamePeriod": "Основное время",
+   "odds": 1.91,
+   "actualScore": "3:4 ОТ",
+   "status": "lost"
+  }
+ ],
+ "sources": [
+  {
+   "id": "src-opta",
+   "name": "Opta / StatsPerform",
+   "scope": "Футбол (мужчины), Баскетбол",
+   "status": "online",
+   "lastSync": "2026-11-29T16:40:00.000Z"
+  },
+  {
+   "id": "src-khl",
+   "name": "КХЛ и NHL Telemetry",
+   "scope": "Хоккей (мужчины)",
+   "status": "online",
+   "lastSync": "2026-11-29T16:38:00.000Z"
+  },
+  {
+   "id": "src-atp",
+   "name": "ATP / WTA Singles Stats",
+   "scope": "Теннис (одиночный разряд)",
+   "status": "online",
+   "lastSync": "2026-11-29T16:20:00.000Z"
+  },
+  {
+   "id": "src-cev",
+   "name": "CEV & ВФВ",
+   "scope": "Волейбол (мужчины и женщины)",
+   "status": "degraded",
+   "lastSync": "2026-11-29T14:55:00.000Z"
+  },
+  {
+   "id": "src-meteo",
+   "name": "Met Office / Open-Meteo",
+   "scope": "Погода и покрытие открытых арен",
+   "status": "online",
+   "lastSync": "2026-11-29T16:00:00.000Z"
+  }
+ ]
+}

@@ -246,9 +246,11 @@ export default function App() {
         await sportiqApi.authenticateTelegram(getTelegramWebApp()?.initData ?? '');
         const serverSettings = await sportiqApi.fetchSettings();
         if (serverSettings) {
-          confirmedSettingsRef.current = serverSettings;
-          setSettings(serverSettings);
-          cacheSettings(serverSettings);
+          // Клиентские поля (режим, адрес API) сервер не хранит — берём локальные
+          const merged = { ...confirmedSettingsRef.current, ...serverSettings };
+          confirmedSettingsRef.current = merged;
+          setSettings(merged);
+          cacheSettings(merged);
         }
       }
       const [fetchedCatalog, fetchedMatches, fetchedSources, health] =
@@ -342,7 +344,8 @@ export default function App() {
     setSaveState({ kind: 'saving' });
     sportiqApi
       .saveSettings(next)
-      .then((confirmed) => {
+      .then((serverConfirmed) => {
+        const confirmed = { ...next, ...serverConfirmed };
         confirmedSettingsRef.current = confirmed;
         setSettings(confirmed);
         cacheSettings(confirmed);

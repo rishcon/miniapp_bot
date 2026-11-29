@@ -1,0 +1,382 @@
+"""HTTP API v1. Контракт синхронизирован с src/services/api.ts."""
+
+from __future__ import annotations
+
+from datetime import date as date_type
+from datetime import datetime, timezone
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import Select, func, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import (
+    api_error,
+    auth_rate_limit,
+    get_current_user,
+    include_demo,
+    session_secret,
+)
+from app.config import Settings, get_settings
+from app.db import get_db
+from app.models import (
+    Competition,
+    DataSource,
+    ExpressReport,
+    ExpressReportVersion,
+    HistoryEvent,
+    HistoryExpress,
+    Match,
+    User,
+    UserSettings,
+    utcnow,
+)
+from app.schemas import (
+    CompetitionDTO,
+    DataSourceDTO,
+    HealthResponse,
+    JsonObject,
+    Page,
+    SessionResponse,
+    TelegramAuthRequest,
+    UserSettingsDTO,
+)
+from app.security import InitDataError, TelegramUser, issue_session, validate_init_data
+from app.services.history import summarize
+
+router = APIRouter(prefix="/api/v1")
+
+DbDep = Annotated[Session, Depends(get_db)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+UserDep = Annotated[User, Depends(get_current_user)]
+
+MAX_LIMIT = 200
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    """SQLite теряет tzinfo: все времена в БД — UTC."""
+    if value is None:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _iso_date(value: str | None, name: str) -> str | None:
+    if value is None:
+        return None
+    try:
+        return date_type.fromisoformat(value).isoformat()
+    except ValueError as exc:
+        raise api_error(422, "validation", f"{name}: ожидается дата YYYY-MM-DD") from exc
+
+
+def _offset(cursor: str | None) -> int:
+    if not cursor:
+        return 0
+    if not cursor.isdigit():
+        raise api_error(422, "validation", "Некорректный cursor")
+    return int(cursor)
+
+
+def _paginate(db: Session, stmt: Select, limit: int, cursor: str | None) -> tuple[list[Any], str | None]:
+    offset = _offset(cursor)
+    rows = list(db.scalars(stmt.offset(offset).limit(limit + 1)))
+    next_cursor = str(offset + limit) if len(rows) > limit else None
+    return rows[:limit], next_cursor
+
+
+# --- health / auth --------------------------------------------------------
+
+
+@router.get("/health", response_model=HealthResponse)
+def health(settings: SettingsDep) -> HealthResponse:
+    return HealthResponse(status="ok", env=settings.env, time=utcnow())
+
+
+def _login(db: Session, settings: Settings, tg_user: TelegramUser) -> SessionResponse:
+    if tg_user.id not in settings.allowed_telegram_ids and not (
+        settings.dev_auth_enabled and tg_user.id == settings.dev_auth_user_id
+    ):
+        raise api_error(status.HTTP_403_FORBIDDEN, "forbidden", "Доступ закрыт для этого аккаунта")
+
+    user = db.scalar(select(User).where(User.telegram_id == tg_user.id))
+    if user is None:
+        user = User(telegram_id=tg_user.id)
+        db.add(user)
+    user.first_name = tg_user.first_name
+    user.username = tg_user.username
+    user.last_login_at = utcnow()
+    db.commit()
+
+    token, exp = issue_session(user.id, user.telegram_id, session_secret(settings), settings.session_ttl_sec)
+    return SessionResponse(token=token, expires_at=datetime.fromtimestamp(exp, tz=timezone.utc))
+
+
+@router.post(
+    "/auth/telegram",
+    response_model=SessionResponse,
+    dependencies=[Depends(auth_rate_limit)],
+)
+def auth_telegram(body: TelegramAuthRequest, db: DbDep, settings: SettingsDep) -> SessionResponse:
+    try:
+        tg_user = validate_init_data(body.init_data, settings.bot_token, settings.initdata_max_age_sec)
+    except InitDataError as exc:
+        raise api_error(status.HTTP_401_UNAUTHORIZED, "unauthorized", str(exc)) from exc
+    return _login(db, settings, tg_user)
+
+
+@router.post("/auth/dev", response_model=SessionResponse, include_in_schema=False)
+def auth_dev(db: DbDep, settings: SettingsDep) -> SessionResponse:
+    """Вход без Telegram для локальной разработки. Существует только при ENV=dev и DEV_AUTH_USER_ID."""
+    if not settings.dev_auth_enabled:
+        raise api_error(status.HTTP_404_NOT_FOUND, "not_found", "Не найдено")
+    return _login(db, settings, TelegramUser(id=settings.dev_auth_user_id or 0, first_name="dev"))
+
+
+# --- settings -------------------------------------------------------------
+
+
+def _default_settings(db: Session, settings: Settings) -> UserSettingsDTO:
+    ids = list(db.scalars(select(Competition.id).where(Competition.enabled.is_(True))))
+    return UserSettingsDTO(
+        selected_sports=["football", "hockey", "volleyball", "basketball", "tennis"],
+        selected_competition_ids=ids,
+        timezone=settings.timezone_default,
+    )
+
+
+@router.get("/settings", response_model=UserSettingsDTO, response_model_by_alias=True)
+def get_user_settings(user: UserDep, db: DbDep, settings: SettingsDep) -> UserSettingsDTO:
+    row = db.get(UserSettings, user.id)
+    if row is None:
+        return _default_settings(db, settings)
+    return UserSettingsDTO.model_validate(row.data)
+
+
+@router.put("/settings", response_model=UserSettingsDTO, response_model_by_alias=True)
+def put_user_settings(body: UserSettingsDTO, user: UserDep, db: DbDep) -> UserSettingsDTO:
+    known = set(db.scalars(select(Competition.id)))
+    unknown = [cid for cid in body.selected_competition_ids if cid not in known]
+    if unknown:
+        raise api_error(422, "validation", f"Неизвестные соревнования: {', '.join(unknown[:5])}")
+
+    data = body.model_dump(by_alias=True)
+    row = db.get(UserSettings, user.id)
+    if row is None:
+        db.add(UserSettings(user_id=user.id, data=data))
+    else:
+        row.data = data
+    db.commit()
+    return body
+
+
+# --- catalog / sources ----------------------------------------------------
+
+
+@router.get("/catalog", response_model=list[CompetitionDTO], response_model_by_alias=True)
+def catalog(_: UserDep, db: DbDep, sport: str | None = None) -> list[CompetitionDTO]:
+    stmt = select(Competition).order_by(Competition.sport, Competition.country, Competition.name)
+    if sport:
+        stmt = stmt.where(Competition.sport == sport)
+    return [
+        CompetitionDTO(
+            id=c.id,
+            sport=c.sport,  # type: ignore[arg-type]
+            name=c.name,
+            country=c.country,
+            country_code=c.country_code,
+            gender=c.gender,  # type: ignore[arg-type]
+            kind=c.kind,
+            enabled=c.enabled,
+        )
+        for c in db.scalars(stmt)
+    ]
+
+
+@router.get("/sources", response_model=list[DataSourceDTO], response_model_by_alias=True)
+def sources(_: UserDep, db: DbDep) -> list[DataSourceDTO]:
+    return [
+        DataSourceDTO(
+            id=s.id,
+            name=s.name,
+            scope=s.scope,
+            status=s.status,  # type: ignore[arg-type]
+            last_sync=_as_utc(s.last_sync),
+        )
+        for s in db.scalars(select(DataSource).order_by(DataSource.name))
+    ]
+
+
+# --- expresses ------------------------------------------------------------
+
+
+def _latest_version(report: ExpressReport) -> ExpressReportVersion | None:
+    return report.versions[-1] if report.versions else None
+
+
+@router.get("/expresses")
+def expresses(
+    _: UserDep,
+    db: DbDep,
+    settings: SettingsDep,
+    date: Annotated[str, Query(description="Календарная дата пользователя YYYY-MM-DD")],
+) -> list[JsonObject]:
+    day = _iso_date(date, "date")
+    stmt = select(ExpressReport).where(ExpressReport.date == day).order_by(ExpressReport.title)
+    if not include_demo(settings):
+        stmt = stmt.where(ExpressReport.is_demo.is_(False))
+    result = []
+    for report in db.scalars(stmt):
+        latest = _latest_version(report)
+        if latest is not None:
+            result.append(latest.payload)
+    return result
+
+
+@router.get("/expresses/{express_id}")
+def express_detail(express_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    report = db.get(ExpressReport, express_id)
+    if report is None or (report.is_demo and not include_demo(settings)):
+        raise api_error(404, "not_found", "Экспресс не найден")
+    latest = _latest_version(report)
+    if latest is None:
+        raise api_error(404, "not_found", "У экспресса нет версий")
+    return {
+        **latest.payload,
+        "versions": [
+            {
+                "version": v.version,
+                "generatedAt": _as_utc(v.generated_at),
+                "status": v.status,
+                "isChanged": v.is_changed,
+                "changeReason": v.change_reason,
+                "analysisVersion": v.analysis_version,
+            }
+            for v in report.versions
+        ],
+    }
+
+
+# --- matches --------------------------------------------------------------
+
+
+@router.get("/matches")
+def matches(
+    _: UserDep,
+    db: DbDep,
+    settings: SettingsDep,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    sport: str | None = None,
+    competition_id: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 100,
+    cursor: str | None = None,
+) -> Page[JsonObject]:
+    stmt = select(Match).order_by(Match.start_time, Match.id)
+    if (d := _iso_date(date_from, "date_from")) is not None:
+        stmt = stmt.where(Match.date >= d)
+    if (d := _iso_date(date_to, "date_to")) is not None:
+        stmt = stmt.where(Match.date <= d)
+    if sport:
+        stmt = stmt.where(Match.sport == sport)
+    if competition_id:
+        stmt = stmt.where(Match.competition_id == competition_id)
+    if not include_demo(settings):
+        stmt = stmt.where(Match.is_demo.is_(False))
+    rows, next_cursor = _paginate(db, stmt, limit, cursor)
+    return Page[JsonObject](items=[m.payload for m in rows], next_cursor=next_cursor)
+
+
+def _get_match(db: Session, settings: Settings, match_id: str) -> Match:
+    match = db.get(Match, match_id)
+    if match is None or (match.is_demo and not include_demo(settings)):
+        raise api_error(404, "not_found", "Матч не найден")
+    return match
+
+
+@router.get("/matches/{match_id}")
+def match_detail(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    return _get_match(db, settings, match_id).payload
+
+
+@router.get("/matches/{match_id}/reports")
+def match_reports(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    payload = _get_match(db, settings, match_id).payload
+    return {"matchId": match_id, "reports": payload.get("reports", {})}
+
+
+@router.get("/matches/{match_id}/odds")
+def match_odds(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    payload = _get_match(db, settings, match_id).payload
+    return {
+        "matchId": match_id,
+        "oddsHistory": payload.get("oddsHistory"),
+        # Объёмы денег — отдельно от коэффициентов (раздел 3 ТЗ)
+        "bettingVolume": payload.get("bettingVolume"),
+    }
+
+
+# --- history --------------------------------------------------------------
+
+
+def _history_stmt(model: type[HistoryExpress] | type[HistoryEvent], settings: Settings, date_from: str | None, date_to: str | None, status_filter: str | None) -> Select:
+    stmt = select(model).order_by(model.date.desc(), model.id)
+    if (d := _iso_date(date_from, "date_from")) is not None:
+        stmt = stmt.where(model.date >= d)
+    if (d := _iso_date(date_to, "date_to")) is not None:
+        stmt = stmt.where(model.date <= d)
+    if status_filter:
+        stmt = stmt.where(model.status == status_filter)
+    if not include_demo(settings):
+        stmt = stmt.where(model.is_demo.is_(False))
+    return stmt
+
+
+@router.get("/history/expresses")
+def history_expresses(
+    _: UserDep,
+    db: DbDep,
+    settings: SettingsDep,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 100,
+    cursor: str | None = None,
+) -> Page[JsonObject]:
+    stmt = _history_stmt(HistoryExpress, settings, date_from, date_to, status_filter)
+    rows, next_cursor = _paginate(db, stmt, limit, cursor)
+    return Page[JsonObject](items=[r.payload for r in rows], next_cursor=next_cursor)
+
+
+@router.get("/history/events")
+def history_events(
+    _: UserDep,
+    db: DbDep,
+    settings: SettingsDep,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    sport: str | None = None,
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 100,
+    cursor: str | None = None,
+) -> Page[JsonObject]:
+    stmt = _history_stmt(HistoryEvent, settings, date_from, date_to, status_filter)
+    if sport:
+        stmt = stmt.where(HistoryEvent.sport == sport)
+    rows, next_cursor = _paginate(db, stmt, limit, cursor)
+    return Page[JsonObject](items=[r.payload for r in rows], next_cursor=next_cursor)
+
+
+@router.get("/history/summary")
+def history_summary(
+    _: UserDep,
+    db: DbDep,
+    settings: SettingsDep,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> JsonObject:
+    result: JsonObject = {"dateFrom": date_from, "dateTo": date_to}
+    for key, model in (("expresses", HistoryExpress), ("events", HistoryEvent)):
+        sub = _history_stmt(model, settings, date_from, date_to, None).order_by(None).subquery()
+        counts = db.execute(select(sub.c.status, func.count()).group_by(sub.c.status)).all()
+        result[key] = summarize({status_: n for status_, n in counts})
+    return result

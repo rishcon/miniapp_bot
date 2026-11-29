@@ -407,6 +407,8 @@ export interface ExpressPrediction {
   calculatedProbabilityPct?: number | null;
   status: ReadinessStatus;
   isChanged: boolean;
+  /** Демонстрационная запись (сервер помечает демо-набор). */
+  isDemo?: boolean;
   lastUpdatedIso: string;
   recheckScheduledIso: string;
   summaryNote: string;

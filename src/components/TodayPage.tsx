@@ -67,7 +67,9 @@ export function TodayPage({
             {formatDayHeading(selectedDate, todayDate)}
           </h1>
           <p className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-            {settings.dataMode === 'demo' ? DEMO_DATA_BADGE : 'Актуальные прогнозы'}
+            {settings.dataMode === 'demo' || dayExpresses.some((e) => e.isDemo)
+              ? DEMO_DATA_BADGE
+              : 'Актуальные прогнозы'}
           </p>
         </div>
 

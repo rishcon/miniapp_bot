@@ -9,3 +9,11 @@ coverage/
 
 # Скриншоты AI Studio
 .aistudio/**/.tempmediaStorage/
+
+# Backend
+backend/.venv/
+*.db
+*.db-shm
+*.db-wal
+__pycache__/
+.pytest_cache/

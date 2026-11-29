@@ -1,0 +1,128 @@
+"""Telegram-бот: python -m app.bot.main
+
+/start — кнопка «Открыть приложение» (только для разрешённых Telegram ID).
+/help  — краткая справка.
+Фоново отправляет уведомления из notification_outbox.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import Command, CommandStart
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    MenuButtonWebApp,
+    Message,
+    WebAppInfo,
+)
+
+from app.config import Settings, get_settings
+from app.db import SessionLocal
+from app.services import notifications
+
+logger = logging.getLogger("sportiq.bot")
+
+POLL_INTERVAL_SEC = 10
+
+
+def is_allowed(settings: Settings, telegram_id: int | None) -> bool:
+    return telegram_id is not None and telegram_id in settings.allowed_telegram_ids
+
+
+def open_app_keyboard(url: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="Открыть приложение", web_app=WebAppInfo(url=url))]]
+    )
+
+
+def build_dispatcher(settings: Settings) -> Dispatcher:
+    dp = Dispatcher()
+
+    @dp.message(CommandStart())
+    async def start(message: Message) -> None:
+        user_id = message.from_user.id if message.from_user else None
+        if not is_allowed(settings, user_id):
+            # ID показывается, чтобы владелец мог добавить его в ALLOWED_TELEGRAM_IDS
+            await message.answer(f"Доступ к SPORTIQ закрыт.\nВаш Telegram ID: {user_id}")
+            return
+        await message.answer(
+            "SPORTIQ — спортивная аналитика.\n"
+            "Отчёты и экспрессы доступны в приложении. Уведомления о новых отчётах "
+            "и изменениях будут приходить сюда.",
+            reply_markup=open_app_keyboard(settings.webapp_url),
+        )
+
+    @dp.message(Command("help"))
+    async def help_(message: Message) -> None:
+        await message.answer(
+            "/start — открыть приложение\n"
+            "Прогнозы экспериментальные и не гарантируют результат. "
+            "Бот не принимает ставки и не имеет доступа к букмекерским аккаунтам."
+        )
+
+    @dp.message(F.text)
+    async def fallback(message: Message) -> None:
+        if is_allowed(settings, message.from_user.id if message.from_user else None):
+            await message.answer("Откройте приложение кнопкой ниже.", reply_markup=open_app_keyboard(settings.webapp_url))
+
+    return dp
+
+
+async def deliver_notifications(bot: Bot, settings: Settings) -> None:
+    """Отправка очереди. Повтор после сбоя безопасен: отправленные помечены sent."""
+    while True:
+        try:
+            batch = await asyncio.to_thread(_load_pending)
+            for item_id, chat_id, text, link in batch:
+                markup = open_app_keyboard(link) if link else None
+                try:
+                    await bot.send_message(chat_id, text, reply_markup=markup)
+                    await asyncio.to_thread(_mark, item_id, None)
+                except Exception as exc:  # noqa: BLE001 — регистрируем и идём дальше
+                    logger.warning("Notification %s failed: %s", item_id, exc)
+                    await asyncio.to_thread(_mark, item_id, str(exc))
+        except Exception:  # noqa: BLE001
+            logger.exception("Notification loop error")
+        await asyncio.sleep(POLL_INTERVAL_SEC)
+
+
+def _load_pending() -> list[tuple[int, int, str, str | None]]:
+    with SessionLocal() as db:
+        return [(n.id, n.telegram_id, n.text, n.deep_link) for n in notifications.pending(db)]
+
+
+def _mark(item_id: int, error: str | None) -> None:
+    with SessionLocal() as db:
+        if error is None:
+            notifications.mark_sent(db, item_id)
+        else:
+            notifications.mark_failed(db, item_id, error)
+
+
+async def run() -> None:
+    settings = get_settings()
+    if not settings.bot_token:
+        raise SystemExit("BOT_TOKEN не задан")
+    if not settings.allowed_telegram_ids:
+        logger.warning("ALLOWED_TELEGRAM_IDS пуст: бот никого не пустит")
+
+    bot = Bot(settings.bot_token)
+    await bot.set_chat_menu_button(
+        menu_button=MenuButtonWebApp(text="Открыть", web_app=WebAppInfo(url=settings.webapp_url))
+    )
+    dp = build_dispatcher(settings)
+    sender = asyncio.create_task(deliver_notifications(bot, settings))
+    try:
+        await dp.start_polling(bot)
+    finally:
+        sender.cancel()
+        await bot.session.close()
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    asyncio.run(run())
