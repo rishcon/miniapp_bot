@@ -53,7 +53,8 @@ if [ -z "${NO_WORKER:-}" ]; then
   echo "Worker запущен (лог: $LOG_DIR/worker.log)"
 fi
 if [ -z "${NO_BOT:-}" ]; then
-  ENV="${TUNNEL_ENV:-prod}" PYTHONIOENCODING=utf-8 .venv/Scripts/python -m app.bot.main >"$LOG_DIR/bot.log" 2>&1 &
+  # Новая версия в адресе кнопки — клиенты Telegram не возьмут старую страницу из кеша
+  WEBAPP_VERSION="$(date +%Y%m%d%H%M%S)" ENV="${TUNNEL_ENV:-prod}" PYTHONIOENCODING=utf-8 .venv/Scripts/python -m app.bot.main >"$LOG_DIR/bot.log" 2>&1 &
   BOT_PID=$!
   echo "Бот запущен (лог: $LOG_DIR/bot.log)"
 fi

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
@@ -33,6 +35,17 @@ def is_allowed(settings: Settings, telegram_id: int | None) -> bool:
     return telegram_id is not None and telegram_id in settings.allowed_telegram_ids
 
 
+def app_url(settings: Settings) -> str:
+    """Адрес Mini App с версией запуска: новый адрес заставляет клиенты (Unigram/WebView2)
+    загрузить свежую страницу, а не закешированную сборку со старым адресом туннеля."""
+    version = os.environ.get("WEBAPP_VERSION", "").strip()
+    if not version:
+        return settings.webapp_url
+    parts = urlsplit(settings.webapp_url)
+    query = "&".join(q for q in (parts.query, urlencode({"v": version})) if q)
+    return urlunsplit(parts._replace(query=query))
+
+
 def open_app_keyboard(url: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[[InlineKeyboardButton(text="Открыть приложение", web_app=WebAppInfo(url=url))]]
@@ -53,7 +66,7 @@ def build_dispatcher(settings: Settings) -> Dispatcher:
             "SPORTIQ — спортивная аналитика.\n"
             "Отчёты и экспрессы доступны в приложении. Уведомления о новых отчётах "
             "и изменениях будут приходить сюда.",
-            reply_markup=open_app_keyboard(settings.webapp_url),
+            reply_markup=open_app_keyboard(app_url(settings)),
         )
 
     @dp.message(Command("help"))
@@ -67,7 +80,7 @@ def build_dispatcher(settings: Settings) -> Dispatcher:
     @dp.message(F.text)
     async def fallback(message: Message) -> None:
         if is_allowed(settings, message.from_user.id if message.from_user else None):
-            await message.answer("Откройте приложение кнопкой ниже.", reply_markup=open_app_keyboard(settings.webapp_url))
+            await message.answer("Откройте приложение кнопкой ниже.", reply_markup=open_app_keyboard(app_url(settings)))
 
     return dp
 
@@ -111,9 +124,9 @@ async def run() -> None:
         logger.warning("ALLOWED_TELEGRAM_IDS пуст: бот никого не пустит")
 
     bot = Bot(settings.bot_token)
-    await bot.set_chat_menu_button(
-        menu_button=MenuButtonWebApp(text="Открыть", web_app=WebAppInfo(url=settings.webapp_url))
-    )
+    url = app_url(settings)
+    await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Открыть", web_app=WebAppInfo(url=url)))
+    logger.info("Кнопка меню: %s", url)
     dp = build_dispatcher(settings)
     sender = asyncio.create_task(deliver_notifications(bot, settings))
     try:
