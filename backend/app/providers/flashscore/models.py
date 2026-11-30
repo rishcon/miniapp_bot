@@ -33,6 +33,8 @@ class Score:
     ht_away: int | None = None
     pen_home: int | None = None
     pen_away: int | None = None
+    sh_home: int | None = None  # второй тайм (BC/BD в списках матчей)
+    sh_away: int | None = None
     regular_home: int | None = None  # счёт без учёта серии пенальти, если поставщик его дал
     regular_away: int | None = None
     display: str | None = None  # как показано поставщиком (в H2H победитель серии получает +1)

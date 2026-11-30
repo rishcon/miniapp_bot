@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -99,7 +100,9 @@ def make_client(db: Session, settings: Settings, max_requests: int | None = None
     return FlashscoreClient(site_url=settings.flashscore_site_url, graphql_url=settings.flashscore_graphql_url,
                             project_id=settings.flashscore_project_id, permission=settings.flashscore_usage_permission,
                             enabled=settings.flashscore_network_allowed, interval_sec=settings.flashscore_request_interval_sec,
-                            max_requests=limit, blocked=blocked_resources(db), **kw)
+                            max_requests=limit, blocked=blocked_resources(db), geo_code=settings.flashscore_geo_code,
+                            geo_subdivision=settings.flashscore_geo_subdivision,
+                            max_media=settings.flashscore_media_per_cycle, **kw)
 
 
 def record_denied(db: Session, exc: FlashscoreAccessDenied, report: NetReport) -> None:
@@ -289,12 +292,14 @@ def detail_plan(db: Session, now: datetime, settings: Settings) -> list[tuple[Fo
                 parts.append("lineups")
             if not _has(db, MatchPlayerStat, fm.id) and "player_stats" not in fetched:
                 parts.append("player_stats")
+            if "odds" not in fetched:
+                parts.append("odds")  # начальный и последний коэффициент — один раз после матча
             if parts:
                 plan.append((fm, tuple(parts)))
         elif fm.status == "upcoming":
             last = fetched.get("missing")
             if last is None or now - datetime.fromisoformat(last) > UPCOMING_REFRESH:
-                plan.append((fm, ("lineups", "missing")))
+                plan.append((fm, ("predicted", "lineups", "missing", "form", "scorers", "odds")))
     # сначала завершённые (подробности стабильны), затем ближайшие предстоящие
     plan.sort(key=lambda x: (x[0].status != "finished", abs((_utc(x[0].start_time) - now).total_seconds())))
     return plan
@@ -397,6 +402,49 @@ def sync_cards(db: Session, now: datetime) -> dict[str, int]:
     return stats
 
 
+# --- эмблемы -----------------------------------------------------------------------------------
+
+
+def media_dir(settings: Settings) -> Path:
+    return Path(settings.media_dir) / "logos"
+
+
+def download_logos(db: Session, client: FlashscoreClient, settings: Settings, now: datetime) -> int:
+    """Эмблемы команд из карточек (окно карточек) и таблиц скачиваются один раз и хранятся локально;
+    в карточке — путь /media/logos/<файл>. Файлы, уже лежащие на диске, повторно не запрашиваются."""
+    from app.models.football import Team
+
+    folder = media_dir(settings)
+    folder.mkdir(parents=True, exist_ok=True)
+    wanted: list[Team] = []
+    seen: set[int] = set()
+    for fm in db.scalars(select(FootballMatch).where(FootballMatch.match_id.is_not(None),
+                                                     FootballMatch.start_time >= now - CARD_WINDOW_BACK,
+                                                     FootballMatch.start_time <= now + CARD_WINDOW_AHEAD)):
+        for tid in (fm.home_team_id, fm.away_team_id):
+            if tid and tid not in seen:
+                seen.add(tid)
+                t = db.get(Team, tid)
+                if t is not None and t.logo_url and not t.logo_url.startswith("/media/"):
+                    wanted.append(t)
+    done = 0
+    for team in wanted:
+        name = team.logo_url
+        target = folder / name
+        if not target.exists():
+            try:
+                body = client.media(name)
+            except ValueError:
+                continue
+            if not body or len(body) > 2_000_000:
+                continue
+            target.write_bytes(body)
+            done += 1
+        team.logo_url = f"/media/logos/{name}"
+        db.commit()
+    return done
+
+
 # --- цикл -----------------------------------------------------------------------------------------
 
 
@@ -453,6 +501,11 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
         if own:
             client.close()
     report.counts.update({f"cards_{k}": v for k, v in sync_cards(db, now).items()})
+    try:
+        report.inc("logos", download_logos(db, client, settings, now))
+    except (FlashscoreAccessDenied, FlashscoreBudgetExhausted) as exc:
+        if isinstance(exc, FlashscoreAccessDenied):
+            record_denied(db, exc, report)
     report.inc("cards_refreshed", fs.refresh_cards(db))
     run = db.get(SyncRun, run.id)
     run.status = "partial" if report.blocked else "ok"

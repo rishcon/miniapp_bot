@@ -132,6 +132,11 @@ class Settings(BaseSettings):
     flashscore_history_seasons: int = 5
     flashscore_details_days_back: int = 3
     flashscore_details_days_ahead: int = 2
+    flashscore_geo_code: str = "KZ"
+    flashscore_geo_subdivision: str = "KZ71"
+    flashscore_media_per_cycle: int = 60
+    # Локальное хранилище медиа (эмблемы клубов), раздаётся backend по /media/
+    media_dir: str = "media"
 
     # --- Flashscore: импорт сохранённых HAR (исследование форматов) ---
     flashscore_enabled: bool = True

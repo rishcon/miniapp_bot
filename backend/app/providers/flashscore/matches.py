@@ -3,8 +3,9 @@
 Коды, проверенные по HAR (30.11.2026):
 - список событий: AA — ID, AD — начало (unix), AB — общий статус, AC — детальная стадия, ER — тур,
   AE/AF — хозяева/гости, PX/PY — ID команд, JA/JB — ID участников события, WU/WV — slug,
-  AG/AH — счёт, BC/BD — счёт первого тайма (BC≤AG и BD≤AH во всех 105 результатах; совпадает со
-  сводкой матча Арсенал — Манчестер Сити 1:1 к перерыву);
+  AG/AH — счёт, BC/BD — счёт ВТОРОГО тайма (исправлено 30.11.2026: сверено с dsof, где таймы указаны
+  явно — у 10 из 10 матчей BC/BD = голы второго тайма; у Арсенал — Манчестер Сити оба тайма 1:1, поэтому
+  ранее совпадение было принято за первый тайм). Первый тайм = AG−BC только для матчей без доп. времени;
 - заголовок турнира в списке: ZA — «СТРАНА: Турнир», ZEE — шаблон турнира, ZB/ZY — страна,
   ZE — турнир (сезон), ZC — стадия;
 - стадии AC — из `eventStageTranslations` страницы матча.
@@ -51,6 +52,15 @@ _KNOWN_EVENT_KEYS = {"AA", "AD", "ADE", "AB", "CR", "AC", "CX", "ER", "AE", "AF"
                      "AG", "AH", "AT", "AU", "BC", "BD", "OA", "OB", "WM", "WN", "FH", "FK"}
 
 
+def _score(d: dict[str, str], ac: str | None) -> Score:
+    home, away = to_int(d.get("AG")), to_int(d.get("AH"))
+    sh_home, sh_away = to_int(d.get("BC")), to_int(d.get("BD"))
+    ht_home = ht_away = None
+    if ac == "3" and None not in (home, away, sh_home, sh_away) and home >= sh_home and away >= sh_away:
+        ht_home, ht_away = home - sh_home, away - sh_away  # только основное время (AC=3), без доп. времени
+    return Score(home=home, away=away, ht_home=ht_home, ht_away=ht_away, sh_home=sh_home, sh_away=sh_away)
+
+
 def event_from_record(rec: Record, header: dict[str, str] | None, category: str) -> MatchInfo:
     d = rec.first_dict()
     h = header or {}
@@ -61,7 +71,7 @@ def event_from_record(rec: Record, header: dict[str, str] | None, category: str)
         stage_text=STAGE_TEXT.get(ac or ""),
         home=TeamRef(d.get("PX"), d.get("AE") or d.get("FH"), d.get("WU"), d.get("OA"), d.get("WM"), d.get("JA")),
         away=TeamRef(d.get("PY"), d.get("AF") or d.get("FK"), d.get("WV"), d.get("OB"), d.get("WN"), d.get("JB")),
-        score=Score(home=to_int(d.get("AG")), away=to_int(d.get("AH")), ht_home=to_int(d.get("BC")), ht_away=to_int(d.get("BD"))),
+        score=_score(d, ac),
         round=d.get("ER"), tournament_name=tour or None, country_name=h.get("ZY") or (country.title() if country else None),
         country_id=h.get("ZB"), template_id=h.get("ZEE"), tournament_id=h.get("ZE"), stage_id=h.get("ZC"),
         category=category,

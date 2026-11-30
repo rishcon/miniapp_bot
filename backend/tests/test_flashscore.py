@@ -438,3 +438,44 @@ def test_ai_facts_have_source_and_no_future(tmp_path: Path) -> None:
         built = build_facts(payload, matches={"as-fs-cur": {**match.payload, "footballFacts": facts}})
         ids = [f["id"] for f in built["facts"]]
         assert any(i.startswith("L1.stats") for i in ids) and any(i.startswith("L1.fbLimits") for i in ids)
+
+
+def test_second_half_fields_and_first_half_derivation() -> None:
+    from app.providers.flashscore.matches import parse_event_list
+
+    feed = "SA÷1¬~" + HEADER + "~AA÷mHALF001¬AD÷1¬AB÷3¬AC÷3¬PX÷a¬AE÷A¬PY÷b¬AF÷B¬AG÷3¬AH÷0¬BC÷1¬BD÷0¬~A1÷¬"
+    ev = parse_event_list(feed, "results")[1][0]
+    # BC/BD — второй тайм (сверено с dsof); первый тайм = итог − второй
+    assert (ev.score.sh_home, ev.score.sh_away, ev.score.ht_home, ev.score.ht_away) == (1, 0, 2, 0)
+    et = parse_event_list(feed.replace("AC÷3", "AC÷10"), "results")[1][0]
+    assert et.score.ht_home is None  # с доп. временем первый тайм не выводится
+
+
+def test_prematch_parsers() -> None:
+    from app.providers.flashscore import prematch
+
+    form = {"data": {"findEventById": {"eventParticipants": [{
+        "type": {"side": "HOME"}, "table": {"rows": [{"values": [{"label": "16."}]}], "tournamentStage": {"id": "stg"}},
+        "participants": [{"participant": {"id": "t1", "lastEvents": [{
+            "id": "e1", "startTime": 1, "parentParticipantWinner": {"winner": "lost"},
+            "eventParticipants": [
+                {"type": {"side": "HOME"}, "name": "X", "participants": [{"participant": {"id": "t2"}}],
+                 "stats": [{"eventStageId": 74, "values": [{"value": "3"}]}, {"eventStageId": 12, "values": [{"value": "2"}]},
+                           {"eventStageId": 13, "values": [{"value": "1"}]}]},
+                {"type": {"side": "AWAY"}, "name": "Y", "participants": [{"participant": {"id": "t1"}}],
+                 "stats": [{"eventStageId": 74, "values": [{"value": "0"}]}, {"eventStageId": 12, "values": [{"value": "0"}]},
+                           {"eventStageId": 13, "values": [{"value": "0"}]}]}]}]}}]}]}}}
+    f = prematch.parse_form_positions(form)["home"]
+    assert f["position"] == 16 and f["last"][0]["score"] == [3, 0] and f["last"][0]["firstHalf"] == [2, 0]
+    pred = {"data": {"findEventById": {"eventParticipants": [{"id": "ep", "type": {"side": "AWAY"}, "name": "Y", "predictedLineup": {
+        "players": [{"id": "p1", "listName": "P", "number": "1", "playerRoles": [{"title": "Вратарь"}]}],
+        "formation": {"name": "4-4-2", "lines": []}, "groups": [{"groupType": "PREDICTED_STARTERS", "playerIds": ["p1"]}],
+        "coaches": {"players": []}}}]}}}
+    lu = prematch.parse_predicted_lineups(pred)[0]
+    assert lu.status == "predicted" and lu.formation == "4-4-2" and lu.players[0].group == "starter"
+    ts = {"data": {"findEventTopScorersById": {"aggregatedStatsTypes": [{"id": "AVG_GOALS", "label": "Голы (ср.)"}], "teams": [{
+        "eventParticipant": {"type": {"side": "HOME"}}, "aggregatedStatsEntries": [{"typeId": "AVG_GOALS", "value": "1.08",
+                                                                                     "rawValue": "1.083333"}],
+        "topScorers": [{"playerId": "p", "listName": "Рудони Д.", "goals": 3}]}]}}}
+    t = prematch.parse_top_scorers(ts)["home"]
+    assert t["season"]["AVG_GOALS"]["value"] == 1.083333 and t["topScorers"][0]["goals"] == 3

@@ -69,6 +69,14 @@ def create_app() -> FastAPI:
         return JSONResponse({"code": "server_error", "message": "Внутренняя ошибка сервера"}, status_code=500)
 
     app.include_router(router)
+    # Эмблемы клубов (скачаны один раз, хранятся локально); без авторизации — это картинки, не данные
+    from pathlib import Path
+
+    from fastapi.staticfiles import StaticFiles
+
+    media = Path(settings.media_dir)
+    media.mkdir(parents=True, exist_ok=True)
+    app.mount("/media", StaticFiles(directory=media), name="media")
     return app
 
 

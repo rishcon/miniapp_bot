@@ -41,6 +41,7 @@ from app.providers.flashscore import lineups as fs_lineups
 from app.providers.flashscore import matches as fs_matches
 from app.providers.flashscore import odds as fs_odds
 from app.providers.flashscore import players as fs_players
+from app.providers.flashscore import prematch as fs_prematch
 from app.providers.flashscore import standings as fs_standings
 from app.providers.flashscore import statistics as fs_stats
 from app.providers.flashscore import tournaments as fs_tournaments
@@ -55,12 +56,12 @@ SOURCE_LABEL = "Flashscore"
 DATA_SOURCE_ID = "src-flashscore"
 TZ = ZoneInfo("Asia/Almaty")
 STANDINGS_TTL = timedelta(hours=48)
-LINEUP_OFFICIAL_WINDOW = timedelta(minutes=75)
 
 # Порядок обработки: справочники и списки раньше деталей матча
 CATEGORY_ORDER = [
     "seasons", "results", "results_recent", "fixtures", "fixtures_recent", "standings", "detail_header",
-    "event_stats_summary", "lineups", "missing_players", "player_stats_meta", "player_stats_values", "summary",
+    "event_stats_summary", "form_positions", "predicted_lineups", "lineups", "missing_players", "top_scorers",
+    "player_stats_meta", "player_stats_values", "summary",
     "team_stats", "h2h", "odds", "odds_bookmaker", "momentum", "commentary",
 ]
 IGNORED = {"service", "hashes", "streaming", "highlights", "translations", "detail_config", "odds_menu",
@@ -239,6 +240,8 @@ def upsert_match(ctx: ImportContext, info: MatchInfo, fetched_at: datetime, comp
         _set(fm, field, getattr(info, field))
     if info.extra:
         fm.extra = {**(fm.extra or {}), info.category or "list": info.extra}
+    if sc.sh_home is not None and sc.sh_away is not None:
+        fm.extra = {**(fm.extra or {}), "secondHalf": [sc.sh_home, sc.sh_away]}
     if newer:
         fm.fetched_at = fetched_at
     fm.format_version = FORMAT_VERSION
@@ -404,10 +407,11 @@ def _remember_sides(ctx: ImportContext, doc: Document) -> None:
         ctx.sides.setdefault(doc.ref, {}).update(sides)
 
 
-def _import_lineups(ctx: ImportContext, doc: Document) -> None:
+def _import_lineups(ctx: ImportContext, doc: Document, predicted: bool = False) -> None:
     fm = _ensure_event(ctx, doc.ref or "", doc.fetched_at)
     _remember_sides(ctx, doc)
-    for lu in fs_lineups.parse_lineups(doc.data or {}):
+    parsed = fs_prematch.parse_predicted_lineups(doc.data or {}) if predicted else fs_lineups.parse_lineups(doc.data or {})
+    for lu in parsed:
         team_id = fm.home_team_id if lu.side == "home" else fm.away_team_id
         players_json = []
         for p in lu.players:
@@ -433,15 +437,45 @@ def _import_lineups(ctx: ImportContext, doc: Document) -> None:
             continue
         kickoff = _utc(fm.start_time)
         known_before = True if kickoff and _utc(doc.fetched_at) < kickoff else None  # после начала — не доказано
-        status = lu.status
-        if status == "confirmed" and kickoff and _utc(doc.fetched_at) < kickoff - LINEUP_OFFICIAL_WINDOW:
-            # признака «предполагаемый состав» в ответе нет; задолго до матча официальной заявки обычно ещё нет
-            status = "unconfirmed"
+        status = lu.status  # predicted — из dplie («Вероятные составы»), confirmed — состав поставщика (dlie2)
         ctx.db.add(MatchLineup(football_match_id=fm.id, source=PROVIDER, side=lu.side, team_id=team_id, status=status,
                                known_before_kickoff=known_before, formation=lu.formation, players=players_json,
                                used_substitutions=lu.used_substitutions, aggregated=lu.aggregated, missing=[],
                                content_hash=digest, fetched_at=doc.fetched_at))
         ctx.inc("lineups")
+
+
+def _import_predicted(ctx: ImportContext, doc: Document) -> None:
+    _import_lineups(ctx, doc, predicted=True)
+
+
+def _import_form_positions(ctx: ImportContext, doc: Document) -> None:
+    """Официальное место команд и последние матчи (со счётом по таймам) — в карточку и архив."""
+    _remember_sides(ctx, doc)
+    fm = _ensure_event(ctx, doc.ref or "", doc.fetched_at)
+    data = fs_prematch.parse_form_positions(doc.data or {})
+    fm.details = {**(fm.details or {}), "positions": {s: v.get("position") for s, v in data.items()},
+                  "positionsStageId": next((v.get("stageId") for v in data.values() if v.get("stageId")), None),
+                  "positionsFetchedAt": doc.fetched_at.isoformat()}
+    for side in data.values():
+        for ev in side["last"]:
+            if not ev.get("eventId") or None in ev["score"]:
+                continue
+            ht = ev["firstHalf"] if None not in ev["firstHalf"] else [None, None]
+            info = MatchInfo(id=ev["eventId"], start_ts=ev.get("startTs"), status="finished", status_code="3", stage_code=None,
+                             stage_text=None, home=TeamRef(ev.get("homeId"), ev.get("home")),
+                             away=TeamRef(ev.get("awayId"), ev.get("away")),
+                             score=Score(home=ev["score"][0], away=ev["score"][1], ht_home=ht[0], ht_away=ht[1]),
+                             category="form_positions")
+            existing = fm_by_external(ctx.db, info.id)
+            upsert_match(ctx, info, doc.fetched_at, existing.competition_id if existing else None)
+            ctx.inc("form_matches")
+
+
+def _import_top_scorers(ctx: ImportContext, doc: Document) -> None:
+    fm = _ensure_event(ctx, doc.ref or "", doc.fetched_at)
+    fm.details = {**(fm.details or {}), "topScorers": fs_prematch.parse_top_scorers(doc.data or {}),
+                  "topScorersFetchedAt": doc.fetched_at.isoformat()}
 
 
 def _import_missing(ctx: ImportContext, doc: Document) -> None:
@@ -546,7 +580,7 @@ def _odds_match(ctx: ImportContext, doc: Document) -> tuple[FootballMatch, dict[
     fm = _ensure_event(ctx, doc.ref or "", doc.fetched_at)
     sides = ctx.sides.get(doc.ref or "") or {}
     if not sides:  # стороны из сохранённого ответа состава/статистики того же матча
-        for cat in ("lineups", "event_stats_summary", "missing_players"):
+        for cat in ("lineups", "event_stats_summary", "missing_players", "form_positions", "predicted_lineups"):
             d = ctx.db.scalar(select(SourceDocument).where(SourceDocument.provider == PROVIDER, SourceDocument.ref == doc.ref,
                                                            SourceDocument.category == cat).limit(1))
             if d:
@@ -642,7 +676,8 @@ HANDLERS = {
     "lineups": _import_lineups, "missing_players": _import_missing, "player_stats_meta": _import_pms_meta,
     "player_stats_values": _import_pms_values, "h2h": _import_h2h, "odds": _import_odds,
     "odds_bookmaker": _import_odds_bookmaker, "momentum": _import_momentum, "commentary": _import_commentary,
-    "event_stats_summary": _import_event_stats_summary,
+    "event_stats_summary": _import_event_stats_summary, "predicted_lineups": _import_predicted,
+    "form_positions": _import_form_positions, "top_scorers": _import_top_scorers,
 }
 
 
@@ -765,7 +800,7 @@ def import_documents(db: Session, docs: list[Document], *, source_file: str | No
             stored.status, stored.error = "ok", None
         if not new and not force:
             unchanged += 1
-            if doc.category in ("lineups", "event_stats_summary", "missing_players"):
+            if doc.category in ("lineups", "event_stats_summary", "missing_players", "form_positions", "predicted_lineups"):
                 _remember_sides(ctx, doc)
             if doc.category == "player_stats_meta":
                 ctx.pms_catalog[doc.ref or ""] = fs_players.stat_catalog(doc.data or {})
@@ -948,6 +983,15 @@ def apply_card_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dic
     before = _utc(match.start_time)
     exclude = fm.external_id if fm else None
     used = False
+    # Названия команд — по-русски из Flashscore, эмблемы — локальные копии (если уже скачаны)
+    for team, name_key, logo_key in ((home, "participantA", "participantALogoUrl"), (away, "participantB", "participantBLogoUrl")):
+        if team is None:
+            continue
+        payload[name_key] = team.name
+        if team.logo_url and team.logo_url.startswith("/media/"):
+            payload[logo_key] = team.logo_url
+    if payload.get("lineups"):
+        payload["lineups"] = {**payload["lineups"], "sideAName": payload.get("participantA"), "sideBName": payload.get("participantB")}
     if home and away:
         ra = [_recent_entry(db, r, home.id) for r in team_history(db, home.id, before, 5, exclude)]
         rb = [_recent_entry(db, r, away.id) for r in team_history(db, away.id, before, 5, exclude)]
@@ -974,6 +1018,13 @@ def apply_card_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dic
         if computed is not None:
             payload["standings"], payload["standingsSource"] = computed
             used = True
+    positions = ((fm.details or {}).get("positions") or {}) if fm else {}
+    if positions and not table and any(positions.values()):
+        names = {"home": payload.get("participantA"), "away": payload.get("participantB")}
+        text = "; ".join(f"{names[s]} — {p}-е место" for s, p in positions.items() if p and s in names)
+        payload["standingsSource"] = (f"Официальное место в таблице (Flashscore): {text}. "
+                                      + (payload.get("standingsSource") or ""))
+        used = True
     if fm is not None:
         lineups = latest_lineups(db, fm)
         if lineups:
@@ -987,8 +1038,11 @@ def apply_card_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dic
                 "sideB": [{"name": p["name"], "role": "", "status": "out" if p["group"] == "missing" else "questionable",
                            "reason": p.get("reason")} for p in miss.get("away", [])],
                 "source": f"{SOURCE_LABEL}, отсутствующие игроки", "fetchedAt": (fm.details or {}).get("missingFetchedAt")}
-        payload["footballDetails"] = {"available": True, "source": SOURCE_LABEL, "fetchedAt": _utc(fm.fetched_at).isoformat(),
-                                      "externalId": fm.external_id}
+        has_details = any(db.scalar(select(model.id).where(model.football_match_id == fm.id).limit(1)) is not None
+                          for model in (MatchTeamStat, MatchLineup, MatchPlayerStat, MatchIncident))
+        # «available» — только если есть подробные данные (статистика, состав, игроки или события)
+        payload["footballDetails"] = {"available": has_details, "source": SOURCE_LABEL,
+                                      "fetchedAt": _utc(fm.fetched_at).isoformat(), "externalId": fm.external_id}
         used = True
     if used:
         sources = [s for s in payload.get("sources") or [] if s.get("id") != DATA_SOURCE_ID]
@@ -1035,8 +1089,12 @@ def _google_fetched(db: Session, match: Match) -> datetime:
 
 
 def latest_lineups(db: Session, fm: FootballMatch) -> dict[str, MatchLineup]:
+    """Последняя версия состава по сторонам; подтверждённый состав важнее вероятного."""
     out: dict[str, MatchLineup] = {}
     for row in db.scalars(select(MatchLineup).where(MatchLineup.football_match_id == fm.id).order_by(MatchLineup.fetched_at)):
+        cur = out.get(row.side)
+        if cur is not None and cur.status != "predicted" and row.status == "predicted":
+            continue
         out[row.side] = row
     return out
 
@@ -1057,11 +1115,13 @@ def lineup_block(db: Session, match: Match, fm: FootballMatch, lineups: dict[str
 
     h, a = lineups.get("home"), lineups.get("away")
     confirmed = all(x is not None and x.status == "confirmed" for x in (h, a))
+    predicted = any(x is not None and x.status == "predicted" for x in (h, a))
     known = all(x is not None and x.known_before_kickoff for x in (h, a))
     return {"sideAName": match.payload.get("participantA"), "sideBName": match.payload.get("participantB"),
             "formationOrFormat": f"{h.formation if h else '—'} — {a.formation if a else '—'}", "confirmed": confirmed,
             "confirmedAt": _utc(max(x.fetched_at for x in (h, a) if x)).isoformat() if (h or a) else None,
-            "source": SOURCE_LABEL + ("" if known else "; получено после начала матча — до игры не подтверждено"),
+            "source": SOURCE_LABEL + ("; вероятный состав (прогноз поставщика, не заявка)" if predicted else
+                                      "" if known else "; получено после начала матча — до игры не подтверждено"),
             "sideAPlayers": players("home"), "sideBPlayers": players("away")}
 
 
@@ -1160,6 +1220,8 @@ def football_details(db: Session, match: Match, all_player_stats: bool = False) 
                     for side, row in lineups.items()},
         "playerStats": {"columns": columns, "players": players_out, "complete": all_player_stats},
         "incidents": incidents,
+        "positions": (fm.details or {}).get("positions") or {},
+        "topScorers": (fm.details or {}).get("topScorers") or {},
         "momentum": ((fm.details or {}).get("momentum") or {}).get("entries") or [],
         "odds": odds,
         "metrics": {"home": team_metrics(db, fm.home_team_id, kickoff, exclude_external=fm.external_id) if fm.home_team_id else None,
@@ -1317,3 +1379,24 @@ def purge(db: Session) -> None:
     """Только для тестов/отладки: удаляет архив Flashscore (не трогает данные других поставщиков)."""
     for model in (MatchPlayerStat, MatchTeamStat, MatchLineup, MatchIncident, OddsOpenLatest):
         db.execute(delete(model).where(model.source == PROVIDER))
+
+
+def fix_half_scores(db: Session) -> dict[str, int]:
+    """Разовая правка: до 30.11.2026 поля BC/BD списков ошибочно сохранялись как первый тайм, а это второй.
+    Затрагиваются только строки без отметки нового разбора (extra.secondHalf) и без сводки матча (details.periods).
+    Первый тайм = итог − второй, только для основного времени (stage_code 3); иначе первый тайм не известен."""
+    out = {"fixed": 0, "cleared": 0, "skipped": 0}
+    for fm in db.scalars(select(FootballMatch).where(FootballMatch.source == PROVIDER, FootballMatch.ht_home.is_not(None))):
+        if "secondHalf" in (fm.extra or {}) or (fm.details or {}).get("periods"):
+            out["skipped"] += 1
+            continue
+        second = [fm.ht_home, fm.ht_away]
+        if fm.stage_code == "3" and fm.home_score is not None and fm.home_score >= second[0] and fm.away_score >= second[1]:
+            fm.ht_home, fm.ht_away = fm.home_score - second[0], fm.away_score - second[1]
+            out["fixed"] += 1
+        else:
+            fm.ht_home = fm.ht_away = None
+            out["cleared"] += 1
+        fm.extra = {**(fm.extra or {}), "secondHalf": second}
+    db.commit()
+    return out

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { sportiqApi } from '../../services/api';
 import {
   MdSports,
   MdSportsBasketball,
@@ -136,7 +137,7 @@ export function TeamLogo({
         className={`${SIZE_CLASSES[size]} inline-flex items-center justify-center shrink-0 overflow-hidden ${className}`}
       >
         <img
-          src={logoUrl}
+          src={sportiqApi.mediaUrl(logoUrl)}
           alt={`Эмблема ${name}`}
           loading="lazy"
           decoding="async"

@@ -26,7 +26,8 @@ TEAMS = [("tA000001", "Альфа", "alfa"), ("tB000001", "Бета", "beta"), (
 
 
 def ev(eid, ts, h, a, ab, rnd, score=None):
-    s = f"AA÷{eid}¬AD÷{ts}¬AB÷{ab}¬AC÷{ab}¬ER÷Тур {rnd}¬PX÷{h[0]}¬AE÷{h[1]}¬WU÷{h[2]}¬PY÷{a[0]}¬AF÷{a[1]}¬WV÷{a[2]}¬"
+    s = (f"AA÷{eid}¬AD÷{ts}¬AB÷{ab}¬AC÷{ab}¬ER÷Тур {rnd}¬PX÷{h[0]}¬AE÷{h[1]}¬WU÷{h[2]}¬OA÷{h[0]}.png¬"
+         f"PY÷{a[0]}¬AF÷{a[1]}¬WV÷{a[2]}¬OB÷{a[0]}.png¬")
     if score:
         s += f"AG÷{score[0]}¬AH÷{score[1]}¬BC÷0¬BD÷0¬"
     return s
@@ -66,6 +67,25 @@ PMS = {"data": {"findEventPMSById": {"teams": [], "players": [], "stats": {"type
 MISSING = {"data": {"findEventById": {"eventParticipants": [
     {"id": "epH", "type": {"side": "HOME"}, "lineup": {"missingPlayers": [{"reason": "Травма", "player": {"participantId": "pD000009", "name": "Травмов"}}],
                                                          "unsureMissingPlayers": []}}]}}}
+PREDICTED = {"data": {"findEventById": {"eventParticipants": [
+    {"id": "epH", "type": {"side": "HOME"}, "name": "Дельта", "predictedLineup": {
+        "players": [{"id": "pD000001", "listName": "Дельтов", "number": "5"}], "formation": {"name": "5-3-2", "lines": []},
+        "groups": [{"groupType": "PREDICTED_STARTERS", "playerIds": ["pD000001"]}], "coaches": {"players": []}}}]}}}
+FORM = {"data": {"findEventById": {"eventParticipants": [
+    {"id": "epH", "type": {"side": "HOME"}, "table": {"rows": [{"values": [{"label": "3."}]}], "tournamentStage": {"id": "stgCL0001"}},
+     "participants": [{"participant": {"id": "tD000001", "lastEvents": []}}]},
+    {"id": "epA", "type": {"side": "AWAY"}, "table": {"rows": [{"values": [{"label": "1."}]}], "tournamentStage": {"id": "stgCL0001"}},
+     "participants": [{"participant": {"id": "tA000001", "lastEvents": []}}]}]}}}
+SCORERS = {"data": {"findEventTopScorersById": {"aggregatedStatsTypes": [{"id": "AVG_GOALS", "label": "Голы команды (ср.)"}],
+    "teams": [{"id": "tD000001", "eventParticipant": {"type": {"side": "HOME"}},
+               "aggregatedStatsEntries": [{"typeId": "AVG_GOALS", "value": "1.50", "rawValue": "1.5"}],
+               "topScorers": [{"playerId": "pD000001", "listName": "Дельтов", "goals": 4}]}]}}}
+ODDS = {"data": {"findOddsByEventId": {"settings": {"bookmakers": [{"bookmaker": {"id": 471, "name": "1xBet.kz"}}]},
+    "odds": [{"bookmakerId": 471, "bettingType": "HOME_DRAW_AWAY", "bettingScope": "FULL_TIME", "odds": [
+        {"eventParticipantId": "epH", "value": "2.1", "opening": "2.0"}, {"eventParticipantId": None, "value": "3.3", "opening": "3.4"},
+        {"eventParticipantId": "epA", "value": "3.5", "opening": "3.6"}]}]}}}
+UPCOMING = {"cl000005", "cl000006", "cl000007"}
+NO_LINEUP = {"data": {"findEventById": {"eventParticipants": [{"id": "epH", "type": {"side": "HOME"}, "lineup": {}}]}}}
 FOOTBALL = '<a href="/football/europe/">Европа</a><a href="/football/england/">Англия</a>'
 EUROPE = ('<a class="leftMenu__href" href="/football/europe/uefa-youth-league/">Молодежная Лига чемпионов</a>'
           '<a class="leftMenu__href" href="/football/europe/champions-league/">Лига чемпионов</a>')
@@ -82,11 +102,18 @@ class Fake:
         path = request.url.path
         if "flashscore.ninja" in request.url.host:
             raise AssertionError("закрытые фиды не должны запрашиваться")
+        if request.url.host == "static.flashscore.com":
+            return httpx.Response(200, content=b"PNG-logo")
         if path.endswith("pq_graphql"):
-            if self.deny_graphql:
+            if self.deny_graphql and "odds" not in path:
                 return httpx.Response(401, text="Unauthorized")
             h = request.url.params["_hash"]
-            body = {"lph": SEASONS, "dlie2": LINEUP, "dsos2": SUMMARY, "epmsse": PMS, "epmsd": PMS, "dmpe2": MISSING}[h]
+            if h == "oce":
+                assert request.url.params.get("geoIpSubdivisionCode")
+            if h == "dlie2" and request.url.params.get("eventId") in UPCOMING:
+                return httpx.Response(200, text=json.dumps(NO_LINEUP))  # официальной заявки ещё нет
+            body = {"lph": SEASONS, "dlie2": LINEUP, "dsos2": SUMMARY, "epmsse": PMS, "epmsd": PMS, "dmpe2": MISSING,
+                    "dplie": PREDICTED, "dsof": FORM, "dtsce": SCORERS, "oce": ODDS}[h]
             return httpx.Response(200, text=json.dumps(body))
         if path == "/football/":
             return httpx.Response(200, text=FOOTBALL)
@@ -106,6 +133,13 @@ def settings(**kw) -> Settings:
                  "flashscore_details_days_back": 3, "flashscore_details_days_ahead": 2, "flashscore_history_seasons": 5})
     base.update(kw)
     return Settings(**base)
+
+
+def reset_fetched(db) -> None:
+    """Сбросить отметки «уже получено», чтобы цикл снова обратился к подробностям матчей."""
+    for fm in db.scalars(select(FootballMatch)):
+        fm.details = {k: v for k, v in (fm.details or {}).items() if k != "netFetched"}
+    db.commit()
 
 
 def client(fake: Fake, s: Settings, db) -> FlashscoreClient:
@@ -170,7 +204,14 @@ def test_full_cycle_discovery_cards_history_and_resync() -> None:
         assert "fs-football-cl000001" not in cards  # вне окна карточек (−3 дня)
         card = cards["fs-football-cl000005"].payload
         assert card["participantA"] == "Дельта" and card["status"] == "upcoming"
-        assert card["standingsSource"].startswith("Расчёт SPORTIQ") and len(card["standings"]) == 4
+        assert "Расчёт SPORTIQ" in card["standingsSource"] and len(card["standings"]) == 4
+        assert "3-е место" in card["standingsSource"]  # официальное место из dsof
+        assert card["participantA"] == "Дельта" and card["participantALogoUrl"].startswith("/media/logos/")
+        assert card["lineups"]["formationOrFormat"].startswith("5-3-2") and "вероятный" in card["lineups"]["source"]
+        up_fm = db.scalar(select(FootballMatch).where(FootballMatch.external_id == "cl000005"))
+        assert up_fm.details["topScorers"]["home"]["topScorers"][0]["goals"] == 4
+        from app.models.football import OddsOpenLatest
+        assert db.query(OddsOpenLatest).filter(OddsOpenLatest.football_match_id == up_fm.id).count() == 3
         assert card["recentSource"].startswith("Рассчитано SPORTIQ")
         assert card["injuries"]["sideA"][0]["reason"] == "Травма"
         n_cards, n_calls = len(cards), len(fake.calls)
@@ -197,6 +238,7 @@ def test_denied_resource_is_not_requested_again() -> None:
     s = settings()
     fake = Fake(deny_graphql=True)
     with SessionLocal() as db:
+        reset_fetched(db)
         with client(fake, s, db) as c:
             rep = net.run_cycle(db, s, NOW, competition_ids=["fb-uefa-champions-league"], client=c)
         assert rep.blocked and "graphql" in rep.blocked[0]
@@ -213,11 +255,14 @@ def test_denied_resource_is_not_requested_again() -> None:
 
 
 def test_budget_exhaustion_keeps_progress() -> None:
-    s = settings(flashscore_cycle_request_limit=2)
+    s = settings(flashscore_cycle_request_limit=1)
     with SessionLocal() as db:
+        for run in db.scalars(select(SyncRun).where(SyncRun.kind == "flashscore_blocked")):
+            run.details = {**(run.details or {}), "cleared": True}
+        reset_fetched(db)
         with client(Fake(), s, db) as c:
             rep = net.run_cycle(db, s, NOW, competition_ids=["fb-uefa-champions-league"], client=c)
-        assert rep.requests == 2 and any("лимит" in x for x in rep.lines)
+        assert rep.requests == 1 and any("лимит" in x for x in rep.lines)
 
 
 def test_computed_table_completeness() -> None:

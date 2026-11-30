@@ -147,6 +147,13 @@ class SportiqApiService {
   private simulationMode: ApiSimulationMode = 'normal';
   private session: TelegramSession | null = null;
 
+  /** Медиа backend (эмблемы клубов хранятся на сервере SPORTIQ): /media/... → полный адрес сервера. */
+  public mediaUrl(url?: string | null): string | undefined {
+    if (!url) return undefined;
+    if (url.startsWith('/media/')) return this.useRemoteBackend ? `${this.baseUrl}${url}` : undefined;
+    return url;
+  }
+
   public get mode(): DataMode {
     return this.useRemoteBackend ? 'fastapi' : 'demo';
   }

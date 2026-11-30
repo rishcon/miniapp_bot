@@ -142,7 +142,7 @@ def main() -> None:
     sub.add_parser("flashscore-coverage")
     sub.add_parser("flashscore-review")
     fl = sub.add_parser("flashscore-link")
-    fl.add_argument("--type", required=True, choices=["competition", "team", "match", "player"])
+    fl.add_argument("--type", required=True, choices=["competition", "competition_page", "team", "match", "player"])
     fl.add_argument("--ref", required=True, help="внутренняя ссылка: ID турнира / team:<id> / ID матча / player:<id>")
     fl.add_argument("--provider", default="flashscore", choices=["flashscore", "api-sports"])
     fl.add_argument("--external", required=True, help="внешний ID (для api-sports команд — football:<id>)")
@@ -152,6 +152,7 @@ def main() -> None:
     fsy.add_argument("--max-requests", type=int, default=None)
     fsy.add_argument("--no-history", action="store_true")
     sub.add_parser("flashscore-status")
+    sub.add_parser("flashscore-fix-halves", help="разовая правка счёта по таймам, сохранённого до 30.11.2026")
     fu = sub.add_parser("flashscore-unblock", help="снять отметку отказа ресурса (после проверки причины)")
     fu.add_argument("--resource", required=True, choices=["page", "graphql"])
     fe = sub.add_parser("flashscore-export")
@@ -528,6 +529,9 @@ def _flashscore(db, args) -> None:  # noqa: ANN001, C901
         for comp in db.query(Competition).filter(Competition.sport == "football").order_by(Competition.id):
             link = page_link(db, comp.id)
             print(f"  {comp.id:28} {(link.external_id if link else '—'):45} {link.status if link else ''}")
+
+    elif args.command == "flashscore-fix-halves":
+        print(fs.fix_half_scores(db))
 
     elif args.command == "flashscore-unblock":
         from app.models import SyncRun

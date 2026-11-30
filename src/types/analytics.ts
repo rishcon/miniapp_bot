@@ -617,5 +617,13 @@ export interface FootballDetails {
   incidents?: Array<{ minute: string | null; side: 'home' | 'away' | null; kind: string; period: string | null; players: Array<{ role: string; name: string | null }>; score: string | null; reason: string | null }>;
   odds?: Array<{ bookmaker: string | null; market: string; scope: string; selection: string; line: number | null; opening: number | null; latest: number | null; result: string | null; fetchedAt: string }>;
   metrics?: { home: FootballTeamMetrics | null; away: FootballTeamMetrics | null };
+  /** Официальное место в таблице (Flashscore). */
+  positions?: Partial<Record<'home' | 'away', number | null>>;
+  topScorers?: Partial<Record<'home' | 'away', {
+    season: Record<string, { label: string | null; value: number | null; text: string | null }>;
+    recent: Record<string, { label: string | null; value: number | null; text: string | null }>;
+    topScorers: Array<{ playerId: string; name: string | null; goals: number | null }>;
+    recentMatches: number;
+  }>>;
   limitations?: string[];
 }

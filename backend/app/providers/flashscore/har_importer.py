@@ -46,7 +46,8 @@ class Document:
 
     @property
     def content_hash(self) -> str:
-        return hashlib.sha256(self.body.encode("utf-8")).hexdigest()
+        """Хеш тела вместе со ссылкой на матч/турнир: одинаковые ответы разных матчей — разные документы."""
+        return hashlib.sha256(f"{self.ref or ''}\n{self.body}".encode("utf-8")).hexdigest()
 
 
 def _body(entry: dict[str, Any]) -> str:

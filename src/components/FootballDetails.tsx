@@ -226,13 +226,14 @@ export function FootballPitch({ details }: { details: FootballDetails }) {
   const homeRows = home ? rowsOf(home.players) : [];
   const awayRows = away ? rowsOf(away.players) : [];
   const known = home?.knownBeforeKickoff || away?.knownBeforeKickoff;
+  const predicted = home?.status === 'predicted' || away?.status === 'predicted';
   const subs = (side: 'home' | 'away') =>
     (details.lineups?.[side]?.players ?? []).filter((p) => p.group === 'substitute');
   const coach = (side: 'home' | 'away') =>
     (details.lineups?.[side]?.players ?? []).find((p) => p.group === 'coach');
   return (
     <Section
-      title="Расстановка"
+      title={predicted ? 'Вероятная расстановка' : 'Расстановка'}
       subtitle={`${home?.formation ?? '—'} — ${away?.formation ?? '—'}`}
     >
       <div className="space-y-3">
@@ -284,9 +285,11 @@ export function FootballPitch({ details }: { details: FootballDetails }) {
           </div>
         ))}
         <p className="text-[11.5px] text-[#8E8E93]">
-          {known
-            ? 'Состав опубликован до начала матча.'
-            : 'Состав получен после начала матча: известность до игры не подтверждена.'}
+          {predicted
+            ? 'Вероятный состав — прогноз поставщика, не официальная заявка.'
+            : known
+              ? 'Состав опубликован до начала матча.'
+              : 'Состав получен после начала матча: известность до игры не подтверждена.'}
         </p>
       </div>
     </Section>
@@ -423,12 +426,51 @@ export function FootballIncidents({ details }: { details: FootballDetails }) {
   );
 }
 
-function MetricsColumn({ m, name }: { m: FootballTeamMetrics | null; name?: string }) {
+function MetricsColumn({
+  m,
+  name,
+  position,
+  scorers,
+}: {
+  m: FootballTeamMetrics | null;
+  name?: string;
+  position?: number | null;
+  scorers?: NonNullable<FootballDetails['topScorers']>['home'];
+}) {
   if (!m) return <p className={`text-[13px] ${MUTED}`}>Нет данных</p>;
   const f5 = m.form.last5;
+  const avg = scorers?.season?.AVG_GOALS;
+  const homeAway = scorers?.season?.HOME_AWAY_GOALS;
   return (
     <div className="space-y-1 text-[13px]">
       <p className={`font-semibold ${TEXT} truncate`}>{name}</p>
+      {position ? (
+        <p className={MUTED}>
+          Место в таблице: <span className={TEXT}>{position}</span>
+        </p>
+      ) : null}
+      {avg?.text ? (
+        <p className={MUTED}>
+          Голы за игру (сезон): <span className={TEXT}>{avg.text}</span>
+          {homeAway?.text ? (
+            <>
+              {' '}· {homeAway.label ?? 'Дома/в гостях'}: <span className={TEXT}>{homeAway.text}</span>
+            </>
+          ) : null}
+        </p>
+      ) : null}
+      {scorers?.topScorers?.length ? (
+        <p className={`${MUTED} leading-snug`}>
+          Бомбардиры:{' '}
+          <span className={TEXT}>
+            {scorers.topScorers
+              .filter((s) => (s.goals ?? 0) > 0)
+              .slice(0, 3)
+              .map((s) => `${s.name} ${s.goals}`)
+              .join(', ') || '—'}
+          </span>
+        </p>
+      ) : null}
       <p className={MUTED}>
         Форма (5): <span className={`font-mono ${TEXT}`}>{f5?.results ?? '—'}</span>
       </p>
@@ -451,8 +493,18 @@ export function FootballMetrics({ details }: { details: FootballDetails }) {
   return (
     <Section title="Показатели перед матчем" subtitle="только матчи до начала игры">
       <div className="grid grid-cols-2 gap-3">
-        <MetricsColumn m={details.metrics.home} name={details.teams?.home} />
-        <MetricsColumn m={details.metrics.away} name={details.teams?.away} />
+        <MetricsColumn
+          m={details.metrics.home}
+          name={details.teams?.home}
+          position={details.positions?.home}
+          scorers={details.topScorers?.home}
+        />
+        <MetricsColumn
+          m={details.metrics.away}
+          name={details.teams?.away}
+          position={details.positions?.away}
+          scorers={details.topScorers?.away}
+        />
       </div>
     </Section>
   );

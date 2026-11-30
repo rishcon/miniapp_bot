@@ -16,6 +16,13 @@ os.environ.update(
         "ALLOWED_TELEGRAM_IDS": "111,222",
         "SESSION_SECRET": "x" * 40,
         "DEV_AUTH_USER_ID": "",
+        # тесты не зависят от локального backend/.env разработчика
+        "PUBLIC_ACCESS": "false",
+        "FLASHSCORE_NETWORK_ENABLED": "false",
+        "FLASHSCORE_USAGE_PERMISSION": "",
+        "FOOTBALL_API_SPORTS_ENABLED": "false",
+        "FOOTBALL_SERPAPI_ENABLED": "false",
+        "MEDIA_DIR": (_TMP / "media").as_posix(),
     }
 )
 

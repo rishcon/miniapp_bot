@@ -15,11 +15,13 @@ HASH_CATEGORIES = {
     "dlie2": "lineups", "epmsse": "player_stats_meta", "epmsd": "player_stats_values", "mmte": "momentum_meta",
     "mmts": "momentum", "oce": "odds", "pobtm": "odds_menu", "ope2": "odds_bookmaker", "dlt": "translations",
     "lwto": "league_winner_odds", "lwo": "league_winner_odds", "nl": "news_layout",
+    "dplie": "predicted_lineups", "dsof": "form_positions", "dtsce": "top_scorers",
 }
 ROOT_CATEGORIES = {
     "getTournamentSeasons": "seasons", "findOddsByEventId": "odds", "findPrematchOddsForBookmaker": "odds_bookmaker",
     "findStaticMatchMomentumByMatchId": "momentum_meta", "findMatchMomentumStatsByMatchId": "momentum",
     "getPrematchOddsBettingTypeMenu": "odds_menu", "getDetailConfig": "detail_config",
+    "findEventTopScorersById": "top_scorers",
 }
 
 
@@ -45,6 +47,10 @@ def categorize(hash_value: str | None, data: dict[str, Any]) -> str:
         ev = root["findEventById"] or {}
         parts = ev.get("eventParticipants") or [{}]
         lu = (parts[0] or {}).get("lineup") or {}
+        if (parts[0] or {}).get("predictedLineup") is not None:
+            return "predicted_lineups"
+        if (parts[0] or {}).get("table") is not None:
+            return "form_positions"
         if lu.get("players") is not None:
             return "lineups"
         if "missingPlayers" in lu:

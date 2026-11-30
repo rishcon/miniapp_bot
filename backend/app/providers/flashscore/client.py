@@ -34,7 +34,12 @@ USER_AGENT = "SPORTIQ/0.2 (+https://github.com/rishcon/miniapp_bot)"
 DENIED = {401, 403, 429}
 # Разрешённый набор GraphQL-запросов (проверены без заголовков доступа)
 GRAPHQL_HASHES = {"lph": "seasons", "dsos2": "event_stats_summary", "dlie2": "lineups", "dmpe2": "missing_players",
-                  "epmsse": "player_stats_meta", "epmsd": "player_stats_values"}
+                  "epmsse": "player_stats_meta", "epmsd": "player_stats_values",
+                  # из HAR предстоящего матча (30.11.2026): вероятные составы, место в таблице и форма, бомбардиры
+                  "dplie": "predicted_lineups", "dsof": "form_positions", "dtsce": "top_scorers"}
+# Коэффициенты: открытый GraphQL с теми же параметрами региона, что передаёт браузер (не заголовок доступа)
+ODDS_HASHES = {"oce": "odds"}
+MEDIA_PREFIX = "https://static.flashscore.com/res/image/data/"
 
 
 class FlashscoreAccessNotPermitted(RuntimeError):
@@ -56,6 +61,8 @@ class FlashscoreBudgetExhausted(RuntimeError):
 class FlashscoreClient:
     def __init__(self, *, site_url: str, graphql_url: str, project_id: str, permission: str, enabled: bool,
                  interval_sec: float = 3.0, max_requests: int = 40, blocked: set[str] | None = None,
+                 odds_url: str = "https://global.ds.lsapp.eu/odds/pq_graphql", geo_code: str = "KZ",
+                 geo_subdivision: str = "KZ71", max_media: int = 0,
                  transport: httpx.BaseTransport | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic) -> None:
         if not enabled or not permission.strip():
@@ -63,6 +70,8 @@ class FlashscoreClient:
                 "Сетевой сбор Flashscore выключен: нет подтверждённого права на автоматизированное использование данных "
                 "(FLASHSCORE_NETWORK_ENABLED и FLASHSCORE_USAGE_PERMISSION).")
         self.site_url, self.graphql_url, self.project_id = site_url.rstrip("/"), graphql_url, project_id
+        self.odds_url, self.geo_code, self.geo_subdivision = odds_url, geo_code, geo_subdivision
+        self.max_media, self.media_requests = max_media, 0
         self.interval, self.max_requests = interval_sec, max_requests
         self.blocked = set(blocked or ())
         self.requests = 0
@@ -84,18 +93,25 @@ class FlashscoreClient:
     def _get(self, resource: str, url: str, params: dict[str, str] | None = None, headers: dict[str, str] | None = None) -> httpx.Response:
         if resource in self.blocked:
             raise FlashscoreAccessDenied(resource, 0, url)
-        if self.requests >= self.max_requests:
+        media = resource == "media"  # эмблемы — отдельный лимит, данные не расходуют
+        if media and self.media_requests >= self.max_media:
+            raise FlashscoreBudgetExhausted(f"лимит эмблем цикла ({self.max_media})")
+        if not media and self.requests >= self.max_requests:
             raise FlashscoreBudgetExhausted(f"лимит запросов цикла ({self.max_requests})")
         if self._last is not None:
             wait = self.interval - (self._clock() - self._last)
             if wait > 0:
                 self._sleep(wait)
-        self.requests += 1
+        if media:
+            self.media_requests += 1
+        else:
+            self.requests += 1
         try:
             r = self._http.get(url, params=params, headers=headers)
         finally:
             self._last = self._clock()
-        if r.status_code in DENIED or "captcha" in r.text[:20000].lower():
+        text_head = "" if media else r.text[:20000].lower()
+        if r.status_code in DENIED or "captcha" in text_head:
             self.blocked.add(resource)
             raise FlashscoreAccessDenied(resource, r.status_code, url)
         r.raise_for_status()
@@ -139,6 +155,24 @@ class FlashscoreClient:
         return Document("graphql", categorize(hash_value, data), self.graphql_url, safe, self._now(), r.status_code,
                         r.text, data=data, ref=ref)
 
+    def odds(self, event_id: str) -> Document | None:
+        q = {"_hash": "oce", "eventId": event_id, "projectId": self.project_id, "geoIpCode": self.geo_code,
+             "geoIpSubdivisionCode": self.geo_subdivision}
+        r = self._get("odds", self.odds_url, params=q, headers={"Origin": self.site_url, "Referer": self.site_url + "/"})
+        data = load_json(r.text)
+        if data is None or has_errors(data) or not (data.get("data") or {}).get("findOddsByEventId"):
+            return None
+        return Document("graphql", "odds", self.odds_url, {"_hash": "oce", "eventId": event_id}, self._now(),
+                        r.status_code, r.text, data=data, ref=event_id)
+
+    def media(self, path: str) -> bytes:
+        """Эмблема по имени файла из ответов (OA/OB, IPU, images[].path). Отдельный лимит на цикл."""
+        import re
+
+        if not re.fullmatch(r"[A-Za-z0-9_-]+\.(png|svg|jpg|webp)", path or ""):
+            raise ValueError(f"недопустимое имя файла эмблемы: {path!r}")
+        return self._get("media", MEDIA_PREFIX + path).content
+
     def seasons(self, tournament_id: str, stage_id: str) -> Document | None:
         return self.graphql("lph", tournament_id, tournamentId=tournament_id, tournamentStageId=stage_id)
 
@@ -151,7 +185,13 @@ class FlashscoreClient:
                     if d:
                         out.append(d)
                 continue
-            h = {"summary_stats": "dsos2", "lineups": "dlie2", "missing": "dmpe2"}[part]
+            if part == "odds":
+                d = self.odds(event_id)
+                if d:
+                    out.append(d)
+                continue
+            h = {"summary_stats": "dsos2", "lineups": "dlie2", "missing": "dmpe2", "predicted": "dplie",
+                 "form": "dsof", "scorers": "dtsce"}[part]
             d = self.graphql(h, event_id, eventId=event_id)
             if d:
                 out.append(d)
