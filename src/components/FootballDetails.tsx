@@ -15,7 +15,7 @@ const LINE = 'border-[#E5E5EA] dark:border-[#2C2C2E]';
 const DIVIDE = 'divide-[#E5E5EA] dark:divide-[#2C2C2E]';
 
 /** Загружает подробности, только если сервер сообщил об их наличии. Ничего не выдумывает. */
-export function useFootballDetails(match: MatchItem): {
+export function useFootballDetails(match: MatchItem, reloadKey = 0): {
   details: FootballDetails | null;
   loading: boolean;
   error: string | null;
@@ -47,7 +47,7 @@ export function useFootballDetails(match: MatchItem): {
     return () => {
       cancelled = true;
     };
-  }, [available, match.id]);
+  }, [available, match.id, reloadKey]);
 
   return { details, loading, error };
 }

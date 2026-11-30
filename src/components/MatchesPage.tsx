@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   IoCheckmark,
   IoOptionsOutline,
@@ -8,9 +8,9 @@ import { triggerHaptic } from '../services/telegram';
 import { MatchFilters, MatchItem, SportId, UserSettings } from '../types/analytics';
 import {
   filterMatches,
-  formatDisplayDate,
   groupMatchesByTournament,
   isAllowedCatalogMatch,
+  shiftIsoDate,
   SPORT_LABELS,
 } from '../utils/analyticsLogic';
 import { BottomSheet } from './ui/BottomSheet';
@@ -22,6 +22,20 @@ interface MatchesPageProps {
   settings: UserSettings;
   onSelectMatch: (matchId: string) => void;
   onRefresh: () => void;
+  /** Текущий игровой день (06:00–06:00), YYYY-MM-DD. */
+  todayDate: string;
+}
+
+/** Окно, из которого строятся прогнозы: результаты вчера, матчи сегодня и завтра. */
+const DAY_TABS: Array<{ offset: number; label: string }> = [
+  { offset: -1, label: 'Вчера' },
+  { offset: 0, label: 'Сегодня' },
+  { offset: 1, label: 'Завтра' },
+];
+
+function shortDate(iso: string): string {
+  const [, m, d] = iso.split('-');
+  return `${d}.${m}`;
 }
 
 const SPORT_TABS: Array<{ id: SportId | 'all'; label: string }> = [
@@ -38,12 +52,22 @@ export function MatchesPage({
   settings,
   onSelectMatch,
   onRefresh,
+  todayDate,
 }: MatchesPageProps) {
   const [filters, setFilters] = useState<MatchFilters>({
     sport: 'all',
     competitionId: 'all',
-    date: 'all',
+    date: todayDate,
   });
+
+  // В 06:00 «завтра» становится «сегодня»: выбранный день сдвигается вместе с календарём
+  const prevToday = useRef(todayDate);
+  useEffect(() => {
+    if (prevToday.current === todayDate) return;
+    const offset = DAY_TABS.find((t) => shiftIsoDate(prevToday.current, t.offset) === filters.date)?.offset ?? 0;
+    prevToday.current = todayDate;
+    setFilters((prev) => ({ ...prev, date: shiftIsoDate(todayDate, offset) }));
+  }, [todayDate, filters.date]);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const allowedMatches = useMemo(
@@ -51,22 +75,16 @@ export function MatchesPage({
     [matches],
   );
 
-  const dates = useMemo(
-    () => Array.from(new Set(allowedMatches.map((m) => m.date))).sort(),
-    [allowedMatches],
-  );
-
   const tournaments = useMemo(() => {
-    const base =
-      filters.sport === 'all'
-        ? allowedMatches
-        : allowedMatches.filter((m) => m.sport === filters.sport);
+    const base = allowedMatches.filter(
+      (m) => m.date === filters.date && (filters.sport === 'all' || m.sport === filters.sport),
+    );
     const byId = new Map<string, string>();
     for (const m of base) byId.set(m.competitionId, m.tournament);
     return Array.from(byId, ([id, name]) => ({ id, name })).sort((a, b) =>
       a.name.localeCompare(b.name, 'ru'),
     );
-  }, [allowedMatches, filters.sport]);
+  }, [allowedMatches, filters.sport, filters.date]);
 
   const filteredMatches = useMemo(
     () =>
@@ -84,15 +102,12 @@ export function MatchesPage({
     [filteredMatches],
   );
 
-  const activeFiltersCount =
-    (filters.date !== 'all' ? 1 : 0) + (filters.competitionId !== 'all' ? 1 : 0);
+  const activeFiltersCount = filters.competitionId !== 'all' ? 1 : 0;
 
-  const filterSummaryText = [
-    filters.date === 'all' ? 'Все даты' : formatDisplayDate(filters.date),
+  const filterSummaryText =
     filters.competitionId === 'all'
       ? 'Все турниры'
-      : (tournaments.find((t) => t.id === filters.competitionId)?.name ?? 'Турнир'),
-  ].join(' · ');
+      : (tournaments.find((t) => t.id === filters.competitionId)?.name ?? 'Турнир');
 
   return (
     <div className="page-enter px-4 py-4 space-y-4">
@@ -109,7 +124,7 @@ export function MatchesPage({
               triggerHaptic('light');
               setFilterSheetOpen(true);
             }}
-            aria-label="Открыть фильтры турниров и дат"
+            aria-label="Открыть фильтр турниров"
             className={`min-h-[38px] px-1 inline-flex items-center gap-1.5 text-[13px] font-medium ios-pressable ${
               activeFiltersCount > 0
                 ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
@@ -132,6 +147,38 @@ export function MatchesPage({
             <IoRefresh className="w-[18px] h-[18px]" aria-hidden="true" />
           </button>
         </div>
+      </div>
+
+      {/* Игровой день: вчера (результаты), сегодня и завтра (из них строятся прогнозы) */}
+      <div
+        className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-[#E5E5EA] dark:border-[#2C2C2E]"
+        role="tablist"
+        aria-label="День"
+      >
+        {DAY_TABS.map((tab) => {
+          const day = shiftIsoDate(todayDate, tab.offset);
+          const active = filters.date === day;
+          return (
+            <button
+              key={tab.offset}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                triggerHaptic('selection');
+                setFilters((prev) => ({ ...prev, date: day, competitionId: 'all' }));
+              }}
+              className={`min-h-[38px] px-2 rounded-[7px] flex flex-col items-center justify-center leading-tight transition-colors ${
+                active
+                  ? 'bg-white dark:bg-[#2C2C2E] text-[#111111] dark:text-[#F5F5F7] font-semibold shadow-xs'
+                  : 'text-[#6E6E73] dark:text-[#8E8E93] font-medium'
+              }`}
+            >
+              <span className="text-[13.5px]">{tab.label}</span>
+              <span className="text-[11px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">{shortDate(day)}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Горизонтальное переключение видов спорта (без рамок и фонов) */}
@@ -196,7 +243,7 @@ export function MatchesPage({
             type="button"
             onClick={() => {
               triggerHaptic('selection');
-              setFilters({ sport: 'all', competitionId: 'all', date: 'all' });
+              setFilters((prev) => ({ ...prev, sport: 'all', competitionId: 'all' }));
             }}
             className="min-h-[40px] px-3 text-[14px] font-medium text-[#007AFF] dark:text-[#0A84FF]"
           >
@@ -234,7 +281,7 @@ export function MatchesPage({
                     key={match.id}
                     match={match}
                     timezone={settings.timezone}
-                    showDate={filters.date === 'all'}
+                    showDate={false}
                     onSelect={onSelectMatch}
                   />
                 ))}
@@ -247,54 +294,17 @@ export function MatchesPage({
       {/* Нижняя панель фильтров */}
       <BottomSheet
         open={filterSheetOpen}
-        title="Фильтры матчей"
+        title="Турнир"
         onClose={() => setFilterSheetOpen(false)}
         onReset={() => {
           triggerHaptic('selection');
-          setFilters((prev) => ({ ...prev, date: 'all', competitionId: 'all' }));
+          setFilters((prev) => ({ ...prev, competitionId: 'all' }));
         }}
         onApply={() => {
           triggerHaptic('light');
           setFilterSheetOpen(false);
         }}
       >
-        <div className="space-y-2">
-          <p className="px-1 text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">
-            Дата
-          </p>
-          <div className="rounded-[12px] bg-[#F5F5F7] dark:bg-[#2C2C2E] overflow-hidden divide-y divide-[#E5E5EA] dark:divide-[#38383A]">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                setFilters((prev) => ({ ...prev, date: 'all' }));
-              }}
-              className="w-full px-4 py-3 flex items-center justify-between text-[15px] text-[#111111] dark:text-[#F5F5F7] min-h-[46px]"
-            >
-              <span>Все даты</span>
-              {filters.date === 'all' && (
-                <IoCheckmark className="w-4 h-4 text-[#007AFF] dark:text-[#0A84FF]" aria-hidden="true" />
-              )}
-            </button>
-            {dates.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setFilters((prev) => ({ ...prev, date: d }));
-                }}
-                className="w-full px-4 py-3 flex items-center justify-between text-[15px] tabular-nums text-[#111111] dark:text-[#F5F5F7] min-h-[46px]"
-              >
-                <span>{formatDisplayDate(d)}</span>
-                {filters.date === d && (
-                  <IoCheckmark className="w-4 h-4 text-[#007AFF] dark:text-[#0A84FF]" aria-hidden="true" />
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-
         <div className="space-y-2">
           <p className="px-1 text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">
             Турнир

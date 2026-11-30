@@ -186,6 +186,14 @@ export interface ExpressVisibilityOptions {
  * экспресс показывается, только если ВСЕ его события входят в выбранные виды
  * спорта и соревнования. Прошедшие отчёты не скрываются задним числом.
  */
+/** Начало игрового дня по местному времени: матч в 00:30 относится к предыдущему вечеру (как на сервере). */
+export const GAME_DAY_START_HOUR = 6;
+
+/** Текущий игровой день (06:00–06:00) в часовом поясе пользователя. */
+export function getCurrentGameDay(timezone = 'Asia/Almaty', now: Date = new Date()): string {
+  return getCurrentDateInTimezone(timezone, new Date(now.getTime() - GAME_DAY_START_HOUR * 3600_000));
+}
+
 export function getExpressesByDate(
   expresses: ExpressPrediction[],
   date: string,
@@ -591,7 +599,7 @@ export function formatDisplayDate(dateStr: string): string {
 
 export function formatDayHeading(
   dateStr: string,
-  todayStr: string = getCurrentDateInTimezone('Asia/Almaty'),
+  todayStr: string = getCurrentGameDay('Asia/Almaty'),
 ): string {
   const [y, m, d] = dateStr.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));

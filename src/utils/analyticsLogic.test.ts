@@ -20,6 +20,7 @@ import {
   groupMatchesByTournament,
   isAllowedCatalogMatch,
   shiftIsoDate,
+  getCurrentGameDay,
   validateExpressRules,
 } from './analyticsLogic';
 import {
@@ -268,4 +269,11 @@ test('isOddsQuoteStale и ближайшая проверка', () => {
     true,
   );
   assert.ok(getNextScheduledCheck(DEMO_EXPRESSES[0]));
+});
+
+test('getCurrentGameDay: night before 06:00 belongs to the previous day', () => {
+  // 00:30 по Алматы 1 декабря = 19:30 UTC 30 ноября
+  assert.equal(getCurrentGameDay('Asia/Almaty', new Date('2026-11-30T19:30:00Z')), '2026-11-30');
+  // 06:00 по Алматы = 01:00 UTC — уже новый игровой день
+  assert.equal(getCurrentGameDay('Asia/Almaty', new Date('2026-12-01T01:00:00Z')), '2026-12-01');
 });

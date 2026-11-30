@@ -315,6 +315,16 @@ def match_detail(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) ->
     return _get_match(db, settings, match_id).payload
 
 
+@router.post("/matches/{match_id}/refresh")
+def match_refresh(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep, auto: bool = False) -> JsonObject:
+    """Обновить всё, что источник даёт по матчу (кнопка «Обновить»); auto — при открытии карточки."""
+    from app.services.match_refresh import refresh_match
+
+    info = refresh_match(db, settings, _get_match(db, settings, match_id), auto=auto)
+    db.expire_all()
+    return {"match": _get_match(db, settings, match_id).payload, "refresh": info}
+
+
 @router.get("/matches/{match_id}/reports")
 def match_reports(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
     payload = _get_match(db, settings, match_id).payload

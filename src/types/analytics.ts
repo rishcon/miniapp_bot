@@ -591,6 +591,23 @@ export interface FootballTeamMetrics {
   matchesPlayed: { last7d: number; last14d: number; last30d: number };
 }
 
+/** Результат кнопки «Обновить» в карточке матча (POST /matches/{id}/refresh). */
+export interface MatchRefreshInfo {
+  refreshed: boolean;
+  /** Понятное пользователю пояснение: что сделано или почему нет. */
+  reason: string;
+  source?: string;
+  parts?: string[];
+  requests?: number;
+  updatedAt?: string;
+  retryAfterSec?: number;
+}
+
+export interface MatchRefreshResponse {
+  match: MatchItem;
+  refresh: MatchRefreshInfo;
+}
+
 export interface FootballDetails {
   available: boolean;
   reason?: string;

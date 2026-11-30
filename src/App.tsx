@@ -44,12 +44,12 @@ import {
   MatchItem,
   UserSettings,
 } from './types/analytics';
-import { getCurrentDateInTimezone, shiftIsoDate } from './utils/analyticsLogic';
+import { getCurrentGameDay, shiftIsoDate } from './utils/analyticsLogic';
 import { cacheSettings, loadStoredSettings } from './utils/settingsStorage';
 
 /** Окно расписания матчей, загружаемое за один раз. */
 const MATCHES_DAYS_BACK = 1;
-const MATCHES_DAYS_AHEAD = 7;
+const MATCHES_DAYS_AHEAD = 1; // «Вчера · Сегодня · Завтра» — окно, из которого строятся прогнозы
 const HISTORY_DEFAULT_DAYS = 90;
 const MAX_MATCH_PAGES = 10;
 
@@ -99,14 +99,14 @@ export default function App() {
   });
 
   const currentTodayDate = useMemo(
-    () => getCurrentDateInTimezone(settings.timezone, clockNow),
+    () => getCurrentGameDay(settings.timezone, clockNow),
     [settings.timezone, clockNow],
   );
   const prevTodayRef = useRef<string>(currentTodayDate);
 
   const [activeTab, setActiveTab] = useState<AppTab>('today');
   const [selectedDate, setSelectedDate] = useState<string>(() =>
-    getCurrentDateInTimezone(loadSavedSettings().timezone),
+    getCurrentGameDay(loadSavedSettings().timezone),
   );
   const [selectedExpressId, setSelectedExpressId] = useState<string | null>(null);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
@@ -120,7 +120,7 @@ export default function App() {
   const [eventHistory, setEventHistory] = useState<EventHistoryItem[]>([]);
   const [historyTruncated, setHistoryTruncated] = useState<boolean>(false);
   const [historyRange, setHistoryRange] = useState<{ from: string; to: string }>(() => {
-    const today = getCurrentDateInTimezone(loadSavedSettings().timezone);
+    const today = getCurrentGameDay(loadSavedSettings().timezone);
     return { from: shiftIsoDate(today, -HISTORY_DEFAULT_DAYS), to: today };
   });
   const [dataSources, setDataSources] = useState<DataSourceHealth[]>([]);
@@ -414,6 +414,13 @@ export default function App() {
     return expresses.find((e) => e.id === selectedExpressId) ?? null;
   }, [expresses, selectedExpressId]);
 
+  /** Кнопка «Обновить» в карточке: сервер обновляет матч у источника и возвращает свежую карточку. */
+  const handleRefreshMatch = useCallback(async (matchId: string, auto: boolean) => {
+    const res = await sportiqApi.refreshMatch(matchId, auto);
+    setMatches((prev) => prev.map((m) => (m.id === res.match.id ? res.match : m)));
+    return res;
+  }, []);
+
   const selectedMatch = useMemo(() => {
     if (!selectedMatchId) return null;
     return matches.find((m) => m.id === selectedMatchId) ?? null;
@@ -474,6 +481,7 @@ export default function App() {
               settings={settings}
               isTelegram={isTelegram}
               onBack={() => setSelectedMatchId(null)}
+              onRefreshMatch={handleRefreshMatch}
             />
           ) : selectedExpress ? (
             <ExpressDetailPage
@@ -505,6 +513,7 @@ export default function App() {
                 settings={settings}
                 onSelectMatch={handleSelectMatch}
                 onRefresh={() => void refreshAll()}
+                todayDate={currentTodayDate}
               />
             </PullToRefresh>
           ) : activeTab === 'history' ? (

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   IoChevronBack,
   IoGlobeOutline,
+  IoRefresh,
   IoLogoYoutube,
   IoOpenOutline,
 } from 'react-icons/io5';
@@ -22,6 +23,7 @@ import {
   ExternalSourceCategory,
   FactorDetail,
   MatchItem,
+  MatchRefreshResponse,
   UserSettings,
 } from '../types/analytics';
 import {
@@ -50,6 +52,8 @@ interface MatchDetailPageProps {
   settings: UserSettings;
   isTelegram: boolean;
   onBack: () => void;
+  /** Обновить данные матча у источника (кнопка «Обновить»); auto — при открытии карточки. */
+  onRefreshMatch?: (matchId: string, auto: boolean) => Promise<MatchRefreshResponse>;
 }
 
 type MatchTabId = 'overview' | 'stats' | 'analytics' | 'odds' | 'sources';
@@ -141,12 +145,44 @@ export function MatchDetailPage({
   settings,
   isTelegram,
   onBack,
+  onRefreshMatch,
 }: MatchDetailPageProps) {
   const hasRecheck = Boolean(match.reports.recheck);
   const hasPrelim = Boolean(match.reports.preliminary);
 
   const [activeTab, setActiveTab] = useState<MatchTabId>('overview');
-  const football = useFootballDetails(match);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [refreshBusy, setRefreshBusy] = useState(false);
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
+  const football = useFootballDetails(match, reloadKey);
+  const canRefresh = Boolean(onRefreshMatch) && settings.dataMode !== 'demo';
+
+  const runRefresh = useCallback(
+    async (auto: boolean) => {
+      if (!onRefreshMatch) return;
+      setRefreshBusy(true);
+      if (!auto) setRefreshNote('Обновляю данные у источника…');
+      try {
+        const res = await onRefreshMatch(match.id, auto);
+        if (res.refresh.refreshed) setReloadKey((k) => k + 1);
+        // При открытии карточки молчим, если обновлять было нечего
+        setRefreshNote(auto && !res.refresh.refreshed ? null : res.refresh.reason);
+      } catch (error) {
+        if (!auto) setRefreshNote(error instanceof Error ? error.message : 'Не удалось обновить.');
+      } finally {
+        setRefreshBusy(false);
+      }
+    },
+    [match.id, onRefreshMatch],
+  );
+
+  // Предстоящий или идущий матч при открытии подтягивает свежие данные (сервер решает, нужно ли)
+  const autoRefreshedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!canRefresh || autoRefreshedFor.current === match.id) return;
+    autoRefreshedFor.current = match.id;
+    if (match.status === 'upcoming' || match.status === 'live') void runRefresh(true);
+  }, [canRefresh, match.id, match.status, runRefresh]);
   const [reportVersion, setReportVersion] = useState<'preliminary' | 'recheck'>(
     hasRecheck ? 'recheck' : 'preliminary',
   );
@@ -200,10 +236,32 @@ export function MatchDetailPage({
             {settings.dataMode === 'demo' ? DEMO_DATA_BADGE : match.tournament}
           </span>
         )}
-        <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
-          {match.round}
-        </span>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums truncate">
+            {match.round}
+          </span>
+          {canRefresh && (
+            <button
+              type="button"
+              disabled={refreshBusy}
+              onClick={() => {
+                triggerHaptic('light');
+                void runRefresh(false);
+              }}
+              aria-label="Обновить данные матча у источника"
+              className="min-h-[38px] px-1 inline-flex items-center gap-1 text-[13px] font-medium text-[#007AFF] dark:text-[#0A84FF] ios-pressable disabled:opacity-50 shrink-0"
+            >
+              <IoRefresh className={`w-[17px] h-[17px] ${refreshBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>{refreshBusy ? 'Обновляю' : 'Обновить'}</span>
+            </button>
+          )}
+        </div>
       </div>
+      {refreshNote && (
+        <p className="px-4 -mt-1 text-[12px] text-[#6E6E73] dark:text-[#8E8E93]" role="status" aria-live="polite">
+          {refreshNote}
+        </p>
+      )}
 
       {/* Симметричная шапка матча (FotMob / Sofascore) */}
       <div className="px-4">

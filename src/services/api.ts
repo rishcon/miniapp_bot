@@ -16,6 +16,7 @@ import {
   ExpressPrediction,
   FootballDetails,
   MatchItem,
+  MatchRefreshResponse,
   UserSettings,
 } from '../types/analytics';
 
@@ -79,6 +80,8 @@ export interface TelegramSession {
 
 const DEFAULT_PAGE_LIMIT = 100;
 const REQUEST_TIMEOUT_MS = 8000;
+/** Обновление матча — несколько запросов к источнику с паузами. */
+const REFRESH_TIMEOUT_MS = 40000;
 
 /** Адрес API в production берётся только из сборки, а не из настроек пользователя. */
 const BUILD_API_BASE_URL: string =
@@ -234,10 +237,10 @@ class SportiqApiService {
   private async requestJson<T>(
     path: string,
     init?: RequestInit,
-    { auth = true }: { auth?: boolean } = {},
+    { auth = true, timeoutMs = REQUEST_TIMEOUT_MS }: { auth?: boolean; timeoutMs?: number } = {},
   ): Promise<T> {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -308,6 +311,23 @@ class SportiqApiService {
       );
     }
     return { available: false, matchId, reason: 'В демо-режиме подробная статистика не показывается.' };
+  }
+
+  /**
+   * Обновить всё, что источник даёт по матчу (кнопка «Обновить» в карточке).
+   * auto=true — при открытии карточки: сервер обновит, только если данным больше 10 минут.
+   */
+  public async refreshMatch(matchId: string, auto = false): Promise<MatchRefreshResponse> {
+    if (this.useRemoteBackend) {
+      return this.requestJson<MatchRefreshResponse>(
+        `/api/v1/matches/${encodeURIComponent(matchId)}/refresh${auto ? '?auto=true' : ''}`,
+        { method: 'POST' },
+        { timeoutMs: REFRESH_TIMEOUT_MS },
+      );
+    }
+    const match = DEMO_MATCHES.find((m) => m.id === matchId);
+    if (!match) throw new ApiServiceError('not_found', STATUS_MESSAGES.not_found);
+    return { match, refresh: { refreshed: false, reason: 'В демо-режиме данные не обновляются.' } };
   }
 
   public async fetchMatches(query: DateRangeQuery = {}): Promise<Page<MatchItem>> {
