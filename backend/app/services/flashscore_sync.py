@@ -412,6 +412,9 @@ def _import_lineups(ctx: ImportContext, doc: Document, predicted: bool = False) 
     _remember_sides(ctx, doc)
     parsed = fs_prematch.parse_predicted_lineups(doc.data or {}) if predicted else fs_lineups.parse_lineups(doc.data or {})
     for lu in parsed:
+        if lu.status == "unknown" or not any(p.group == "starter" for p in lu.players):
+            ctx.inc("lineups_empty")  # заявки ещё нет — пустой состав не сохраняется и не заменяет вероятный
+            continue
         team_id = fm.home_team_id if lu.side == "home" else fm.away_team_id
         players_json = []
         for p in lu.players:
@@ -1092,6 +1095,8 @@ def latest_lineups(db: Session, fm: FootballMatch) -> dict[str, MatchLineup]:
     """Последняя версия состава по сторонам; подтверждённый состав важнее вероятного."""
     out: dict[str, MatchLineup] = {}
     for row in db.scalars(select(MatchLineup).where(MatchLineup.football_match_id == fm.id).order_by(MatchLineup.fetched_at)):
+        if row.status == "unknown":
+            continue  # пустые версии (сохранённые до 30.11.2026) не показываются
         cur = out.get(row.side)
         if cur is not None and cur.status != "predicted" and row.status == "predicted":
             continue

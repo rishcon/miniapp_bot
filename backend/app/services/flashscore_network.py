@@ -300,8 +300,8 @@ def detail_plan(db: Session, now: datetime, settings: Settings) -> list[tuple[Fo
             last = fetched.get("missing")
             if last is None or now - datetime.fromisoformat(last) > UPCOMING_REFRESH:
                 plan.append((fm, ("predicted", "lineups", "missing", "form", "scorers", "odds")))
-    # сначала завершённые (подробности стабильны), затем ближайшие предстоящие
-    plan.sort(key=lambda x: (x[0].status != "finished", abs((_utc(x[0].start_time) - now).total_seconds())))
+    # сначала ближайшие предстоящие (составы и коэффициенты меняются), затем завершённые — от свежих к старым
+    plan.sort(key=lambda x: (x[0].status != "upcoming", abs((_utc(x[0].start_time) - now).total_seconds())))
     return plan
 
 
@@ -496,16 +496,16 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
         record_denied(db, exc, report)
     except FlashscoreBudgetExhausted as exc:
         report.add(f"Остановлено: {exc}; продолжение — в следующем цикле (прогресс сохранён)")
-    finally:
-        report.requests = client.requests
-        if own:
-            client.close()
     report.counts.update({f"cards_{k}": v for k, v in sync_cards(db, now).items()})
-    try:
+    try:  # эмблемы — до закрытия клиента, со своим лимитом на цикл
         report.inc("logos", download_logos(db, client, settings, now))
     except (FlashscoreAccessDenied, FlashscoreBudgetExhausted) as exc:
         if isinstance(exc, FlashscoreAccessDenied):
             record_denied(db, exc, report)
+    finally:
+        report.requests = client.requests
+        if own:
+            client.close()
     report.inc("cards_refreshed", fs.refresh_cards(db))
     run = db.get(SyncRun, run.id)
     run.status = "partial" if report.blocked else "ok"
