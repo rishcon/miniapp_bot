@@ -294,6 +294,19 @@ def flashscore_network_step(settings: Settings, now: datetime) -> None:
         logger.info("Flashscore: запросов %s; %s", report.requests, report.counts)
 
 
+def flashscore_prematch_step(settings: Settings, now: datetime) -> None:
+    """Футбол, ближайшие 2,5 часа: официальный состав (каждые 10 минут до публикации) и коэффициенты.
+    Без матчей в окне запросов нет."""
+    if not settings.flashscore_network_allowed or not _due("flashscore_prematch_cycle", 5, now):
+        return
+    from app.services.flashscore_network import run_prematch_cycle
+
+    with SessionLocal() as db:
+        done = run_prematch_cycle(db, settings, now)
+    if done:
+        logger.info("Flashscore: предматчевых обновлений %s", done)
+
+
 def enrich_step(clients: dict[str, ApiSportsClient], now: datetime) -> None:
     """Статистика и контекст карточек ближайших матчей — раз в 30 минут."""
     from app.providers.open_meteo import OpenMeteoClient
@@ -352,6 +365,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                          ("google_sports", lambda: google_sports_step(settings, now)),
                          ("flashscore", lambda: flashscore_step(settings, now)),
                          ("flashscore_network", lambda: flashscore_network_step(settings, now)),
+                         ("flashscore_prematch", lambda: flashscore_prematch_step(settings, now)),
                          ("enrich", lambda: enrich_step(clients, now))):
             try:
                 fn()

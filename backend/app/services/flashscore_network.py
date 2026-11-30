@@ -30,6 +30,7 @@ from app.models import Competition, DataSource, ExternalEntityLink, Match, SyncR
 from app.models.football import FootballMatch, MatchLineup, MatchPlayerStat, MatchTeamStat, Season
 from app.providers.flashscore.client import (
     FlashscoreAccessDenied,
+    FlashscoreAccessNotPermitted,
     FlashscoreBudgetExhausted,
     FlashscoreClient,
     links_from_html,
@@ -45,8 +46,6 @@ PROVIDER = "flashscore"
 TZ = ZoneInfo("Asia/Almaty")
 CARD_WINDOW_BACK = timedelta(days=3)
 CARD_WINDOW_AHEAD = timedelta(days=7)
-UPCOMING_REFRESH = timedelta(hours=6)
-FAR_REFRESH = timedelta(hours=12)
 SEASONS_REFRESH = timedelta(days=1)
 DISCOVERY_REFRESH = timedelta(days=7)
 REGULAR_FINISH = "3"  # стадия Flashscore «Завершён» (без доп. времени и пенальти)
@@ -278,12 +277,61 @@ def _has(db: Session, model: Any, fm_id: int) -> bool:
     return db.scalar(select(model.id).where(model.football_match_id == fm_id).limit(1)) is not None
 
 
-def detail_plan(db: Session, now: datetime, settings: Settings) -> list[tuple[FootballMatch, tuple[str, ...]]]:
-    """Завершённые за N дней без подробностей; предстоящие за N дней — составы и отсутствующие (раз в 6 ч)."""
+# Лестница обновлений предстоящего матча (по времени до начала) — запросы только тогда, когда данные меняются
+LADDER = [
+    # (до начала не больше, части, как часто)
+    (timedelta(minutes=150), ("odds", "predicted", "missing"), timedelta(hours=1)),  # последние часы
+    (timedelta(hours=9), ("odds", "predicted", "missing"), timedelta(hours=3)),  # день матча, перед сборкой
+    (timedelta(days=2), ("predicted", "missing", "form", "scorers", "odds"), timedelta(hours=6)),
+    (CARD_WINDOW_AHEAD, ("form", "scorers", "odds"), timedelta(hours=24)),  # календарь на неделю
+]
+LINEUP_WINDOW = timedelta(minutes=75)  # официальный состав публикуется примерно за час до начала
+LINEUP_POLL = timedelta(minutes=10)
+LINEUP_AFTER_START = timedelta(hours=2)  # после начала состав ещё запрашивается, но «до игры» уже не доказано
+CLOSE_ODDS_REFRESH = timedelta(minutes=30)
+CLOSE_MISSING_REFRESH = timedelta(hours=1)
+NEAR_WINDOW = timedelta(minutes=150)  # быстрый цикл (каждые 5 минут) — только эти матчи
+
+
+def _stale(fetched: dict[str, str], part: str, every: timedelta, now: datetime) -> bool:
+    last = fetched.get(part)
+    return last is None or now - _utc(datetime.fromisoformat(last)) >= every
+
+
+def official_lineups(db: Session, fm: FootballMatch) -> bool:
+    """Официальный состав обеих команд получен до начала матча — больше запрашивать не нужно."""
+    rows = fs.latest_lineups(db, fm)
+    return all(rows.get(side) is not None and rows[side].status == "confirmed" and rows[side].known_before_kickoff
+               for side in ("home", "away"))
+
+
+def upcoming_parts(db: Session, fm: FootballMatch, now: datetime) -> tuple[str, ...]:
+    """Что запросить у предстоящего (или только что начавшегося) матча сейчас."""
+    fetched = (fm.details or {}).get("netFetched") or {}
+    to_start = _utc(fm.start_time) - now
+    if to_start <= LINEUP_WINDOW:
+        parts = []
+        if to_start > -LINEUP_AFTER_START and not official_lineups(db, fm) and _stale(fetched, "lineups", LINEUP_POLL, now):
+            parts.append("lineups")
+        if to_start > timedelta(0) and _stale(fetched, "odds", CLOSE_ODDS_REFRESH, now):
+            parts.append("odds")
+        if to_start > timedelta(0) and _stale(fetched, "missing", CLOSE_MISSING_REFRESH, now):
+            parts.append("missing")
+        return tuple(parts)
+    for horizon, parts, every in LADDER:
+        if to_start <= horizon:
+            return tuple(p for p in parts if _stale(fetched, p, every, now))
+    return ()
+
+
+def detail_plan(db: Session, now: datetime, settings: Settings, *, near_only: bool = False
+                ) -> list[tuple[FootballMatch, tuple[str, ...]]]:
+    """План запросов подробностей. Предстоящие — по лестнице LADDER (чем ближе начало, тем чаще и уже набор);
+    за 75 минут — опрос состава каждые 10 минут до официального; завершённые за N дней — недостающее, один раз.
+    near_only — только матчи ближайших 2,5 часов (быстрый цикл)."""
     comps = {c.id for c in db.scalars(select(Competition).where(Competition.sport == "football", Competition.enabled.is_(True)))}
-    back = now - timedelta(days=settings.flashscore_details_days_back)
-    near = now + timedelta(days=settings.flashscore_details_days_ahead)  # составы и отсутствующие
-    ahead = now + CARD_WINDOW_AHEAD  # коэффициенты, места, бомбардиры — на всё окно карточек
+    back = now - (LINEUP_AFTER_START if near_only else timedelta(days=settings.flashscore_details_days_back))
+    ahead = now + (NEAR_WINDOW if near_only else CARD_WINDOW_AHEAD)
     plan = []
     for fm in db.scalars(select(FootballMatch).where(FootballMatch.source == PROVIDER, FootballMatch.start_time >= back,
                                                      FootballMatch.start_time <= ahead).order_by(FootballMatch.start_time)):
@@ -291,6 +339,8 @@ def detail_plan(db: Session, now: datetime, settings: Settings) -> list[tuple[Fo
             continue
         fetched = (fm.details or {}).get("netFetched") or {}
         if fm.status == "finished":
+            if near_only:
+                continue
             parts = []
             if not _has(db, MatchTeamStat, fm.id) and "summary_stats" not in fetched:
                 parts.append("summary_stats")
@@ -302,18 +352,40 @@ def detail_plan(db: Session, now: datetime, settings: Settings) -> list[tuple[Fo
                 parts.append("odds")  # начальный и последний коэффициент — один раз после матча
             if parts:
                 plan.append((fm, tuple(parts)))
-        elif fm.status == "upcoming":
-            if _utc(fm.start_time) <= near:
-                last = fetched.get("missing")
-                if last is None or now - datetime.fromisoformat(last) > UPCOMING_REFRESH:
-                    plan.append((fm, ("predicted", "lineups", "missing", "form", "scorers", "odds")))
-            else:
-                last = fetched.get("odds")
-                if last is None or now - datetime.fromisoformat(last) > FAR_REFRESH:
-                    plan.append((fm, ("form", "scorers", "odds")))
+        elif fm.status in ("upcoming", "live"):
+            parts = upcoming_parts(db, fm, now)
+            if parts:
+                plan.append((fm, parts))
     # сначала ближайшие предстоящие (составы и коэффициенты меняются), затем завершённые — от свежих к старым
-    plan.sort(key=lambda x: (x[0].status != "upcoming", abs((_utc(x[0].start_time) - now).total_seconds())))
+    plan.sort(key=lambda x: (x[0].status == "finished", abs((_utc(x[0].start_time) - now).total_seconds())))
     return plan
+
+
+def run_prematch_cycle(db: Session, settings: Settings, now: datetime | None = None,
+                       client: FlashscoreClient | None = None) -> int:
+    """Быстрый цикл (раз в 5 минут): матчи ближайших 2,5 часов — состав до официального, коэффициенты.
+    Возвращает число обработанных матчей; без плана — ни одного запроса."""
+    now = now or utcnow()
+    plan = detail_plan(db, now, settings, near_only=True)
+    if not plan:
+        return 0
+    own = client is None
+    if own:
+        try:
+            client = make_client(db, settings, max_requests=30)
+        except FlashscoreAccessNotPermitted:
+            return 0
+    done = 0
+    try:
+        for fm, parts in plan:
+            run = fetch_match_parts(db, settings, fm, parts, kind="prematch", client=client, now=now)
+            done += 1
+            if run.status != "ok":
+                break
+    finally:
+        if own:
+            client.close()
+    return done
 
 
 def sync_details(db: Session, client: FlashscoreClient, report: NetReport, now: datetime, settings: Settings) -> None:
