@@ -14,6 +14,11 @@ MSYS_NO_PATHCONV=1 VITE_BASE="/${REPO_NAME}/" npm run build
 
 cd dist
 touch .nojekyll
+# Текущий адрес сервера: приложение перечитывает его при запуске в обход кеша (старые страницы в кеше
+# клиентов Telegram находят новый туннель). Без сервера (демо-сборка) файла нет.
+if [ -n "${VITE_API_BASE_URL:-}" ] && [ "${VITE_DATA_MODE:-}" = "fastapi" ]; then
+  printf '{"apiBaseUrl": "%s", "publishedAt": "%s"}\n' "$VITE_API_BASE_URL" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > api.json
+fi
 rm -rf .git
 git init -q -b gh-pages
 git add -A

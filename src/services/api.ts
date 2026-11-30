@@ -144,9 +144,47 @@ function inRange(date: string, query: DateRangeQuery): boolean {
  * Секретов на клиенте нет; авторизация — короткоживущая сессия,
  * выданная сервером после проверки Telegram initData.
  */
+/**
+ * Текущий адрес сервера публикуется рядом со страницей (api.json) при каждом запуске туннеля.
+ * Клиенты Telegram (Unigram/WebView2) держат старую страницу в кеше со старым адресом в сборке —
+ * поэтому адрес перечитывается при запуске в обход кеша. Файл лежит на том же сайте, что и страница;
+ * принимается только https-адрес.
+ */
+const RUNTIME_CONFIG_TIMEOUT_MS = 4000;
+
+async function loadRuntimeApiBase(): Promise<string | null> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), RUNTIME_CONFIG_TIMEOUT_MS);
+  try {
+    const base = import.meta.env?.BASE_URL ?? '/';
+    const res = await fetch(`${base}api.json?t=${Date.now()}`, { cache: 'no-store', signal: controller.signal });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { apiBaseUrl?: unknown };
+    const url = typeof data.apiBaseUrl === 'string' ? data.apiBaseUrl.trim().replace(/\/+$/, '') : '';
+    return /^https:\/\/[^\s/]+$/.test(url) ? url : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 class SportiqApiService {
   private baseUrl: string = BUILD_API_BASE_URL;
   private useRemoteBackend = BUILD_DATA_MODE === 'fastapi';
+  /** Адрес сервера уточняется один раз при запуске (см. loadRuntimeApiBase). */
+  private runtimeReady: Promise<void> | null = null;
+
+  private ensureRuntimeConfig(): Promise<void> {
+    if (!this.useRemoteBackend || IS_DEV) return Promise.resolve();
+    if (!this.runtimeReady) {
+      this.runtimeReady = loadRuntimeApiBase().then((url) => {
+        if (url) this.baseUrl = url;
+      });
+    }
+    return this.runtimeReady;
+  }
   private simulationMode: ApiSimulationMode = 'normal';
   private session: TelegramSession | null = null;
 
@@ -239,6 +277,7 @@ class SportiqApiService {
     init?: RequestInit,
     { auth = true, timeoutMs = REQUEST_TIMEOUT_MS }: { auth?: boolean; timeoutMs?: number } = {},
   ): Promise<T> {
+    await this.ensureRuntimeConfig();
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
