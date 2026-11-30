@@ -27,8 +27,9 @@ from app.models import Competition, ExpressReport, Match, SyncRun, utcnow
 from app.providers.api_sports import HOSTS, ApiSportsClient
 from app.ai.explainer import explain_pending
 from app.services.express import build_expresses
-from app.services.gameday import game_day_iso
+from app.services.gameday import game_day, game_day_iso
 from app.services.lifecycle import notify_built, run_rechecks, settle
+from app.services.match_context import odds_history
 from app.services.odds import fetch_match_odds, is_fresh, last_fetch_time
 from app.services.seed import seed_catalog
 from app.services.sync import known_remaining, sync_games_by_date
@@ -127,6 +128,47 @@ def fetch_candidate_odds(clients: dict[str, ApiSportsClient], settings: Settings
                 if run.status == "skipped":  # квота в резерве — дальше не тратим
                     break
     return fetched + fetch_football_odds(settings, local_date, now)
+
+
+DAILY_ODDS_MAX = 60  # запросов на вид спорта за суточный обход коэффициентов
+DAILY_ODDS_KEEP = 25  # оставить на сборку экспрессов и повторные проверки этого дня
+DAILY_ODDS_FRESH = timedelta(hours=12)
+
+
+def daily_odds_step(clients: dict[str, ApiSportsClient], settings: Settings, now: datetime) -> int:
+    """Раз в сутки: коэффициенты всех матчей «сегодня» и «завтра» (игровой день) по включённым турнирам —
+    для вкладки «Коэффициенты» и «Матчи». Квота API-Sports мала (100/сутки на вид спорта), поэтому на сборку
+    и повторные проверки остаётся запас, а матчи со свежими (12 ч) коэффициентами пропускаются."""
+    if not _due("daily_odds_cycle", 24 * 60, now):
+        return 0
+    today = game_day(now, settings.timezone_default)
+    days = (today.isoformat(), (today + timedelta(days=1)).isoformat())
+    fetched = 0
+    with SessionLocal() as db:
+        kinds = dict(db.execute(select(Competition.id, Competition.kind)).all())
+        enabled = set(db.scalars(select(Competition.id).where(Competition.enabled.is_(True))))
+        for sport, client in clients.items():
+            left = (client.remaining_today if client.remaining_today is not None else 100) - client.reserve - DAILY_ODDS_KEEP
+            budget = min(DAILY_ODDS_MAX, max(0, left))
+            matches = [m for m in db.scalars(select(Match).where(Match.date.in_(days), Match.sport == sport,
+                                                                 Match.is_demo.is_(False), Match.status == "upcoming"))
+                       if m.competition_id in enabled and _utc(m.start_time) > now]
+            matches.sort(key=lambda m: (m.date, _priority(m.competition_id, kinds.get(m.competition_id)), m.start_time))
+            for match in matches:
+                if budget <= 0:
+                    break
+                if is_fresh(last_fetch_time(db, match.id), now, DAILY_ODDS_FRESH):
+                    continue
+                run = fetch_match_odds(db, client, match)
+                budget -= max(1, run.requests_made)
+                fetched += 1
+                if run.status == "skipped":
+                    break
+                m = db.get(Match, match.id)
+                m.payload = {**m.payload, "oddsHistory": odds_history(db, m)}
+                db.commit()
+    logger.info("Суточный обход коэффициентов: %s матчей", fetched)
+    return fetched
 
 
 FOOTBALL_ODDS_PER_BUILD = 40  # запросов Flashscore на одну сборку (один запрос — все рынки трёх букмекеров)
@@ -348,7 +390,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
     clients = make_clients(settings)
     tennis_client = make_tennis_client(settings)
     try:
-        for step, fn in (("sync", sync_if_due), ("build", build_if_due)):
+        for step, fn in (("sync", sync_if_due), ("build", build_if_due), ("daily_odds", daily_odds_step)):
             try:
                 fn(clients, settings, now)
             except Exception:  # noqa: BLE001 — один сбой не останавливает остальные шаги
