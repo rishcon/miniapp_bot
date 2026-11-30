@@ -27,6 +27,7 @@ from app.models import Competition, ExpressReport, Match, SyncRun, utcnow
 from app.providers.api_sports import HOSTS, ApiSportsClient
 from app.ai.explainer import explain_pending
 from app.services.express import build_expresses
+from app.services.gameday import game_day_iso
 from app.services.lifecycle import notify_built, run_rechecks, settle
 from app.services.odds import fetch_match_odds, is_fresh, last_fetch_time
 from app.services.seed import seed_catalog
@@ -170,7 +171,7 @@ def fetch_football_odds(settings: Settings, local_date: str, now: datetime) -> i
 def build_if_due(clients: dict[str, ApiSportsClient], settings: Settings, now: datetime) -> None:
     tz = ZoneInfo(settings.timezone_default)
     local_now = now.astimezone(tz)
-    local_date = local_now.date().isoformat()
+    local_date = game_day_iso(now, settings.timezone_default)  # игровой день 06:00–06:00
     for slot in settings.build_local_times:
         hh, mm = (int(x) for x in slot.split(":"))
         if (local_now.hour, local_now.minute) < (hh, mm):
@@ -387,6 +388,9 @@ def main() -> None:
         raise SystemExit("Не заданы ни API_SPORTS_KEY, ни TENNIS_API_KEY")
     with SessionLocal() as db:
         seed_catalog(db)
+        from app.services.gameday import regroup_match_dates
+
+        regroup_match_dates(db, settings.timezone_default)  # даты матчей — по игровому дню (06:00–06:00)
     stop = False
 
     def _stop(*_: object) -> None:

@@ -38,6 +38,7 @@ from app.providers.flashscore.har_importer import Document
 from app.providers.flashscore.text_parser import embedded_feeds
 from app.services import entity_matching as em
 from app.services import flashscore_sync as fs
+from app.services.gameday import game_day_iso
 
 log = logging.getLogger("sportiq.flashscore.net")
 PROVIDER = "flashscore"
@@ -431,7 +432,7 @@ def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: st
     return {
         "id": match_id, "sport": "football", "country": comp.country, "countryCode": comp.country_code,
         "competitionId": comp.id, "tournament": comp.name, "round": fm.round or "", "gender": comp.gender,
-        "date": _utc(fm.start_time).astimezone(TZ).date().isoformat(), "startTimeIso": _iso(fm.start_time),
+        "date": game_day_iso(fm.start_time), "startTimeIso": _iso(fm.start_time),
         "lastUpdatedIso": fetched, "participantA": home.name if home else "—", "participantB": away.name if away else "—",
         "venue": fm.venue or "", "city": fm.city or "", "status": fm.status, "score": score, "periodScores": periods,
         "provider": {"name": PROVIDER, "externalId": fm.external_id, "status": fm.stage_code, "fetchedAt": fetched},

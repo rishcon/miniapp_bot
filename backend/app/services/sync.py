@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.gameday import game_day_iso
 from app.models import Competition, Match, ProviderMatchLink, SyncRun, utcnow
 from app.providers.api_sports import PROVIDER, ApiSportsClient, map_status
 from app.providers.base import NormalizedMatch, ProviderError, QuotaExceeded
@@ -203,7 +204,7 @@ def sync_games_by_date(db: Session, client: ApiSportsClient, day: date, local_tz
                 )
             )
             match_id = link.match_id if link else f"as-{sport}-{m.external_id}"
-            local_date = m.start_time.astimezone(tz).date().isoformat()
+            local_date = game_day_iso(m.start_time, local_tz)  # игровой день 06:00–06:00
             payload = build_match_payload(m, comp, match_id, local_date, fetched_at)
 
             row = db.get(Match, match_id)

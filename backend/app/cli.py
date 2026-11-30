@@ -38,6 +38,7 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from app.services.gameday import game_day_iso
 from app.config import get_settings
 from app.db import SessionLocal
 from app.providers.api_sports import HOSTS, ApiSportsClient
@@ -86,6 +87,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("seed-catalog")
+    sub.add_parser("regroup-dates", help="Пересчитать даты матчей по игровому дню (06:00–06:00)")
     sub.add_parser("seed-demo")
     quota = sub.add_parser("quota")
     quota.add_argument("--live", action="store_true", help="спросить /status (расходует 1 запрос)")
@@ -165,6 +167,11 @@ def main() -> None:
     with SessionLocal() as db:
         if args.command == "seed-catalog":
             print(f"Каталог: {seed_catalog(db)} соревнований")
+
+        elif args.command == "regroup-dates":
+            from app.services.gameday import regroup_match_dates
+
+            print(f"Даты матчей пересчитаны по игровому дню: {regroup_match_dates(db, settings.timezone_default)}")
 
         elif args.command == "seed-demo":
             if settings.env == "prod":
@@ -246,7 +253,7 @@ def main() -> None:
             now = datetime.now(ZoneInfo("UTC"))
             try:
                 if args.command == "build":
-                    local_date = args.date or now.astimezone(ZoneInfo(settings.timezone_default)).date().isoformat()
+                    local_date = args.date or game_day_iso(now, settings.timezone_default)
                     fetched = fetch_candidate_odds(clients, settings, local_date, now)
                     reports = build_expresses(db, settings, local_date, now)
                     notify_built(db, settings, reports)

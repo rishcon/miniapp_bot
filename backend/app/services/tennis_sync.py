@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.gameday import game_day_iso
 from app.config import Settings
 from app.db import SessionLocal
 from app.models import (
@@ -487,7 +488,7 @@ def sync_tennis_upcoming(
                         )
                     )
                 match_id = link.match_id if link else f"tn-{tour}-{tm.match.external_id}"
-                local_date = _local_date(tm.match.start_time, settings.timezone_default)
+                local_date = game_day_iso(tm.match.start_time, settings.timezone_default)  # игровой день
                 payload = _build_tennis_payload(tm, comp, match_id, local_date, fetched_at)
 
                 row = db.get(Match, match_id)
