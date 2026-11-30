@@ -138,7 +138,9 @@ def weight(f: dict[str, Any], now: datetime) -> str | None:
             return "medium"
     else:
         return "medium"
-    if f["kind"] not in STRONG_KINDS or f.get("status") == "doubtful":  # «под вопросом» — не «не сыграет»
+    if f["kind"] not in STRONG_KINDS:
+        return None  # «другое» (прошлые счета, статистика, общие слова) — рынок уже учёл; только показывается
+    if f.get("status") == "doubtful":  # «под вопросом» — не «не сыграет»
         return "medium"
     return f["severity"]
 
@@ -172,7 +174,9 @@ def decide(findings: list[dict[str, Any]], flags: list[dict[str, Any]], now: dat
 
     if high:
         return "veto", [text(f) for f in high]
-    if len(medium) >= 2:
+    # Два средних фактора снимают событие, только если среди них есть не «под вопросом» (игрок точно не сыграет,
+    # правило по погоде или отдыху) — одни сомнения в составе событие не снимают
+    if len(medium) >= 2 and any(f.get("status") != "doubtful" for f in medium):
         return "veto", [text(f) for f in medium]
     return "keep", [text(f) for f in medium]
 
@@ -192,6 +196,14 @@ def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, o
                                                PickCheck.status == "ok")
                        .order_by(PickCheck.id.desc()).limit(1))
     if cached is not None:
+        # Факты те же, но правила решения могли измениться — пересчитываем без нового запроса к ИИ
+        for f in cached.findings:
+            f["stale"] = is_stale(f, now)
+        verdict, reasons = decide(cached.findings, cached.flags, now)
+        if (verdict, reasons) != (cached.verdict, cached.reasons):
+            cached.verdict, cached.reasons = verdict, reasons
+            cached.findings = [dict(f) for f in cached.findings]
+            db.commit()
         return cached
     flags = rule_flags(db, match, quote.market, quote.side)
     ai: dict[str, Any] | None = None

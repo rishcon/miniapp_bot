@@ -60,6 +60,7 @@ def test_decide_rules() -> None:
     assert decide([old], [], now)[0] == "keep"  # давно известно — уже в коэффициентах
     assert decide([undated], [], now)[0] == "keep" and decide([undated], [rest], now)[0] == "veto"  # без даты — medium
     assert decide([other], [], now)[0] == "keep"  # «другое» не бывает важным
+    assert decide([other, other, medium], [], now)[0] == "keep"  # прошлые счета и статистика не считаются
 
 
 class FakeOpenAI:
@@ -128,3 +129,12 @@ def test_doubtful_and_balanced_losses_do_not_veto() -> None:
     assert decide([doubtful], [], now)[0] == "keep"
     assert decide([out], [], now)[0] == "veto"
     assert decide([out, rival_out], [], now)[0] == "keep"  # обе команды потеряли лидера
+
+
+def test_only_doubtful_mediums_do_not_veto() -> None:
+    now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+    d1 = finding(status="doubtful", severity="medium", player="A").model_dump()
+    d2 = finding(status="doubtful", severity="high", player="B").model_dump()
+    out = finding(status="out", severity="medium", player="C").model_dump()
+    assert decide([d1, d2], [], now)[0] == "keep"
+    assert decide([d1, out], [], now)[0] == "veto"
