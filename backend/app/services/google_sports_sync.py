@@ -473,7 +473,8 @@ def _ttl(settings: Settings, kind: str) -> timedelta:
 
 
 def latest_standings(db: Session, competition_id: str) -> StandingsSnapshot | None:
-    return db.scalar(select(StandingsSnapshot).where(StandingsSnapshot.competition_id == competition_id)
+    return db.scalar(select(StandingsSnapshot).where(StandingsSnapshot.competition_id == competition_id,
+                                                     StandingsSnapshot.source == SOURCE)
                      .order_by(StandingsSnapshot.id.desc()).limit(1))
 
 

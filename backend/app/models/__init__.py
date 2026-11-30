@@ -493,3 +493,21 @@ class TennisRankingCache(Base):
     country_code: Mapped[str | None] = mapped_column(String(10))
     ranking_date: Mapped[str | None] = mapped_column(String(40))
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# Футбольный архив — отдельный модуль; импорт регистрирует таблицы в метаданных
+from app.models.football import (  # noqa: E402
+    FootballMatch,
+    MatchIncident,
+    MatchLineup,
+    MatchPlayerStat,
+    MatchTeamStat,
+    OddsOpenLatest,
+    Player,
+    Season,
+    SourceDocument,
+    Team,
+)
+
+__football__ = [FootballMatch, MatchIncident, MatchLineup, MatchPlayerStat, MatchTeamStat, OddsOpenLatest, Player,
+                Season, SourceDocument, Team]

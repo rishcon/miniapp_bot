@@ -390,6 +390,8 @@ export interface MatchItem {
   limitations: DataLimitations;
   /** Лидеры турнира (голы, передачи, карточки и т. п.) из Google Sports. */
   competitionLeaders?: CompetitionLeaders | null;
+  /** Есть подробности футбольного матча в архиве (Flashscore) — загружаются отдельно. */
+  footballDetails?: { available: boolean; source: string; fetchedAt: string; externalId: string } | null;
   /** Травмы и отсутствующие по данным поставщика (отдельно от состава). */
   injuries?: {
     sideA: PlayerAvailability[];
@@ -550,4 +552,70 @@ export interface HistoryFilters {
   dateFrom: string;
   dateTo: string;
   status: HistoryStatusFilter;
+}
+
+/** Подробности футбольного матча из архива (GET /api/v1/matches/{id}/football). */
+export interface FootballStatRow {
+  key: string;
+  label: string;
+  group: string | null;
+  unit: 'count' | 'percent' | 'xg' | string;
+  home: number | null;
+  away: number | null;
+  homeText: string | null;
+  awayText: string | null;
+}
+
+export interface FootballLineupPlayer {
+  id: string;
+  name: string | null;
+  list_name: string | null;
+  number: number | null;
+  group: 'starter' | 'substitute' | 'coach' | string;
+  is_captain: boolean;
+  is_goalkeeper: boolean;
+  formation_line: number | null;
+  formation_order: number | null;
+  rating: number | null;
+  sub_in_minute: string | null;
+  sub_out_minute: string | null;
+}
+
+export interface FootballTeamMetrics {
+  asOf: string;
+  matchesAvailable: number;
+  form: Record<'last3' | 'last5' | 'last10', { matches: number; results: string; points: number; goalsFor: number; goalsAgainst: number; avgGoalsFor: number; avgGoalsAgainst: number } | null>;
+  xg: { avg: number; matches: number } | null;
+  xga: { avg: number; matches: number } | null;
+  restDays: number | null;
+  matchesPlayed: { last7d: number; last14d: number; last30d: number };
+}
+
+export interface FootballDetails {
+  available: boolean;
+  reason?: string;
+  matchId: string;
+  source?: string;
+  fetchedAt?: string;
+  status?: string;
+  score?: { home: number | null; away: number | null; htHome: number | null; htAway: number | null; penHome: number | null; penAway: number | null };
+  info?: { venue: string | null; city: string | null; referee: string | null; attendance: number | null; round: string | null; tournament: string | null };
+  teams?: { home: string; away: string };
+  teamStats?: { periods: Array<{ id: string; label: string }>; rows: Record<string, FootballStatRow[]> };
+  lineups?: Partial<Record<'home' | 'away', {
+    formation: string | null;
+    status: string;
+    knownBeforeKickoff: boolean | null;
+    fetchedAt: string;
+    players: FootballLineupPlayer[];
+    missing: Array<{ name: string; group: string; reason?: string | null }>;
+  }>>;
+  playerStats?: {
+    columns: Array<{ key: string; label: string; unit: string }>;
+    players: Array<{ id: number; name: string; side: 'home' | 'away' | null; position: string | null; played: boolean; values: Record<string, number | null> }>;
+  };
+  incidents?: Array<{ minute: string | null; side: 'home' | 'away' | null; kind: string; period: string | null; players: Array<{ role: string; name: string | null }>; score: string | null; reason: string | null }>;
+  odds?: Array<{ bookmaker: string | null; market: string; scope: string; selection: string; line: number | null; opening: number | null; latest: number | null; result: string | null; fetchedAt: string }>;
+  metrics?: { home: FootballTeamMetrics | null; away: FootballTeamMetrics | null };
+  limitations?: string[];
 }

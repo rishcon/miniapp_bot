@@ -17,3 +17,7 @@ backend/.venv/
 *.db-wal
 __pycache__/
 .pytest_cache/
+
+# Исследовательские HAR (могут содержать cookies/токены; в репозиторий не загружать)
+*.har
+research/flashscore/

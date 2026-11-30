@@ -410,6 +410,17 @@ def merge_upcoming(ours: list[dict[str, Any]], ext: dict[str, tuple[list[Any], l
     return out
 
 
+def flashscore_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dict[str, Any]:
+    """Данные архива Flashscore (только сохранённые, без запросов). Ошибка не ломает карточку."""
+    try:
+        from app.services.flashscore_sync import apply_card_blocks
+
+        return apply_card_blocks(db, match, payload)
+    except Exception:  # noqa: BLE001
+        logger.exception("flashscore: не удалось дополнить карточку %s", match.id)
+        return payload
+
+
 def db_session(match: Match) -> Session:
     from sqlalchemy.orm import object_session
 
@@ -448,6 +459,7 @@ def enrich_match(db: Session, match: Match, client: ApiSportsClient | None = Non
         payload["standingsSource"] = standings_unavailable_reason(db, match)
     payload["competitionLeaders"] = google_leaders(db, match)
     payload["oddsHistory"] = odds_history(db, match)
+    payload = flashscore_blocks(db, match, payload)
     match.payload = payload
     match.payload = {**payload, "limitations": completeness(match)}
     db.commit()

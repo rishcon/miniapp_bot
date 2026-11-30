@@ -6,6 +6,16 @@ import {
   IoOpenOutline,
 } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
+import {
+  FootballDetailsNotice,
+  FootballIncidents,
+  FootballMetrics,
+  FootballOddsOpenLatest,
+  FootballPitch,
+  FootballPlayerStats,
+  FootballTeamStats,
+  useFootballDetails,
+} from './FootballDetails';
 import { getTelegramWebApp, triggerHaptic } from '../services/telegram';
 import {
   ExternalSourceCategory,
@@ -135,6 +145,7 @@ export function MatchDetailPage({
   const hasPrelim = Boolean(match.reports.preliminary);
 
   const [activeTab, setActiveTab] = useState<MatchTabId>('overview');
+  const football = useFootballDetails(match);
   const [reportVersion, setReportVersion] = useState<'preliminary' | 'recheck'>(
     hasRecheck ? 'recheck' : 'preliminary',
   );
@@ -552,6 +563,16 @@ export function MatchDetailPage({
 
         {activeTab === 'stats' && (
           <>
+            <FootballDetailsNotice loading={football.loading} error={football.error} />
+            {football.details && (
+              <>
+                <FootballTeamStats details={football.details} />
+                <FootballPitch details={football.details} />
+                <FootballIncidents details={football.details} />
+                <FootballPlayerStats details={football.details} />
+                <FootballMetrics details={football.details} />
+              </>
+            )}
             {/* Составы и травмы */}
             <SectionBlock
               title="Составы"
@@ -1046,6 +1067,7 @@ export function MatchDetailPage({
 
         {activeTab === 'odds' && (
           <>
+            {football.details && <FootballOddsOpenLatest details={football.details} />}
             <SectionBlock title="Движение коэффициентов" subtitle={match.oddsHistory.source}>
               {!match.oddsHistory.available ? (
                 <NoDataMessage />

@@ -161,3 +161,29 @@ Worker делает это автоматически после сборки и
 .venv/Scripts/python -m app.cli serp-link --type team --ref hockey:373 --kgmid /m/0c17df
 .venv/Scripts/python -m app.cli serp-coverage                    # → docs/coverage-google.md
 ```
+
+### Flashscore — футбольный архив (импорт HAR)
+
+Подробные футбольные данные (таблица с зонами и формой, матчи сезона, статистика по таймам, составы и
+расстановка, индивидуальная статистика игроков, события, H2H, начальные/последние коэффициенты) берутся
+из **сохранённых пользователем HAR-файлов** страниц Flashscore. Сетевых запросов к Flashscore SPORTIQ не
+делает: публичного API и разрешения на автоматическое получение данных нет (см.
+`backend/app/providers/flashscore/client.py`). HAR-файлы не коммитятся (`*.har`, `research/flashscore/` в `.gitignore`).
+
+```bash
+cd backend
+.venv/Scripts/python -m app.cli flashscore-inspect --file ../research/flashscore/Football/матч.har
+.venv/Scripts/python -m app.cli flashscore-import --file ../research/flashscore/Football/лига.har --file ../research/flashscore/Football/матч.har [--dry-run]
+.venv/Scripts/python -m app.cli flashscore-coverage      # → docs/coverage-flashscore.md
+.venv/Scripts/python -m app.cli flashscore-review        # неоднозначные соответствия
+.venv/Scripts/python -m app.cli flashscore-link --type match --ref <ID матча SPORTIQ> --external <ID Flashscore>
+.venv/Scripts/python -m app.cli flashscore-export --out ../exports [--format parquet] [--as-of 2026-11-29T16:30]
+```
+
+- Повторный импорт того же ответа пропускается (SHA-256 тела); история таблиц и составов только дополняется.
+- Матч Flashscore связывается с матчем SPORTIQ, если совпали время (±15 мин), турнир и обе команды; иначе —
+  ручная проверка. Команды подтверждаются только через такой совпавший матч, не по одному названию.
+- Предматчевая история (форма, H2H, показатели) берётся строго до начала матча.
+- Worker раз в `FLASHSCORE_IMPORT_INTERVAL_MIN` импортирует новые HAR из `FLASHSCORE_HAR_DIR`; массовая загрузка не запускается.
+- Экран матча: `GET /api/v1/matches/{id}/football` (во frontend — вкладки «Статистика» и «Коэффициенты»).
+- market-v1 эти данные не использует; OpenAI получает их как факты с источником и датой.

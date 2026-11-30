@@ -148,7 +148,8 @@ def test_sync_saves_only_catalog_leagues_and_is_idempotent() -> None:
         assert run1.requests_made == 1 and run1.quota_remaining is not None
 
         run2 = sync_games_by_date(db, c, date(2026, 11, 29))
-        links = db.scalars(select(ProviderMatchLink).where(ProviderMatchLink.sport == "football")).all()
+        links = db.scalars(select(ProviderMatchLink).where(ProviderMatchLink.sport == "football",
+                                                           ProviderMatchLink.provider == "api-sports")).all()
         assert len(links) == run2.items_saved == run1.items_saved  # без дублей
 
         match = db.get(Match, links[0].match_id)

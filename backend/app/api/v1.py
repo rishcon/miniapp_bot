@@ -312,6 +312,21 @@ def match_reports(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -
     return {"matchId": match_id, "reports": payload.get("reports", {})}
 
 
+@router.get("/matches/{match_id}/football")
+def match_football_details(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep,
+                           all_player_stats: Annotated[bool, Query(alias="allPlayerStats")] = False) -> JsonObject:
+    """Подробности футбольного матча из архива (статистика по таймам, составы, игроки, события,
+    начальные/последние коэффициенты, показатели команд на момент начала). Только сохранённые данные."""
+    from app.services.flashscore_sync import football_details
+
+    match = _get_match(db, settings, match_id)
+    details = football_details(db, match, all_player_stats=all_player_stats) if match.sport == "football" else None
+    if details is None:
+        return {"matchId": match_id, "available": False,
+                "reason": "Подробные данные по этому матчу не импортированы (нужен сохранённый ответ Flashscore)."}
+    return {"available": True, **details}
+
+
 @router.get("/matches/{match_id}/odds")
 def match_odds(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
     payload = _get_match(db, settings, match_id).payload

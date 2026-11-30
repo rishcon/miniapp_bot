@@ -19,6 +19,12 @@
   python -m app.cli serp-coverage           # отчёт → docs/coverage-google.md
   python -m app.cli serp-review             # неоднозначные соответствия kgmid (ручная проверка)
   python -m app.cli serp-link --type team --ref hockey:373 --kgmid /m/0c17df   # подтвердить вручную
+  python -m app.cli flashscore-inspect --file ../research/flashscore/Football/матч.har   # категории в HAR
+  python -m app.cli flashscore-import --file F.har [--competition ID] [--season 2026/2027] [--dry-run] [--force]
+  python -m app.cli flashscore-coverage      # отчёт → docs/coverage-flashscore.md
+  python -m app.cli flashscore-review        # неоднозначные соответствия (турниры, матчи, команды)
+  python -m app.cli flashscore-link --type team --ref team:12 --provider api-sports --external football:42
+  python -m app.cli flashscore-export --out ../exports [--format csv|parquet] [--as-of 2026-11-29T16:30]
 """
 
 from __future__ import annotations
@@ -120,6 +126,26 @@ def main() -> None:
     sl.add_argument("--ref", required=True, help="ID турнира / «спорт:ID команды API-Sports» / ID матча")
     sl.add_argument("--kgmid", required=True)
     sl.add_argument("--name")
+    fi = sub.add_parser("flashscore-inspect")
+    fi.add_argument("--file", required=True)
+    fim = sub.add_parser("flashscore-import")
+    fim.add_argument("--file", action="append", required=True, help="HAR-файл (можно несколько --file)")
+    fim.add_argument("--competition", help="импортировать списки матчей только этого турнира каталога")
+    fim.add_argument("--season", help="сезоны только с этим названием, например 2026/2027")
+    fim.add_argument("--dry-run", action="store_true")
+    fim.add_argument("--force", action="store_true", help="обработать заново уже импортированные ответы")
+    sub.add_parser("flashscore-coverage")
+    sub.add_parser("flashscore-review")
+    fl = sub.add_parser("flashscore-link")
+    fl.add_argument("--type", required=True, choices=["competition", "team", "match", "player"])
+    fl.add_argument("--ref", required=True, help="внутренняя ссылка: ID турнира / team:<id> / ID матча / player:<id>")
+    fl.add_argument("--provider", default="flashscore", choices=["flashscore", "api-sports"])
+    fl.add_argument("--external", required=True, help="внешний ID (для api-sports команд — football:<id>)")
+    fl.add_argument("--reject", action="store_true", help="отклонить соответствие")
+    fe = sub.add_parser("flashscore-export")
+    fe.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "exports"))
+    fe.add_argument("--format", choices=["csv", "parquet"], default="csv")
+    fe.add_argument("--as-of", help="признаки команд на момент времени (ISO, UTC) для матчей до этого момента")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -296,6 +322,9 @@ def main() -> None:
         elif args.command.startswith("serp-"):
             _serp(db, settings, args)
 
+        elif args.command.startswith("flashscore-"):
+            _flashscore(db, args)
+
 
 def _serp_client(settings):  # noqa: ANN001, ANN202
     from app.providers.serpapi import SerpApiClient
@@ -407,6 +436,65 @@ def _serp(db, settings, args) -> None:  # noqa: ANN001
         DOCS.mkdir(exist_ok=True)
         out.write_text(gs.render_coverage(db, settings), encoding="utf-8")
         print(f"Отчёт: {out}")
+
+
+def _flashscore(db, args) -> None:  # noqa: ANN001, C901
+    import json
+
+    from app.services import entity_matching as em
+    from app.services import flashscore_sync as fs
+
+    if args.command == "flashscore-inspect":
+        for cat, info in fs.inspect_har(args.file).items():
+            refs = ", ".join(info["refs"][:5])
+            print(f"{cat:22} ответов {info['count']:3}  {info['bytes']:>9} байт  {refs}")
+
+    elif args.command == "flashscore-import":
+        for f in args.file:
+            report = fs.import_har(db, f, dry_run=args.dry_run, force=args.force, competition=args.competition,
+                                   season=args.season)
+            print(f"{Path(f).name}: ответов {report['documents']}, обработано {report['processed']}, "
+                  f"без изменений {report['unchanged']}, пропущено {report['ignored']}")
+            print("  " + json.dumps(report["counts"], ensure_ascii=False))
+            print(f"  связи с матчами SPORTIQ: {report['links']}; карточек обновлено: {report.get('cardsUpdated', 0)}"
+                  + (" (dry-run: изменения отменены)" if args.dry_run else ""))
+            for e in report["errors"]:
+                print("  ! " + e)
+
+    elif args.command == "flashscore-coverage":
+        out = DOCS / "coverage-flashscore.md"
+        DOCS.mkdir(exist_ok=True)
+        out.write_text(fs.render_coverage(db), encoding="utf-8")
+        print(f"Отчёт: {out}")
+
+    elif args.command == "flashscore-review":
+        rows = em.review_queue(db)
+        if not rows:
+            print("Неоднозначных соответствий нет.")
+        for r in rows:
+            print(f"[{r.status}] {r.provider} {r.entity_type} {r.internal_ref} → {r.external_id} «{r.name or ''}» "
+                  f"{json.dumps(r.evidence, ensure_ascii=False)[:300]}")
+
+    elif args.command == "flashscore-link":
+        row = em.set_link(db, args.provider, args.type, args.ref, args.external, "rejected" if args.reject else "manual",
+                          evidence={"rule": "manual"})
+        if args.reject:
+            row.status = "rejected"
+        db.commit()
+        print(f"{row.status}: {row.provider} {row.entity_type} {row.internal_ref} → {row.external_id}")
+        if not args.reject:
+            fs.link_fixtures(db)
+            print(f"Карточек обновлено: {fs.refresh_cards(db)}")
+            db.commit()
+
+    elif args.command == "flashscore-export":
+        from datetime import datetime as dt
+
+        from app.services.football_export import export_all
+
+        as_of = dt.fromisoformat(args.as_of) if args.as_of else None
+        for name, path, n in export_all(db, Path(args.out), fmt=args.format, as_of=as_of):
+            print(f"{name:20} {n:7} строк → {path}")
 
 
 def _print_ai_log(db) -> None:  # noqa: ANN001

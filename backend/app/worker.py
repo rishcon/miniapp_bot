@@ -16,6 +16,7 @@ import logging
 import signal
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -220,6 +221,22 @@ def google_sports_step(settings: Settings, now: datetime) -> None:
         logger.info("Google Sports: запросов %s; %s", report.requests, "; ".join(report.lines[-4:]))
 
 
+def flashscore_step(settings: Settings, now: datetime) -> None:
+    """Flashscore: только импорт новых HAR-файлов из FLASHSCORE_HAR_DIR (без сети, без массовой загрузки).
+    Файл импортируется один раз (по SHA-256); ошибки не останавливают остальные шаги."""
+    if not settings.flashscore_enabled:
+        return
+    folder = Path(settings.flashscore_har_dir)
+    if not folder.is_dir() or not _due("flashscore_cycle", settings.flashscore_import_interval_min, now):
+        return
+    from app.services.flashscore_sync import import_new_files
+
+    with SessionLocal() as db:
+        done = import_new_files(db, folder)
+    if done:
+        logger.info("Flashscore: импортировано файлов %s", len(done))
+
+
 def enrich_step(clients: dict[str, ApiSportsClient], now: datetime) -> None:
     """Статистика и контекст карточек ближайших матчей — раз в 30 минут."""
     from app.providers.open_meteo import OpenMeteoClient
@@ -276,6 +293,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
             logger.exception("Шаг context (новости, погода) завершился ошибкой")
         for step, fn in (("schedule", lambda: schedule_ahead(clients, settings, now)),
                          ("google_sports", lambda: google_sports_step(settings, now)),
+                         ("flashscore", lambda: flashscore_step(settings, now)),
                          ("enrich", lambda: enrich_step(clients, now))):
             try:
                 fn()

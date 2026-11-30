@@ -32,7 +32,7 @@ from app.models import AiExplanation, ExpressReport, ExpressReportVersion, utcno
 logger = logging.getLogger("sportiq.ai")
 
 PROVIDER = "openai"
-PROMPT_VERSION = "express-v3"
+PROMPT_VERSION = "express-v4"
 
 INSTRUCTIONS = """Ты — редактор аналитических отчётов SPORTIQ. Твоя задача — коротко и понятно объяснить по-русски уже сформированный экспресс.
 
@@ -49,7 +49,8 @@ INSTRUCTIONS = """Ты — редактор аналитических отчё�
 10. Идентификаторы фактов указывай только в полях fact_ids и summary_fact_ids, не в тексте.
 11. Сведения из новостей (факты .news) — это сообщения источников, а не установленные факты: пиши «по данным <источник>» и учитывай степень подтверждения. Упоминай их, если они важны для исхода (травмы, дисквалификации, смена тренера).
 12. Погода (факты .weather) — прогноз; упоминай её, только если она может влиять на игру (сильный дождь, снег, сильный ветер).
-13. Травмы, очные встречи, последние матчи и отдых (.injuries, .h2h, .form, .rest) — данные поставщика; упоминай важное для исхода, не делай из них выводов о гарантированном результате."""
+13. Травмы, очные встречи, последние матчи и отдых (.injuries, .h2h, .form, .rest) — данные поставщика; упоминай важное для исхода, не делай из них выводов о гарантированном результате.
+14. Футбольная статистика (.table, .stats, .players, .lineup, .load, .fbLimits) — фактические прошлые данные с указанием источника и даты. Объясняй их, но не придумывай новых показателей, не вычисляй вероятностей и не делай вывода, что они определяют исход. Если указано, что показатель недоступен, так и скажи."""
 
 
 class LegExplanation(BaseModel):
@@ -131,8 +132,9 @@ def build_facts(payload: dict[str, Any], tz: str = "Asia/Almaty", matches: dict[
             players = inj.get(side) or []
             if inj:
                 names = ", ".join(f"{x['name']}" + (f" ({x['reason']})" if x.get("reason") else "") for x in players[:5])
+                src = (inj.get("source") or "API-Sports").split(",")[0]
                 facts.append({"id": f"{p}.injuries{'A' if side == 'sideA' else 'B'}", "text": (
-                    f"Травмы и отсутствующие у {team} по данным API-Sports: " + (names if players else "не сообщается") + ".")})
+                    f"Травмы и отсутствующие у {team} по данным {src}: " + (names if players else "не сообщается") + ".")})
         h2h = card.get("headToHead") or []
         if h2h:
             facts.append({"id": f"{p}.h2h", "text": "Последние очные встречи: " + "; ".join(
@@ -145,6 +147,9 @@ def build_facts(payload: dict[str, Any], tz: str = "Asia/Almaty", matches: dict[
         fat = card.get("fatigueAndTravel") or {}
         if fat.get("summary"):
             facts.append({"id": f"{p}.rest", "text": f"{fat['summary']}. {fat.get('explanation', '')}"})
+        for k, item in enumerate(card.get("footballFacts") or [], start=1):
+            facts.append({"id": f"{p}.{item['kind']}{k}", "text": item["text"], "source": item.get("source"),
+                          "asOf": item.get("asOf")})
         for k, item in enumerate((card.get("newsFacts") or [])[:MAX_NEWS_FACTS], start=1):
             when = _local(item["publishedAt"], tz) if item.get("publishedAt") else "дата неизвестна"
             team = {"home": leg["participantA"], "away": leg["participantB"], "both": "обе команды"}.get(item.get("team"), "")
@@ -351,7 +356,15 @@ def match_cards(db: Session, payload: dict[str, Any]) -> dict[str, dict[str, Any
     for leg in payload.get("legs") or []:
         match = db.get(Match, leg["matchId"])
         if match is not None:
-            cards[leg["matchId"]] = match.payload
+            card = dict(match.payload)
+            if match.sport == "football":
+                try:
+                    from app.services.flashscore_sync import football_facts
+
+                    card["footballFacts"] = football_facts(db, match)
+                except Exception:  # noqa: BLE001 — объяснение строится и без архива
+                    logger.exception("Факты футбольного архива не собраны для %s", match.id)
+            cards[leg["matchId"]] = card
     return cards
 
 

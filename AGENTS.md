@@ -44,7 +44,8 @@
 - ИИ (OpenAI, `gpt-5-mini`): объяснение экспрессов строго по фактам; извлечение сведений из новостей.
 - Погода (Open-Meteo), новости (11 RSS-лент), травмы (футбол), очные встречи, форма/отдых (накапливаются), движение коэффициентов, полнота данных.
 - В незакоммиченном рабочем дереве подключён Tennis API: расписание и результаты ATP/WTA/Grand Slam, покрытия, рейтинги, профили, история, H2H, парная/микст-нагрузка, кеши и контроль квоты. Реальный sync и рейтинги проверены 29.11.2026.
-- Тесты: frontend 17 (`npm test`), backend 89 (`pytest`). Всё зелёное в рабочем дереве; в последнем коммите было 82 backend-теста.
+- **Flashscore (футбол, только импорт HAR):** архив матчей, таблицы с зонами/формой, статистика по таймам, составы с расстановкой, 4160 записей статистики игроков на матч, события, H2H, начальные/последние коэффициенты; карточка матча и `GET /api/v1/matches/{id}/football`. Сетевой доступ к Flashscore не используется (нет разрешения поставщика).
+- Тесты: frontend 17 (`npm test`), backend 120 (`pytest`) на 30.11.2026. Ранее: backend 89 (`pytest`). Всё зелёное в рабочем дереве; в последнем коммите было 82 backend-теста.
 
 **Запущено у пользователя (фоновые процессы, если компьютер включён):** 29.11.2026 в 17:11 перезапущен единый контур `npm run tunnel`: backend в `ENV=prod` на `127.0.0.1:8000`, `cloudflared` туннель, `python -m app.worker`, бот `python -m app.bot.main`. Локальный и внешний `/api/v1/health`, а также защищённый `/api/v1/sources` отвечают 200; worker загрузил теннисный код, бот вошёл в polling без конфликта. **Второй экземпляр бота запускать нельзя** — Telegram отдаёт `TelegramConflictError`.
 
@@ -97,11 +98,17 @@ frontend (корень репо)          backend/ (Python 3.12)
 | `providers/wikidata.py` | Поиск kgmid турниров по Wikidata (P646), бесплатно |
 | `services/google_sports_sync.py` | Квота/кеш SerpApi, kgmid, таблицы, матчи, лидеры, сопоставление команд и матчей, приоритеты, отчёт покрытия |
 | `services/google_search.py` | Резервный поиск фактов (engine=google) → публикации «google-search» → ИИ-извлечение |
+| `providers/flashscore/` | Разбор Flashscore: `text_parser` (÷¬~), `graphql_parser`, `har_importer` (без заголовков/cookies), `matches`, `standings`, `statistics`, `lineups`, `players`, `h2h`, `odds`, `tournaments`, `models`; `client.py` — сеть намеренно не реализована |
+| `services/flashscore_sync.py` | Импорт HAR → архив, сопоставление с каталогом/API-Sports, блоки карточки, `football_details`, факты для ИИ, отчёт покрытия |
+| `services/entity_matching.py` | Единое сопоставление команд/игроков/матчей (external_entity_links, правила подтверждения) |
+| `services/football_metrics.py` | Воспроизводимые показатели на момент времени (форма 3/5/10, xG/xGA, отдых, нагрузка, стабильность состава) |
+| `services/football_export.py` | Экспорт архива и признаков в CSV/Parquet (`flashscore-export`) |
+| `models/football.py` | Таблицы футбольного архива |
 | `services/coverage.py` | Матрица покрытия → [docs/coverage.md](docs/coverage.md) |
 | `worker.py` | Фоновый цикл раз в минуту, состояние в БД (переживает перезапуск) |
 | `cli.py` | Ручные команды (см. раздел 4) |
 
-**Таблицы:** `users`, `user_settings`, `competitions`, `matches` (ключевые поля + `payload` JSON в формате `MatchItem` фронта), `provider_match_links`, `express_reports` + `express_report_versions` (неизменяемые версии) + `express_items`, `history_expresses`, `history_events`, `odds_snapshots`, `sync_runs` (журнал всех запусков и остатка квоты), `notification_outbox` (идемпотентные ключи), `ai_explanations`, `publications`, `team_aliases`, `news_extractions`, `geo_cache`, `weather_snapshots`, `head_to_head_cache`, `data_sources`, `tennis_player_cache`, `tennis_ranking_cache`, `serpapi_requests` (журнал и кеш SerpApi), `external_entity_links` (kgmid ↔ внутренние ID), `standings_snapshots`, `external_games`, `competition_stats`; у `data_sources` флаг `is_demo`. Миграции: `backend/migrations/versions/` (10 шт.).
+**Таблицы:** `users`, `user_settings`, `competitions`, `matches` (ключевые поля + `payload` JSON в формате `MatchItem` фронта), `provider_match_links`, `express_reports` + `express_report_versions` (неизменяемые версии) + `express_items`, `history_expresses`, `history_events`, `odds_snapshots`, `sync_runs` (журнал всех запусков и остатка квоты), `notification_outbox` (идемпотентные ключи), `ai_explanations`, `publications`, `team_aliases`, `news_extractions`, `geo_cache`, `weather_snapshots`, `head_to_head_cache`, `data_sources`, `tennis_player_cache`, `tennis_ranking_cache`, `serpapi_requests` (журнал и кеш SerpApi), `external_entity_links` (kgmid ↔ внутренние ID), `standings_snapshots`, `external_games`, `competition_stats`; у `data_sources` флаг `is_demo`. Футбольный архив (`models/football.py`): `source_documents` (тела ответов, хеш), `seasons`, `teams`, `players`, `football_matches`, `match_team_stats`, `match_lineups` (версии), `match_player_stats`, `match_incidents`, `odds_open_latest`. Миграции: `backend/migrations/versions/` (11 шт., последняя `69e94715fba5`).
 
 **Скрипты:** [scripts/deploy-pages.sh](scripts/deploy-pages.sh) (`npm run deploy`), [scripts/tunnel.sh](scripts/tunnel.sh) (`npm run tunnel`), [scripts/export-demo-data.ts](scripts/export-demo-data.ts). Docker: `backend/Dockerfile`, `deploy/docker-compose.yml` (не проверялись).
 
@@ -126,6 +133,8 @@ cd backend
 python -m app.cli quota | sync [--date D] | coverage [--refresh] | build [--date D] | recheck | settle
 python -m app.cli explain | ai-check | enrich | backfill --days 1 --ahead 1 | seed-catalog | seed-demo
 python -m app.cli sync --sport tennis | tennis-rankings
+python -m app.cli flashscore-inspect --file F.har | flashscore-import --file F.har [--dry-run] [--force] | flashscore-coverage
+python -m app.cli flashscore-review | flashscore-link --type match --ref <matchId> --external <fsId> | flashscore-export --out ../exports
 
 # Публикация
 npm run deploy        # демо-сборка без сервера на GitHub Pages
@@ -142,6 +151,7 @@ GitHub Actions на аккаунте **заблокированы по билл�
 - Экспрессы: `ODDS_BOOKMAKERS` (1xBet), `EXPRESS_MIN_TOTAL_ODDS` (3.0), `EXPRESS_MAX_PER_DAY` (2), `EXPRESS_LEG_MIN_ODDS`/`MAX_ODDS` (1.40/2.10), `EXPRESS_MIN_BOOKMAKERS` (3), `EXPRESS_MIN_LEAD_HOURS` (8), `RECHECK_MINUTES` (30), `ODDS_CHANGE_THRESHOLD` (0.15), `BUILD_LOCAL_TIMES` (07:00,12:00 по Алматы).
 - ИИ: `OPENAI_API_KEY`, `OPENAI_MODEL` (gpt-5-mini), `OPENAI_REASONING_EFFORT` (low), `AI_MAX_OUTPUT_TOKENS`, `AI_DAILY_CALL_LIMIT` (по умолчанию 80; **у пользователя в `.env` стоит 40** — предложено поднять).
 - SerpApi: `SERPAPI_KEY`, `SERPAPI_ENABLED`, `SERPAPI_MONTHLY_LIMIT` (250), `SERPAPI_MONTHLY_RESERVE` (30), `SERPAPI_DAILY_LIMIT` (7), `SERPAPI_HL`/`SERPAPI_GL`, `SERPAPI_SYNC_INTERVAL_MIN`, `SERPAPI_TTL_*` (часы).
+- Flashscore: `FLASHSCORE_ENABLED`, `FLASHSCORE_HAR_DIR` (../research/flashscore), `FLASHSCORE_IMPORT_INTERVAL_MIN` (30).
 - Frontend (Vite, без секретов): `VITE_DATA_MODE`, `VITE_API_BASE_URL`, `VITE_BASE`.
 
 Все ключи у пользователя заданы (проверено по наличию, значения не читались вслух).
@@ -171,6 +181,18 @@ GitHub Actions на аккаунте **заблокированы по билл�
 - **httpx логирует URL запросов на INFO, а ключ SerpApi передаётся в URL** → установлен фильтр `RedactApiKey`, в CLI httpx понижен до WARNING. 29.11 ключ один раз попал в вывод сессии — пользователю рекомендована смена ключа.
 - kgmid турниров — Wikidata P646 (Freebase ID): «La Liga» → /m/09gqx, «KHL» → /m/03ykpkx. Wikimedia требует User-Agent с контактом (указан URL репозитория), иначе 403.
 - Команды: API-Sports часто называет хоккейные клубы городами (Magnitogorsk, Cherepovets), Google — клубами (Metallurg Mg, Severstal) → такие пары только вручную (`serp-review` / `serp-link`).
+
+**Flashscore** (проверено 30.11.2026 по двум HAR пользователя: АПЛ — страница таблицы; Арсенал — Манчестер Сити 2:2):
+- Текст: записи `~`, поля `¬`, ключ/значение `÷`, ключи в записи повторяются. GraphQL — persisted-запросы по `_hash` (lph, dlie2, dmpe2, epmsse/epmsd, mmts, oce, ope2, dsos2...).
+- Списки матчей сезона встроены в HTML страницы турнира (`cjs.initialFeeds['results'|'fixtures']`): 105 результатов и 109 предстоящих. AD — начало, AB/AC — статус/стадия (таблица стадий — `eventStageTranslations` страницы матча), AG/AH — счёт, BC/BD — 1-й тайм.
+- **В блоке формы таблицы (LMC) время — только дата (полночь)**: не затирать им точное время матча.
+- Сводка `df_sui`: IE=6 — игрок **уходит**, IE=7 — **выходит** (подписи поставщика перепутаны; сверено с составом). ID — добавленное время.
+- `df_hh`: 298 строк, дубли по KP; при серии пенальти KL = счёт + 1 победителю серии, реальный счёт — KX/KY, серия — RPA/RPB.
+- Азиатская фора Flashscore — линия **с позиции участника ставки** (66/66 котировок согласуются с итогом; у API-Sports — с позиции хозяев).
+- Двойной шанс: участник хозяев = 1X, гостей = X2, без участника = 12. Букмекеры: 1xBet.kz, Fonbet.kz, Oinabet; Olimpbet/Winline нет; объёмов ставок нет.
+- Игроки: 40 × 104 показателя; 13 типов без описания в справочнике; 0 стоит и у неприменимых/не вышедших — используется флаг `played`.
+- Архив сезонов АПЛ: 114 прошлых + текущий (только ID, годы, стадии, победитель).
+- Публичного API/лицензии для автоматического доступа не найдено — сеть не используется, только HAR.
 
 **Open-Meteo** (без ключа): геокодинг с `countryCode`, прогноз почасовой, `wind_speed_unit=ms`, `timezone=UTC`. Фильтр страны из каталога отсекает ошибки поставщика по городам.
 
@@ -209,6 +231,8 @@ GitHub Actions на аккаунте **заблокированы по билл�
 - `SessionLocal` создан с `autoflush=False`: новые записи не видны последующему `SELECT`, пока явно не вызвать `db.flush()`/`db.commit()`. Это сломало привязку предстоящих парных матчей к новым одиночным матчам в `sync_tennis_upcoming`.
 - Vite 8 не даёт запустить второй dev-сервер в том же проекте (`vite:command-lock`) — для проверок собирать `vite build --mode development` в отдельную папку и раздавать статически.
 - CORS различает `localhost` и `127.0.0.1` — открывать страницу по тому же имени, что в `CORS_ORIGINS`.
+- `vite build --mode development` в Git Bash: нужны `MSYS_NO_PATHCONV=1` (иначе `VITE_BASE=/` превращается в путь Git) и `NODE_ENV=development` (иначе `import.meta.env.DEV` = false и `/auth/dev` вырезается).
+- `Path.write_text` из heredoc в Bash-инструменте превращает `"\\n"` в настоящий перевод строки — строки с `\n` править через Edit.
 - В `backend/.env` пользователь может переопределять значения по умолчанию (пример: `AI_DAILY_CALL_LIMIT=40`).
 
 ## 9. Открытые вопросы к заказчику
@@ -221,6 +245,8 @@ GitHub Actions на аккаунте **заблокированы по билл�
 6. YouTube (нужен ключ Google Cloud), денежные объёмы (Betfair Exchange API — доступность в Казахстане не проверена).
 
 ## 10. Следующие шаги (приоритет)
+
+00. Flashscore: перезапустить `npm run tunnel` (backend/worker загрузят новый код, frontend опубликуется с новыми экранами); сохранять HAR новых матчей/турниров в `research/flashscore/` — worker импортирует их сам. Покрытие — только АПЛ; другие турниры подтвердятся при импорте их страниц. Выяснить у Livesport условия лицензии для автоматического доступа.
 
 0. Google Sports: пользователю — сменить ключ SerpApi (утёк в вывод 29.11) и перезапустить `npm run tunnel`, чтобы worker и backend загрузили новый код; проверить хоккейные матчи (gm) и НХЛ/НБА на реальном запросе; вручную подтвердить 14 команд КХЛ через `serp-review`/`serp-link`.
 
@@ -356,4 +382,30 @@ GitHub Actions на аккаунте **заблокированы по билл�
 **Проверки:** из PowerShell `npm run tunnel` доходит до `scripts/tunnel.sh` через Git Bash (`MSYSTEM=MINGW64`) и останавливается на проверке cloudflared (путь подставлен несуществующим). Полный запуск туннеля, worker и бота не выполнялся: он публикует сборку на GitHub Pages и стартует бота, который конфликтует с ботом, уже запущенным у пользователя.
 **Не сделано / открыто:** пользователю запустить `npm run tunnel` заново, закрыв другие экземпляры бота; проверить остановку по Ctrl+C (cleanup с PID процессов в Git Bash не проверен end-to-end).
 **Коммиты:** см. `git log` (коммит с `run-bash.mjs`).
+
+
+### 2026-11-29 — Claude Opus 5.5 (Claude Code) — «нет таблиц, будто не подключилось»
+**Запрос пользователя:** в Mini App почти нет турнирных таблиц и статистики.
+**Сделано:** диагностика без изменения кода и без расхода квоты. Через туннель: 200 матчей за 29.11–01.12, таблица есть у 8 (Ла Лига 4, КХЛ 3, АПЛ 1); форма у 11, H2H у 7, погода у 41; 2 экспресса на 29.11. Worker работает (в `sync_runs` есть serp/enrich/weather/tennis циклы; в worker.log пишется только старт — циклы логируются в БД).
+**Находки и решения:** SerpApi подключён и работает, но дневной лимит `SERPAPI_DAILY_LIMIT=7` исчерпан 29.11 (6 запросов на проверку + 1 автоматический — таблица АПЛ `/m/02_tc`). Месяц: 7/250 (Account API: 243). При TTL таблиц 48 ч и 7 запросах/сутки одновременно поддерживается ~10–14 лиг; волейбол и теннис Google Sports не поддерживает; у API-Sports Free таблиц текущего сезона нет. Форма накапливается с 28.11 (API-Sports отдаёт только вчера/сегодня/завтра).
+**Не сделано / открыто:** решение пользователя — поднять дневной лимит (месячный бюджет ~213 запросов до 29.12 ≈ 7/день), либо платный тариф API-Sports для полноты.
+**Коммиты:** нет.
+
+### 2026-11-30 — Claude Opus 5.5 (Claude Code) — дневной лимит SerpApi 20 и перезапуск
+**Запрос пользователя:** поднять дневной лимит до 20 и перезапустить.
+**Сделано:** в `backend/.env` `SERPAPI_DAILY_LIMIT=20` (у пользователя теперь переопределено, по умолчанию 7). Контур к этому моменту был полностью остановлен (нет backend/worker/бота/cloudflared) — запущен `npm run tunnel` заново, frontend пересобран на новый адрес туннеля и опубликован в `gh-pages`.
+**Проверки:** внешний `/api/v1/health` — 200; бот — polling без конфликта; worker стартовал; `serp-check`: сегодня 7/20, месяц 14/250, Account API 236.
+**Находки и решения:** worker тратит ≤2 запроса SerpApi за цикл раз в 60 мин, поэтому 20/сутки реально выбираются за ~6–7 ч. Месячный бюджет при 20/день кончается примерно за 10 дней — после наполнения основных лиг вернуть 7–10.
+**Не сделано / открыто:** контур запущен из фоновой задачи сессии Claude Code — при закрытии сессии остановится; для постоянной работы пользователю запускать `npm run tunnel` в своём окне или VPS.
+**Коммиты:** нет.
+
+### 2026-11-30 — Claude Opus 5.5 (Claude Code) — расширенная интеграция футбольных данных Flashscore
+**Запрос пользователя:** изучить HAR Flashscore (лига.har, матч.har), сделать нормализаторы всех категорий, импорт без сети, архив (сезоны, команды, игроки, матчи, статистика, составы, события, H2H, коэффициенты), сопоставление с API-Sports/Google/каталогом, CLI, worker, ИИ-факты, экспорт, frontend-карточку; проверить на матче Арсенал — Манчестер Сити.
+**Сделано:** пакет `backend/app/providers/flashscore/`, сервисы `flashscore_sync`, `entity_matching`, `football_metrics`, `football_export`; модели `models/football.py` + миграция `69e94715fba5` (только новые таблицы); шаг worker `flashscore` (импорт новых HAR из папки, без сети); CLI `flashscore-inspect/import/coverage/review/link/export`; эндпоинт `GET /api/v1/matches/{id}/football`; карточка: таблица Flashscore, форма/H2H (строго до начала матча), состав, отсутствующие, источник; ИИ — факты `.table/.stats/.players/.lineup/.load/.fbLimits` с источником и датой (PROMPT_VERSION express-v4); frontend `FootballDetails.tsx` — сравнительные полосы с переключением «весь матч / 1-й / 2-й тайм», расстановка на поле, события, статистика игроков, показатели перед матчем, начальный→последний коэффициент. Google-таблицы теперь читаются только с source=google_sports.
+**Файлы:** новые — `backend/app/providers/flashscore/*`, `backend/app/services/{flashscore_sync,entity_matching,football_metrics,football_export}.py`, `backend/app/models/football.py`, `backend/migrations/versions/69e94715fba5_football_archive_flashscore.py`, `backend/tests/test_flashscore.py`, `src/components/FootballDetails.tsx`, `docs/coverage-flashscore.md`; изменены — `models/__init__.py`, `config.py`, `worker.py`, `cli.py`, `api/v1.py`, `ai/explainer.py`, `services/match_context.py`, `services/google_sports_sync.py`, `tests/test_providers.py`, `src/types/analytics.ts`, `src/services/api.ts`, `src/components/MatchDetailPage.tsx`, `.gitignore`, `README.md`, `backend/.env.example`.
+**Проверки:** pytest 120/120 (15 новых на синтетических фрагментах — оригинальные HAR в git не попадают); `npm run lint`, `npm test` 17/17, `npm run build` — ок; импорт на копии БД и в рабочую БД (резервная копия `backend/sportiq-before-flashscore.db`); повторный импорт — 0 обработано, 22 «без изменений»; скриншоты карточки (статистика по таймам, расстановка, события, игроки, коэффициенты) — корректны.
+**Результат импорта:** 357 матчей (248 завершённых), 49 команд, 44 игрока, 115 сезонов, 104 строки командной статистики (122 исходных, 35 показателей × 3 периода, дубли «Главное» убраны), 4189 записей игроков (104 типа + рейтинг), 21 событие, 206 котировок, 1 снимок таблицы, 10 матчей связаны с API-Sports (АПЛ 28.11–01.12), турнир АПЛ подтверждён (`dYlOSQOD`).
+**Находки и решения:** см. раздел 6 (Flashscore): перепутанные подписи замен, LMC только дата (была ошибка — исправлена), счёт с пенальти в H2H, знак форы с позиции участника. Тест API-Sports считал все футбольные ProviderMatchLink — уточнён фильтр по поставщику.
+**Не сделано / открыто:** сетевой доступ (нет разрешения), турниры кроме АПЛ (нет HAR), домашняя/выездная таблица (нет в HAR), исторические сезоны с матчами (в HAR только список сезонов), координаты стадионов и расстояния, рост/нога/дата рождения игроков в профилях (нет в HAR), Parquet требует `pip install pyarrow`. Работающий у пользователя контур со старым кодом — нужен перезапуск `npm run tunnel`.
+**Коммиты:** нет.
 

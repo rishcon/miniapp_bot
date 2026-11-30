@@ -107,6 +107,12 @@ class Settings(BaseSettings):
     serpapi_ttl_players_hours: int = 72
     serpapi_ttl_news_hours: int = 12
 
+    # --- Flashscore (только импорт сохранённых HAR; сетевой доступ не разрешён поставщиком) ---
+    flashscore_enabled: bool = True
+    # Папка, куда пользователь кладёт HAR; worker импортирует новые файлы (без сети)
+    flashscore_har_dir: str = "../research/flashscore"
+    flashscore_import_interval_min: int = 30
+
     @field_validator("allowed_telegram_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:

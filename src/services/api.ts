@@ -14,6 +14,7 @@ import {
   EventHistoryItem,
   ExpressHistoryItem,
   ExpressPrediction,
+  FootballDetails,
   MatchItem,
   UserSettings,
 } from '../types/analytics';
@@ -279,6 +280,16 @@ class SportiqApiService {
       );
     }
     return DEMO_EXPRESSES.filter((e) => e.date === date);
+  }
+
+  /** Подробности футбольного матча из архива; в демо-режиме — недоступны (не выдумываются). */
+  public async fetchFootballDetails(matchId: string, allPlayerStats = false): Promise<FootballDetails> {
+    if (this.useRemoteBackend) {
+      return this.requestJson<FootballDetails>(
+        `/api/v1/matches/${encodeURIComponent(matchId)}/football${allPlayerStats ? '?allPlayerStats=true' : ''}`,
+      );
+    }
+    return { available: false, matchId, reason: 'В демо-режиме подробная статистика не показывается.' };
   }
 
   public async fetchMatches(query: DateRangeQuery = {}): Promise<Page<MatchItem>> {
