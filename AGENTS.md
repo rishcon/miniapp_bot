@@ -46,7 +46,7 @@
 - В незакоммиченном рабочем дереве подключён Tennis API: расписание и результаты ATP/WTA/Grand Slam, покрытия, рейтинги, профили, история, H2H, парная/микст-нагрузка, кеши и контроль квоты. Реальный sync и рейтинги проверены 29.11.2026.
 - **Футбол — единственный источник Flashscore (с 30.11.2026):** API-Sports и SerpApi для футбола выключены (`FOOTBALL_API_SPORTS_ENABLED=false`, `FOOTBALL_SERPAPI_ENABLED=false`, код сохранён для отката). Сетевой сбор `services/flashscore_network.py` готов и проверен на 6 лигах, но **выключен**: нет права на автоматизированное использование данных (`FLASHSCORE_NETWORK_ENABLED`, `FLASHSCORE_USAGE_PERMISSION`). Пока права нет, карточки футбола не обновляются, источник показан как offline. Экспрессы по футболу не формируются (нет коэффициентов).
 - **Flashscore (футбол, импорт HAR):** архив матчей, таблицы с зонами/формой, статистика по таймам, составы с расстановкой, 4160 записей статистики игроков на матч, события, H2H, начальные/последние коэффициенты; карточка матча и `GET /api/v1/matches/{id}/football`. Сетевой доступ к Flashscore не используется (нет разрешения поставщика).
-- Тесты: frontend 17 (`npm test`), backend 120 (`pytest`) на 30.11.2026. Ранее: backend 89 (`pytest`). Всё зелёное в рабочем дереве; в последнем коммите было 82 backend-теста.
+- Тесты: frontend 17 (`npm test`), backend 130 (`pytest`) на 30.11.2026 (второй компьютер пользователя) — всё зелёное.
 
 **Запущено у пользователя (фоновые процессы, если компьютер включён):** 29.11.2026 в 17:11 перезапущен единый контур `npm run tunnel`: backend в `ENV=prod` на `127.0.0.1:8000`, `cloudflared` туннель, `python -m app.worker`, бот `python -m app.bot.main`. Локальный и внешний `/api/v1/health`, а также защищённый `/api/v1/sources` отвечают 200; worker загрузил теннисный код, бот вошёл в polling без конфликта. **Второй экземпляр бота запускать нельзя** — Telegram отдаёт `TelegramConflictError`.
 
@@ -125,7 +125,7 @@ VITE_DATA_MODE=fastapi VITE_API_BASE_URL=http://localhost:8000 npm run dev   # �
 
 # Backend (Windows, Git Bash; venv уже создан в backend/.venv)
 cd backend
-.venv/Scripts/python -m pytest                # 82 теста
+.venv/Scripts/python -m pytest                # 130 тестов
 .venv/Scripts/alembic upgrade head
 .venv/Scripts/python -m uvicorn app.main:app --port 8000
 .venv/Scripts/python -m app.worker
@@ -481,3 +481,11 @@ GitHub Actions на аккаунте **заблокированы по билл�
 **Состояние рабочей БД (`backend/sportiq.db`):** ~4800 футбольных матчей Flashscore, ~590 команд, ~7500 игроков, составы/статистика игроков по сотням матчей, 26 турниров каталога найдены (+ Португалия и Евро вручную).
 **Для продолжения на другом компьютере (в git НЕ входят):** `backend/.env` (секреты; включены FLASHSCORE_NETWORK_ENABLED, FLASHSCORE_USAGE_PERMISSION, PUBLIC_ACCESS=true), `backend/sportiq.db`, `backend/media/` (эмблемы), `research/flashscore/` (HAR). Без БД загрузка начнётся с нуля. Далее: `cd backend && py -3.12 -m venv .venv && .venv/Scripts/pip install -r requirements.lock` (см. README), `alembic upgrade head`, `npm install`, `cloudflared` в `%USERPROFILE%\tools`, затем `npm run tunnel`.
 **Коммиты:** см. `git log` («AGENTS.md: end-of-day state»).
+
+### 2026-11-30 — Claude Opus 5.5 (Claude Code) — подготовка второго компьютера
+**Запрос пользователя:** изучить проект, подготовить файлы, подключиться к GitHub, дать команду запуска.
+**Сделано:** клон на втором компьютере (`Desktop\Projects\miniapp_bot`) приведён в рабочее состояние: заполненный `.env` лежал в корне — перенесён в `backend/.env` (все ключи заданы, значения не читались); HAR распакованы во вложенную `research/research/flashscore` — перенесены в `research/flashscore` (путь `FLASHSCORE_HAR_DIR`); создан `backend/.venv` (Python 3.12, `requirements.lock` + dev); `npm install`; `cloudflared` 2026.11.2 скачан в `%USERPROFILE%\tools` (SHA-256 сверен с релизом); перенесённая БД (~530 МБ) уже на head `69e94715fba5`, резервная копия `backend/sportiq-before-home-setup.db`.
+**Находка:** в коммите `91f5897` в публичный репозиторий попал `research.rar` — архив HAR с заголовками `Cookie` браузера и `x-fsign`. Файл убран из индекса (локально остаётся), `*.rar/*.zip/*.7z` добавлены в `.gitignore`. В истории git архив остаётся — удаление из истории требует force-push (решение пользователя). Переносить HAR между компьютерами — не через git.
+**Проверки:** pytest 130/130; `npm run lint`, `npm test` 17/17, `npm run build` — ок; доступ к GitHub (Git Credential Manager, `rishcon`) — `ls-remote` ок. `npm run tunnel` не запускался (публикует gh-pages и стартует бота — конфликт, если на первом компьютере бот ещё работает).
+**Не сделано / открыто:** каталог `.aistudio/` исчез из рабочего дерева во время сессии (не по командам агента) — удаление не закоммичено.
+**Коммиты:** см. `git log` («Stop tracking HAR archive; second-machine setup notes»).
