@@ -34,8 +34,19 @@ def load(name: str) -> dict:
     return json.loads((FIX / f"{name}.json").read_text(encoding="utf-8"))
 
 
+@pytest.fixture(autouse=True)
+def _football_serpapi_rollback(monkeypatch: pytest.MonkeyPatch):  # noqa: ANN201
+    """SerpApi для футбола по умолчанию выключен (источник — Flashscore); модуль проверяется в режиме отката."""
+    monkeypatch.setenv("FOOTBALL_SERPAPI_ENABLED", "true")
+    get_settings.cache_clear()
+    yield
+    monkeypatch.delenv("FOOTBALL_SERPAPI_ENABLED", raising=False)
+    get_settings.cache_clear()
+
+
 def serp_settings(**kw) -> Settings:  # noqa: ANN003
     return Settings(**{**get_settings().model_dump(), "serpapi_key": "test-key", "serpapi_enabled": True,
+                       "football_serpapi_enabled": True,
                        "serpapi_daily_limit": 7, "serpapi_monthly_limit": 250, "serpapi_monthly_reserve": 30, **kw})
 
 

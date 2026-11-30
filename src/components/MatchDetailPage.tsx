@@ -9,6 +9,7 @@ import { DEMO_DATA_BADGE } from '../data/mockData';
 import {
   FootballDetailsNotice,
   FootballIncidents,
+  FootballLimitations,
   FootballMetrics,
   FootballOddsOpenLatest,
   FootballPitch,
@@ -571,6 +572,7 @@ export function MatchDetailPage({
                 <FootballIncidents details={football.details} />
                 <FootballPlayerStats details={football.details} />
                 <FootballMetrics details={football.details} />
+                <FootballLimitations details={football.details} />
               </>
             )}
             {/* Составы и травмы */}

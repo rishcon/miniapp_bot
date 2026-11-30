@@ -194,3 +194,68 @@ def player_aggregates(db: Session, player_id: int, as_of: datetime, last_n: int 
             acc.setdefault(key, []).append(float(val))
     return {"matches": len(keep), "stats": {k: {"sum": round(sum(v), 3), "avg": round(mean(v), 3), "n": len(v)}
                                            for k, v in acc.items()}}
+
+
+# --- расчётная турнирная таблица ------------------------------------------------------------------
+
+TABLE_RULE = ("3 очка за победу, 1 за ничью; при равенстве очков — разница мячей, затем забитые мячи "
+              "(упрощённое правило; официальный регламент турнира может отличаться)")
+
+
+def _round_no(text: str | None) -> int | None:
+    import re
+
+    m = re.search(r"(\d+)", text or "")
+    return int(m.group(1)) if m and (text or "").lower().startswith(("тур", "round")) else None
+
+
+def compute_table(db: Session, competition_id: str, season_id: int | None, as_of: datetime | None = None) -> dict[str, Any] | None:
+    """Таблица по результатам архива. complete=True, только если для каждого сыгранного тура известны
+    все матчи (завершены, перенесены или отменены). Неполная таблица не выдаётся за официальную."""
+    if season_id is None:
+        return None
+    stmt = select(FootballMatch).where(FootballMatch.competition_id == competition_id, FootballMatch.season_id == season_id)
+    rows = list(db.scalars(stmt))
+    if as_of is not None:
+        as_of = _utc(as_of)
+    finished = [r for r in rows if r.status == "finished" and r.home_score is not None and r.home_team_id and r.away_team_id
+                and (as_of is None or _utc(r.start_time) < as_of)]
+    if not finished:
+        return None
+    teams = {t for r in rows for t in (r.home_team_id, r.away_team_id) if t}
+    per_round: dict[int, int] = {}
+    known_round: dict[int, int] = {}
+    for r in rows:
+        n = _round_no(r.round)
+        if n is None:
+            continue
+        known_round[n] = known_round.get(n, 0) + 1
+    for r in finished:
+        n = _round_no(r.round)
+        if n is not None:
+            per_round[n] = per_round.get(n, 0) + 1
+    expected = len(teams) // 2
+    played_rounds = sorted(per_round)
+    missing = [n for n in range(1, (max(played_rounds) if played_rounds else 0) + 1) if known_round.get(n, 0) < expected]
+    complete = bool(played_rounds) and not missing and len(teams) >= 4
+    table: dict[int, dict[str, Any]] = {t: {"teamId": t, "played": 0, "wins": 0, "draws": 0, "losses": 0, "goalsFor": 0,
+                                            "goalsAgainst": 0, "points": 0, "home": [0, 0, 0], "away": [0, 0, 0], "form": []}
+                                        for t in teams}
+    for r in sorted(finished, key=lambda x: x.start_time):
+        for team, gf, ga, where in ((r.home_team_id, r.home_score, r.away_score, "home"),
+                                    (r.away_team_id, r.away_score, r.home_score, "away")):
+            row = table[team]
+            row["played"] += 1
+            row["goalsFor"] += gf
+            row["goalsAgainst"] += ga
+            k = 0 if gf > ga else 1 if gf == ga else 2
+            row[("wins", "draws", "losses")[k]] += 1
+            row["points"] += (3, 1, 0)[k]
+            row[where][k] += 1
+            row["form"].append("WDL"[k])
+    ordered = sorted(table.values(), key=lambda x: (-x["points"], -(x["goalsFor"] - x["goalsAgainst"]), -x["goalsFor"]))
+    for i, row in enumerate(ordered, start=1):
+        row["position"] = i
+        row["form"] = row["form"][-5:][::-1]
+    return {"rows": ordered, "complete": complete, "matches": len(finished), "teams": len(teams),
+            "missingRounds": missing[:10], "rule": TABLE_RULE}

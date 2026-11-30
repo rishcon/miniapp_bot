@@ -25,6 +25,8 @@
   python -m app.cli flashscore-review        # неоднозначные соответствия (турниры, матчи, команды)
   python -m app.cli flashscore-link --type team --ref team:12 --provider api-sports --external football:42
   python -m app.cli flashscore-export --out ../exports [--format csv|parquet] [--as-of 2026-11-29T16:30]
+  python -m app.cli flashscore-sync [--competition ID] [--max-requests N] [--no-history]   # только при наличии права
+  python -m app.cli flashscore-status        # источники футбола, разрешение, отказы, найденные турниры
 """
 
 from __future__ import annotations
@@ -49,6 +51,9 @@ DOCS = Path(__file__).resolve().parents[2] / "docs"
 
 def _client(sport: str) -> ApiSportsClient:
     settings = get_settings()
+    if not settings.api_sports_enabled_for(sport):
+        raise SystemExit(f"API-Sports отключён для «{sport}»: источник футбольных данных — Flashscore "
+                         "(для отката задайте FOOTBALL_API_SPORTS_ENABLED=true в backend/.env)")
     with SessionLocal() as db:
         remaining = known_remaining(db, sport)
     return ApiSportsClient(sport, settings.api_sports_key, reserve=settings.api_sports_reserve, initial_remaining=remaining)
@@ -142,6 +147,13 @@ def main() -> None:
     fl.add_argument("--provider", default="flashscore", choices=["flashscore", "api-sports"])
     fl.add_argument("--external", required=True, help="внешний ID (для api-sports команд — football:<id>)")
     fl.add_argument("--reject", action="store_true", help="отклонить соответствие")
+    fsy = sub.add_parser("flashscore-sync", help="сетевой цикл (только при наличии права на использование данных)")
+    fsy.add_argument("--competition", action="append", help="ID турнира каталога (можно несколько)")
+    fsy.add_argument("--max-requests", type=int, default=None)
+    fsy.add_argument("--no-history", action="store_true")
+    sub.add_parser("flashscore-status")
+    fu = sub.add_parser("flashscore-unblock", help="снять отметку отказа ресурса (после проверки причины)")
+    fu.add_argument("--resource", required=True, choices=["page", "graphql"])
     fe = sub.add_parser("flashscore-export")
     fe.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "exports"))
     fe.add_argument("--format", choices=["csv", "parquet"], default="csv")
@@ -486,6 +498,44 @@ def _flashscore(db, args) -> None:  # noqa: ANN001, C901
             fs.link_fixtures(db)
             print(f"Карточек обновлено: {fs.refresh_cards(db)}")
             db.commit()
+
+    elif args.command == "flashscore-sync":
+        from app.config import get_settings as _gs
+        from app.providers.flashscore.client import FlashscoreAccessNotPermitted
+        from app.services.flashscore_network import run_cycle
+
+        try:
+            rep = run_cycle(db, _gs(), competition_ids=args.competition, history=not args.no_history,
+                            max_requests=args.max_requests)
+        except FlashscoreAccessNotPermitted as exc:
+            raise SystemExit(str(exc)) from None
+        print(f"Запросов: {rep.requests}; {json.dumps(rep.counts, ensure_ascii=False)}")
+        for line in rep.lines[-15:]:
+            print("  " + line)
+        for b in rep.blocked:
+            print("  ! отказ: " + b)
+
+    elif args.command == "flashscore-status":
+        from app.config import get_settings as _gs
+        from app.services.flashscore_network import blocked_resources, page_link, requests_today
+
+        s = _gs()
+        print(f"Футбол: провайдер {s.football_provider}; API-Sports для футбола: {'вкл' if s.api_sports_enabled_for('football') else 'выкл'}; "
+              f"SerpApi для футбола: {'вкл' if s.serpapi_enabled_for('football') else 'выкл'}")
+        print(f"Сетевой сбор Flashscore: {'разрешён' if s.flashscore_network_allowed else 'ВЫКЛЮЧЕН (нет FLASHSCORE_NETWORK_ENABLED/FLASHSCORE_USAGE_PERMISSION)'}; "
+              f"запросов сегодня {requests_today(db)}/{s.flashscore_daily_request_limit}; заблокированы: {sorted(blocked_resources(db)) or 'нет'}")
+        from app.models import Competition
+        for comp in db.query(Competition).filter(Competition.sport == "football").order_by(Competition.id):
+            link = page_link(db, comp.id)
+            print(f"  {comp.id:28} {(link.external_id if link else '—'):45} {link.status if link else ''}")
+
+    elif args.command == "flashscore-unblock":
+        from app.models import SyncRun
+        for run in db.query(SyncRun).filter(SyncRun.kind == "flashscore_blocked"):
+            if (run.params or {}).get("resource") == args.resource:
+                run.details = {**(run.details or {}), "cleared": True}
+        db.commit()
+        print(f"Отметка отказа для «{args.resource}» снята")
 
     elif args.command == "flashscore-export":
         from datetime import datetime as dt

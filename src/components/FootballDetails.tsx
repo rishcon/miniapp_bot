@@ -537,3 +537,18 @@ export function FootballDetailsNotice({ loading, error }: { loading: boolean; er
   if (error) return <p className="text-[13px] text-[#D93025] px-1">Подробная статистика: {error}</p>;
   return null;
 }
+
+/** Что источник не отдаёт — показывается явно, без подстановки данных. */
+export function FootballLimitations({ details }: { details: FootballDetails }) {
+  const items = (details.limitations ?? []).filter((x) => x.trim().length > 0);
+  if (items.length === 0) return null;
+  return (
+    <Section title="Ограничения данных">
+      <ul className={`space-y-1 text-[12.5px] ${MUTED} leading-snug`}>
+        {items.map((t, i) => (
+          <li key={i}>{t}</li>
+        ))}
+      </ul>
+    </Section>
+  );
+}

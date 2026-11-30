@@ -655,6 +655,11 @@ def run_sync(db: Session, settings: Settings, client: SerpApiClient | None, *, m
         comps = [db.get(Competition, cid) for cid in competition_ids if db.get(Competition, cid)]
     if sport:
         comps = [c for c in comps if c.sport == sport]
+    # Для футбола единственный источник — Flashscore; SerpApi включается только для отката
+    skipped = [c.id for c in comps if not settings.serpapi_enabled_for(c.sport)]
+    comps = [c for c in comps if settings.serpapi_enabled_for(c.sport)]
+    if skipped:
+        report.add(f"SerpApi отключён для футбола (FOOTBALL_SERPAPI_ENABLED=false): пропущено {len(skipped)} турниров")
     limit = max_requests if max_requests is not None else settings.serpapi_daily_limit
     with wiki_factory() as wiki:
         for comp in comps:
@@ -696,6 +701,8 @@ def search_missing_facts(db: Session, settings: Settings, client: SerpApiClient 
             break
         m = db.get(Match, mid)
         if m is None or m.status != "upcoming" or _utc(m.start_time) < now:
+            continue
+        if not settings.serpapi_enabled_for(m.sport):
             continue
         p = m.payload
         has_injuries = bool((p.get("injuries") or {}).get("sideA") or (p.get("injuries") or {}).get("sideB"))

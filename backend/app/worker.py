@@ -54,6 +54,7 @@ def make_clients(settings: Settings) -> dict[str, ApiSportsClient]:
             sport: ApiSportsClient(sport, settings.api_sports_key, reserve=settings.api_sports_reserve,
                                    initial_remaining=known_remaining(db, sport))
             for sport in HOSTS
+            if settings.api_sports_enabled_for(sport)  # футбол — только Flashscore (откат: FOOTBALL_API_SPORTS_ENABLED)
         }
 
 
@@ -237,6 +238,22 @@ def flashscore_step(settings: Settings, now: datetime) -> None:
         logger.info("Flashscore: импортировано файлов %s", len(done))
 
 
+def flashscore_network_step(settings: Settings, now: datetime) -> None:
+    """Футбол: сетевой сбор Flashscore. Без подтверждённого права на использование данных — не выполняется,
+    источник показывается как недоступный (данные футбола не подменяются другими поставщиками)."""
+    from app.services.flashscore_network import run_cycle, update_source_status
+
+    with SessionLocal() as db:
+        if not settings.flashscore_network_allowed:
+            if _due("flashscore_status", 60, now):
+                update_source_status(db, settings)
+            return
+        if not _due("flashscore_net", settings.flashscore_sync_interval_min, now):
+            return
+        report = run_cycle(db, settings, now)
+        logger.info("Flashscore: запросов %s; %s", report.requests, report.counts)
+
+
 def enrich_step(clients: dict[str, ApiSportsClient], now: datetime) -> None:
     """Статистика и контекст карточек ближайших матчей — раз в 30 минут."""
     from app.providers.open_meteo import OpenMeteoClient
@@ -294,6 +311,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
         for step, fn in (("schedule", lambda: schedule_ahead(clients, settings, now)),
                          ("google_sports", lambda: google_sports_step(settings, now)),
                          ("flashscore", lambda: flashscore_step(settings, now)),
+                         ("flashscore_network", lambda: flashscore_network_step(settings, now)),
                          ("enrich", lambda: enrich_step(clients, now))):
             try:
                 fn()

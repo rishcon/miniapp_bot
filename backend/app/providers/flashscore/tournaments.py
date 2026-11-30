@@ -20,6 +20,8 @@ def _stages(block: dict[str, Any] | None) -> list[dict[str, Any]]:
         items.append(block["requested"])
     items += block.get("other") or []
     for st in items:
+        if not isinstance(st, dict):
+            continue
         ts = st.get("tournamentStage") or {}
         names = st.get("leagueNames") or {}
         out.append({"id": st.get("id"), "typeId": st.get("tournamentStageTypeId"), "name": names.get("stage"),
@@ -39,7 +41,7 @@ def _season(s: dict[str, Any], current: bool) -> dict[str, Any]:
         "topLeagueKey": s.get("topLeagueKey"),
         "name": f"{start}/{end}" if end and end != start else (start or None),
         "startYear": start, "endYear": end, "isCurrent": bool(s.get("isCurrent")) or current,
-        "winners": [{"id": w.get("id"), "name": w.get("name"), "slug": w.get("url")} for w in s.get("winners") or []],
+        "winners": [{"id": w.get("id"), "name": w.get("name"), "slug": w.get("url")} for w in s.get("winners") or [] if isinstance(w, dict)],
         "stages": stages, "startTs": min(starts) if starts else None, "endTs": max(ends) if ends else None,
     }
 
@@ -51,7 +53,7 @@ def parse_seasons(data: dict[str, Any]) -> dict[str, Any]:
     current = _season(req, True) if req else None
     return {
         "templateId": req.get("tournamentTemplateId"), "country": names.get("country"), "name": names.get("tournament"),
-        "current": current, "seasons": ([current] if current else []) + [_season(s, False) for s in root.get("other") or []],
+        "current": current, "seasons": ([current] if current else []) + [_season(s, False) for s in root.get("other") or [] if isinstance(s, dict)],
     }
 
 

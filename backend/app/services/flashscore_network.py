@@ -1,0 +1,463 @@
+"""Автоматическая синхронизация футбольных данных Flashscore (только технически открытые категории).
+
+Порядок цикла:
+1. соревнования: страницы стран → ссылки турниров → сопоставление с каталогом SPORTIQ;
+2. текущие сезоны: страница турнира (встроенные results/fixtures), раз в сутки — список сезонов (GraphQL lph);
+3. новые и изменившиеся матчи → архив (football_matches) через существующие нормализаторы;
+4. подробности матчей (GraphQL): сводная статистика, составы и схемы, отсутствующие, статистика игроков;
+5. история: страницы прошлых сезонов (последние ~109 матчей каждого — больше без закрытых фидов не отдаётся);
+6. карточки матчей SPORTIQ создаются/обновляются из архива; расчётные показатели — football_metrics.
+
+Запуск — только при наличии права на автоматизированное использование данных (settings.flashscore_network_allowed).
+Ресурсы, ответившие 401/403/429/CAPTCHA, больше не запрашиваются (журнал sync_runs kind=flashscore_blocked).
+Прогресс (что уже получено) хранится в БД: source_documents, seasons.availability, football_matches.details.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.models import Competition, DataSource, ExternalEntityLink, Match, SyncRun, utcnow
+from app.models.football import FootballMatch, MatchLineup, MatchPlayerStat, MatchTeamStat, Season
+from app.providers.flashscore.client import (
+    FlashscoreAccessDenied,
+    FlashscoreBudgetExhausted,
+    FlashscoreClient,
+    links_from_html,
+)
+from app.providers.flashscore.har_importer import Document
+from app.providers.flashscore.text_parser import embedded_feeds
+from app.services import entity_matching as em
+from app.services import flashscore_sync as fs
+
+log = logging.getLogger("sportiq.flashscore.net")
+PROVIDER = "flashscore"
+TZ = ZoneInfo("Asia/Almaty")
+CARD_WINDOW_BACK = timedelta(days=3)
+CARD_WINDOW_AHEAD = timedelta(days=7)
+UPCOMING_REFRESH = timedelta(hours=6)
+SEASONS_REFRESH = timedelta(days=1)
+DISCOVERY_REFRESH = timedelta(days=7)
+DENIED_RETRY = {429: timedelta(hours=24)}  # 401/403 — без повторов до ручного сброса
+
+
+def _utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+@dataclass
+class NetReport:
+    requests: int = 0
+    lines: list[str] = field(default_factory=list)
+    counts: dict[str, int] = field(default_factory=dict)
+    blocked: list[str] = field(default_factory=list)
+
+    def add(self, text: str) -> None:
+        self.lines.append(text)
+        log.info(text)
+
+    def inc(self, key: str, n: int = 1) -> None:
+        self.counts[key] = self.counts.get(key, 0) + n
+
+
+# --- клиент, блокировки, квота -------------------------------------------------------------------
+
+
+def blocked_resources(db: Session, now: datetime | None = None) -> set[str]:
+    now = now or utcnow()
+    out = set()
+    for run in db.scalars(select(SyncRun).where(SyncRun.provider == PROVIDER, SyncRun.kind == "flashscore_blocked")):
+        status = int((run.params or {}).get("status") or 0)
+        retry = DENIED_RETRY.get(status)
+        if (run.details or {}).get("cleared"):
+            continue
+        if retry is None or now - _utc(run.started_at) < retry:
+            out.add((run.params or {}).get("resource"))
+    return out - {None}
+
+
+def requests_today(db: Session, now: datetime | None = None) -> int:
+    now = now or utcnow()
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return int(db.scalar(select(func.coalesce(func.sum(SyncRun.requests_made), 0)).where(
+        SyncRun.provider == PROVIDER, SyncRun.kind.like("flashscore_net%"), SyncRun.started_at >= start)) or 0)
+
+
+def make_client(db: Session, settings: Settings, max_requests: int | None = None, **kw: Any) -> FlashscoreClient:
+    left = max(0, settings.flashscore_daily_request_limit - requests_today(db))
+    limit = min(max_requests if max_requests is not None else settings.flashscore_cycle_request_limit, left)
+    return FlashscoreClient(site_url=settings.flashscore_site_url, graphql_url=settings.flashscore_graphql_url,
+                            project_id=settings.flashscore_project_id, permission=settings.flashscore_usage_permission,
+                            enabled=settings.flashscore_network_allowed, interval_sec=settings.flashscore_request_interval_sec,
+                            max_requests=limit, blocked=blocked_resources(db), **kw)
+
+
+def record_denied(db: Session, exc: FlashscoreAccessDenied, report: NetReport) -> None:
+    if exc.status == 0:
+        return  # ресурс уже был заблокирован ранее — запрос не выполнялся
+    db.add(SyncRun(provider=PROVIDER, sport="football", kind="flashscore_blocked", status="error", finished_at=utcnow(),
+                   params={"resource": exc.resource, "status": exc.status}, error=f"HTTP {exc.status}: {exc.url[:200]}"))
+    db.commit()
+    report.blocked.append(f"{exc.resource}: HTTP {exc.status}")
+    report.add(f"Ресурс «{exc.resource}» ответил {exc.status} — обращения к нему прекращены")
+
+
+# --- соревнования ---------------------------------------------------------------------------------
+
+
+def _compact(text: str | None) -> str:
+    return em.normalize(text).replace(" ", "")
+
+
+def _api_name(comp: Competition) -> str | None:
+    return ((comp.coverage or {}).get("api-sports") or {}).get("providerName")
+
+
+def page_link(db: Session, comp_id: str) -> ExternalEntityLink | None:
+    return db.scalar(select(ExternalEntityLink).where(
+        ExternalEntityLink.provider == PROVIDER, ExternalEntityLink.entity_type == "competition_page",
+        ExternalEntityLink.internal_ref == comp_id, ExternalEntityLink.status.in_(("confirmed", "probable", "manual"))))
+
+
+def score_candidate(comp: Competition, path: str, name: str) -> int:
+    """Признаки: русское название (точное — 2, вложенное — 1) и латинский адрес, совпадающий с названием
+    API-Sports целиком или его окончанием («UEFA Champions League» ↔ champions-league) — 2.
+    Связь подтверждается (confirmed), только если совпали оба признака (сумма ≥ 3)."""
+    slug = path.rstrip("/").rsplit("/", 1)[-1]
+    tn, tc = em.tokens(name), em.tokens(comp.name)
+    by_name = 2 if tn and em.normalize(name) == em.normalize(comp.name) else 1 if tn and (tn <= tc or tc <= tn) else 0
+    api, cs = _compact(_api_name(comp)), _compact(slug)
+    by_slug = 2 if api and (cs == api or (len(cs) >= 8 and api.endswith(cs))) else 0
+    women = "жен" in name.lower() or "women" in slug
+    if women != (comp.gender == "women"):
+        return 0
+    return by_name + by_slug
+
+
+def discover(db: Session, client: FlashscoreClient, report: NetReport, comps: list[Competition] | None = None) -> None:
+    """Страница стран → страницы нужных стран → ссылки турниров → сопоставление с каталогом."""
+    comps = comps if comps is not None else list(db.scalars(select(Competition).where(
+        Competition.sport == "football", Competition.enabled.is_(True))))
+    todo = [c for c in comps if page_link(db, c.id) is None]
+    if not todo:
+        return
+    countries = dict((em.normalize(name), path) for path, name in links_from_html(client.page("/football/"), "/football/"))
+    by_country: dict[str, list[Competition]] = {}
+    for c in todo:
+        path = countries.get(em.normalize(c.country))
+        if path is None:
+            em.set_link(db, PROVIDER, "competition_page", c.id, None, "ambiguous", name=c.name,
+                        evidence={"reason": f"страна «{c.country}» не найдена на /football/"})
+            report.inc("discover_country_missing")
+            continue
+        by_country.setdefault(path, []).append(c)
+    for cpath, items in by_country.items():
+        leagues = links_from_html(client.page(cpath), cpath)
+        report.inc("country_pages")
+        for comp in items:
+            scored = sorted(((score_candidate(comp, p, n), p, n) for p, n in leagues), reverse=True)
+            best = [x for x in scored if x[0] == scored[0][0] and x[0] > 0] if scored else []
+            if len(best) == 1:
+                s, p, n = best[0]
+                em.set_link(db, PROVIDER, "competition_page", comp.id, p, "confirmed" if s >= 3 else "probable", name=n,
+                            evidence={"rule": "name+slug" if s >= 3 else "name_or_slug", "score": s, "country": cpath})
+                report.inc("discovered")
+            else:
+                em.set_link(db, PROVIDER, "competition_page", comp.id, None, "ambiguous", name=comp.name,
+                            evidence={"candidates": [(p, n) for _, p, n in (best or scored[:5])]})
+                report.inc("discover_ambiguous")
+    db.commit()
+
+
+# --- сезон турнира ------------------------------------------------------------------------------
+
+
+def _link_template(db: Session, comp: Competition, docs: list[Document], status: str) -> dict[str, str] | None:
+    from app.providers.flashscore.matches import parse_event_list
+    from app.providers.flashscore.tournaments import parse_list_header
+
+    for d in docs:
+        hdr = parse_list_header(parse_event_list(d.body, d.category)[0])
+        if hdr and hdr.get("templateId"):
+            em.set_link(db, PROVIDER, "competition", comp.id, hdr["templateId"], status, name=hdr.get("name"),
+                        evidence={"page": d.meta.get("page"), "country": hdr.get("country")})
+            if status in ("confirmed", "manual"):
+                comp.provider_ids = {**(comp.provider_ids or {}), PROVIDER: hdr["templateId"]}
+            return hdr
+    return None
+
+
+def sync_competition(db: Session, client: FlashscoreClient, comp: Competition, report: NetReport, now: datetime) -> None:
+    link = page_link(db, comp.id)
+    if link is None or not link.external_id:
+        return
+    docs = client.page_documents(link.external_id)
+    hdr = _link_template(db, comp, docs, "confirmed" if link.status in ("confirmed", "manual") else "probable")
+    fs.import_documents(db, docs, source_file=None, kind="flashscore_net_import", refresh=False)
+    report.inc("league_pages")
+    if hdr and hdr.get("tournamentId"):
+        cur = fs.season_by_tournament(db, hdr["tournamentId"])
+        checked = (cur.availability or {}).get("listCheckedAt") if cur else None
+        if cur is None or checked is None or now - datetime.fromisoformat(checked) > SEASONS_REFRESH:
+            d = client.seasons(hdr["tournamentId"], hdr["stageId"])
+            if d is not None:
+                fs.import_documents(db, [d], source_file=None, kind="flashscore_net_import", refresh=False)
+                report.inc("season_lists")
+            cur = fs.season_by_tournament(db, hdr["tournamentId"])
+            if cur is not None:
+                cur.availability = {**(cur.availability or {}), "listCheckedAt": now.isoformat()}
+                db.commit()
+        # матчи страницы без сезона (если список сезонов пришёл позже) — привязать к текущему сезону
+        season = fs.season_by_tournament(db, hdr["tournamentId"])
+        if season is not None:
+            if season.competition_id is None:
+                season.competition_id = comp.id
+            db.query(FootballMatch).filter(FootballMatch.competition_id == comp.id, FootballMatch.season_id.is_(None),
+                                           FootballMatch.source == PROVIDER).update({"season_id": season.id})
+            db.commit()
+
+
+def season_path(page_path: str, season: Season) -> str:
+    base = page_path.rstrip("/")
+    tail = f"{season.start_year}-{season.end_year}" if season.end_year and season.end_year != season.start_year else f"{season.start_year}"
+    return f"{base}-{tail}/results/"
+
+
+def sync_history(db: Session, client: FlashscoreClient, comp: Competition, report: NetReport, seasons_n: int) -> int:
+    """Прошлые сезоны: по одной странице результатов на сезон, прогресс — seasons.availability."""
+    link = page_link(db, comp.id)
+    if link is None or not link.external_id:
+        return 0
+    done = 0
+    seasons = list(db.scalars(select(Season).where(Season.competition_id == comp.id, Season.is_current.is_(False))
+                              .order_by(Season.start_year.desc()).limit(seasons_n)))
+    for season in seasons:
+        if (season.availability or {}).get("historyFetched"):
+            continue
+        path = season_path(link.external_id, season)
+        try:
+            docs = client.page_documents(path)
+        except Exception as exc:  # 404 и т. п. — сезон отмечается, повтор не нужен
+            if isinstance(exc, (FlashscoreAccessDenied, FlashscoreBudgetExhausted)):
+                raise
+            season.availability = {**(season.availability or {}), "historyFetched": True, "error": str(exc)[:200]}
+            db.commit()
+            continue
+        fs.import_documents(db, docs, source_file=None, kind="flashscore_net_import", refresh=False)
+        n = db.scalar(select(func.count()).select_from(FootballMatch).where(FootballMatch.season_id == season.id)) or 0
+        season.availability = {**(season.availability or {}), "historyFetched": True, "matches": n, "partial": True,
+                               "note": "Страница сезона отдаёт только последние матчи; полный список — через закрытые фиды"}
+        db.commit()
+        report.inc("history_seasons")
+        done += 1
+    return done
+
+
+# --- подробности матчей -------------------------------------------------------------------------
+
+
+def _has(db: Session, model: Any, fm_id: int) -> bool:
+    return db.scalar(select(model.id).where(model.football_match_id == fm_id).limit(1)) is not None
+
+
+def detail_plan(db: Session, now: datetime, settings: Settings) -> list[tuple[FootballMatch, tuple[str, ...]]]:
+    """Завершённые за N дней без подробностей; предстоящие за N дней — составы и отсутствующие (раз в 6 ч)."""
+    comps = {c.id for c in db.scalars(select(Competition).where(Competition.sport == "football", Competition.enabled.is_(True)))}
+    back = now - timedelta(days=settings.flashscore_details_days_back)
+    ahead = now + timedelta(days=settings.flashscore_details_days_ahead)
+    plan = []
+    for fm in db.scalars(select(FootballMatch).where(FootballMatch.source == PROVIDER, FootballMatch.start_time >= back,
+                                                     FootballMatch.start_time <= ahead).order_by(FootballMatch.start_time)):
+        if fm.competition_id not in comps:
+            continue
+        fetched = (fm.details or {}).get("netFetched") or {}
+        if fm.status == "finished":
+            parts = []
+            if not _has(db, MatchTeamStat, fm.id) and "summary_stats" not in fetched:
+                parts.append("summary_stats")
+            if "lineups" not in fetched or not _has(db, MatchLineup, fm.id):
+                parts.append("lineups")
+            if not _has(db, MatchPlayerStat, fm.id) and "player_stats" not in fetched:
+                parts.append("player_stats")
+            if parts:
+                plan.append((fm, tuple(parts)))
+        elif fm.status == "upcoming":
+            last = fetched.get("missing")
+            if last is None or now - datetime.fromisoformat(last) > UPCOMING_REFRESH:
+                plan.append((fm, ("lineups", "missing")))
+    # сначала завершённые (подробности стабильны), затем ближайшие предстоящие
+    plan.sort(key=lambda x: (x[0].status != "finished", abs((_utc(x[0].start_time) - now).total_seconds())))
+    return plan
+
+
+def sync_details(db: Session, client: FlashscoreClient, report: NetReport, now: datetime, settings: Settings) -> None:
+    for fm, parts in detail_plan(db, now, settings):
+        docs = client.match_documents(fm.external_id, parts)
+        fs.import_documents(db, docs, source_file=None, kind="flashscore_net_import", refresh=False)
+        fresh = db.get(FootballMatch, fm.id)
+        fetched = dict((fresh.details or {}).get("netFetched") or {})
+        for p in parts:
+            fetched[p] = now.isoformat()
+        fresh.details = {**(fresh.details or {}), "netFetched": fetched}
+        db.commit()
+        report.inc("match_details")
+
+
+# --- карточки SPORTIQ ---------------------------------------------------------------------------
+
+
+def _iso(dt: datetime) -> str:
+    return _utc(dt).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: str) -> dict[str, Any]:
+    from app.models.football import Team
+    from app.services.sync import UNAVAILABLE
+
+    home, away = db.get(Team, fm.home_team_id), db.get(Team, fm.away_team_id)
+    fetched = _iso(fm.fetched_at)
+    score = f"{fm.home_score}:{fm.away_score}" if fm.status in ("live", "finished") and fm.home_score is not None else None
+    periods = [{"label": "1-й тайм", "home": fm.ht_home, "away": fm.ht_away}] if fm.ht_home is not None else []
+    return {
+        "id": match_id, "sport": "football", "country": comp.country, "countryCode": comp.country_code,
+        "competitionId": comp.id, "tournament": comp.name, "round": fm.round or "", "gender": comp.gender,
+        "date": _utc(fm.start_time).astimezone(TZ).date().isoformat(), "startTimeIso": _iso(fm.start_time),
+        "lastUpdatedIso": fetched, "participantA": home.name if home else "—", "participantB": away.name if away else "—",
+        "venue": fm.venue or "", "city": fm.city or "", "status": fm.status, "score": score, "periodScores": periods,
+        "provider": {"name": PROVIDER, "externalId": fm.external_id, "status": fm.stage_code, "fetchedAt": fetched},
+        "predictionStatus": "pending_analysis",
+        "prediction": {"outcomeText": "Анализ не выполнен", "outcomeType": "win", "gamePeriod": "—", "odds": None,
+                       "calculatedProbabilityPct": None, "status": "pending_analysis", "generatedAt": fetched,
+                       "reasoning": "Коэффициенты для футбола недоступны: экспрессы по футболу не формируются.",
+                       "limitations": "Прогноз не формируется без проверенных входных данных.", "changeHistory": []},
+        "analyticsAvailable": False, "standings": [], "recentA": [], "recentB": [], "headToHead": [],
+        "lineups": {"sideAName": home.name if home else "—", "sideBName": away.name if away else "—", "confirmed": False,
+                    "sideAPlayers": [], "sideBPlayers": []},
+        "upcomingSchedule": [],
+        "weather": {"applicable": False, "noteIfNotApplicable": UNAVAILABLE},
+        "oddsHistory": {"available": False, "timeline": [],
+                        "unavailableReason": "Коэффициенты Flashscore недоступны для автоматического получения"},
+        "bettingVolume": {"available": False, "unavailableReason": "У источника нет данных об объёмах ставок"},
+        "news": [], "externalOpinions": {"available": False, "publicationsStudied": 0, "outcomeDistribution": [],
+                                         "alignedCount": 0, "opposingCount": 0, "neutralCount": 0, "sources": []},
+        "sources": [], "reports": {},
+        "limitations": {"completenessPct": 0, "missingBlocks": [], "notes": ""},
+    }
+
+
+PROVIDER_FIELDS = ("status", "score", "periodScores", "startTimeIso", "date", "round", "venue", "city", "lastUpdatedIso")
+
+
+def sync_cards(db: Session, now: datetime) -> dict[str, int]:
+    """Карточки футбольных матчей каталога из архива Flashscore (окно −3…+7 дней). Связанная карточка
+    (тот же матч, ранее созданный API-Sports) обновляется, новая не создаётся — без дублей."""
+    stats = {"created": 0, "updated": 0}
+    comps = {c.id: c for c in db.scalars(select(Competition).where(Competition.sport == "football", Competition.enabled.is_(True)))}
+    for fm in db.scalars(select(FootballMatch).where(FootballMatch.source == PROVIDER,
+                                                     FootballMatch.start_time >= now - CARD_WINDOW_BACK,
+                                                     FootballMatch.start_time <= now + CARD_WINDOW_AHEAD)):
+        comp = comps.get(fm.competition_id or "")
+        if comp is None or fm.home_team_id is None or fm.away_team_id is None or fm.status == "unknown":
+            continue
+        if (fm.extra or {}).get("startPrecision") == "day":
+            continue  # точное время неизвестно — карточку не создаём
+        if fm.match_id:
+            m = db.get(Match, fm.match_id)
+            if m is None:
+                continue
+            fresh = card_payload(db, fm, comp, m.id)
+            m.payload = {**m.payload, **{k: fresh[k] for k in PROVIDER_FIELDS}}
+            m.status, m.start_time, m.date = fm.status, _utc(fm.start_time), fresh["date"]
+            stats["updated"] += 1
+            continue
+        mid = f"fs-football-{fm.external_id}"
+        m = db.get(Match, mid)
+        payload = card_payload(db, fm, comp, mid)
+        if m is None:
+            m = Match(id=mid, sport="football", competition_id=comp.id, date=payload["date"], start_time=_utc(fm.start_time),
+                      status=fm.status, is_demo=False, payload=payload)
+            db.add(m)
+            stats["created"] += 1
+        else:
+            m.payload = {**m.payload, **{k: payload[k] for k in PROVIDER_FIELDS}}
+            m.status, m.start_time, m.date = fm.status, _utc(fm.start_time), payload["date"]
+            stats["updated"] += 1
+        fm.match_id = mid
+    db.commit()
+    return stats
+
+
+# --- цикл -----------------------------------------------------------------------------------------
+
+
+def update_source_status(db: Session, settings: Settings, report: NetReport | None = None) -> None:
+    src = db.get(DataSource, fs.DATA_SOURCE_ID) or DataSource(id=fs.DATA_SOURCE_ID, name="Flashscore", scope="", status="offline")
+    db.add(src)
+    if not settings.flashscore_network_allowed:
+        src.status = "offline"
+        src.scope = ("Футбол: единственный источник. Сетевой сбор выключен — нет подтверждённого права на "
+                     "автоматизированное использование данных")
+    elif report is not None and report.blocked:
+        src.status = "degraded"
+        src.scope = "Футбол: часть ресурсов отвечает отказом (" + "; ".join(report.blocked) + ")"
+    else:
+        src.status = "online" if report is not None else src.status
+        src.scope = ("Футбол: расписание, результаты, сезоны, составы и схемы, отсутствующие, сводная статистика, "
+                     "статистика игроков. Недоступны: таблица поставщика, статистика по таймам, события, H2H, коэффициенты")
+        if report is not None:
+            src.last_sync = utcnow()
+    db.commit()
+
+
+def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, competition_ids: list[str] | None = None,
+              history: bool = True, max_requests: int | None = None, client: FlashscoreClient | None = None) -> NetReport:
+    now = now or utcnow()
+    report = NetReport()
+    own = client is None
+    client = client or make_client(db, settings, max_requests)
+    run = SyncRun(provider=PROVIDER, sport="football", kind="flashscore_net_cycle", params={"competitions": competition_ids})
+    db.add(run)
+    db.commit()
+    comps = list(db.scalars(select(Competition).where(Competition.sport == "football", Competition.enabled.is_(True))))
+    if competition_ids:
+        comps = [c for c in comps if c.id in competition_ids]
+    try:
+        last_discovery = db.scalar(select(func.max(SyncRun.started_at)).where(SyncRun.kind == "flashscore_net_cycle",
+                                                                             SyncRun.details["discovered"].as_boolean()))
+        if any(page_link(db, c.id) is None for c in comps) and (
+                last_discovery is None or now - _utc(last_discovery) > DISCOVERY_REFRESH or competition_ids):
+            discover(db, client, report, comps)
+            run.details = {"discovered": True}
+        for comp in comps:
+            sync_competition(db, client, comp, report, now)
+        sync_details(db, client, report, now, settings)
+        if history:
+            for comp in comps:
+                sync_history(db, client, comp, report, settings.flashscore_history_seasons)
+    except FlashscoreAccessDenied as exc:
+        record_denied(db, exc, report)
+    except FlashscoreBudgetExhausted as exc:
+        report.add(f"Остановлено: {exc}; продолжение — в следующем цикле (прогресс сохранён)")
+    finally:
+        report.requests = client.requests
+        if own:
+            client.close()
+    report.counts.update({f"cards_{k}": v for k, v in sync_cards(db, now).items()})
+    report.inc("cards_refreshed", fs.refresh_cards(db))
+    run = db.get(SyncRun, run.id)
+    run.status = "partial" if report.blocked else "ok"
+    run.finished_at, run.requests_made = utcnow(), report.requests
+    run.details = {**(run.details or {}), "counts": report.counts, "blocked": report.blocked, "lines": report.lines[-20:]}
+    db.commit()
+    update_source_status(db, settings, report)
+    return report

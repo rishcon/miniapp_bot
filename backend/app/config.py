@@ -107,7 +107,30 @@ class Settings(BaseSettings):
     serpapi_ttl_players_hours: int = 72
     serpapi_ttl_news_hours: int = 12
 
-    # --- Flashscore (только импорт сохранённых HAR; сетевой доступ не разрешён поставщиком) ---
+    # --- Источники футбольных данных ---
+    # Футбол: единственный источник статистики — Flashscore. Старые поставщики сохранены для отката
+    # (FOOTBALL_PROVIDER=api-sports и FOOTBALL_API_SPORTS_ENABLED=true / FOOTBALL_SERPAPI_ENABLED=true).
+    football_provider: Literal["flashscore", "api-sports"] = "flashscore"
+    football_api_sports_enabled: bool = False
+    football_serpapi_enabled: bool = False
+
+    # --- Flashscore: сетевой сбор только при наличии прав на автоматизированное использование данных ---
+    flashscore_provider_enabled: bool = True
+    flashscore_network_enabled: bool = False
+    # Ссылка/номер договора или письменного разрешения Livesport; без неё сетевой сбор не запускается
+    flashscore_usage_permission: str = ""
+    flashscore_site_url: str = "https://www.flashscorekz.com"
+    flashscore_graphql_url: str = "https://46.ds.lsapp.eu/pq_graphql"
+    flashscore_project_id: str = "46"
+    flashscore_request_interval_sec: float = 3.0
+    flashscore_daily_request_limit: int = 600
+    flashscore_cycle_request_limit: int = 40
+    flashscore_sync_interval_min: int = 60
+    flashscore_history_seasons: int = 5
+    flashscore_details_days_back: int = 3
+    flashscore_details_days_ahead: int = 2
+
+    # --- Flashscore: импорт сохранённых HAR (исследование форматов) ---
     flashscore_enabled: bool = True
     # Папка, куда пользователь кладёт HAR; worker импортирует новые файлы (без сети)
     flashscore_har_dir: str = "../research/flashscore"
@@ -140,6 +163,22 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [v.strip() for v in value.split(",") if v.strip()]
         return value
+
+    @property
+    def flashscore_network_allowed(self) -> bool:
+        """Сетевой сбор Flashscore разрешён только при явном включении и указанном разрешении на использование данных."""
+        return (self.flashscore_provider_enabled and self.flashscore_network_enabled
+                and bool(self.flashscore_usage_permission.strip()))
+
+    def api_sports_enabled_for(self, sport: str) -> bool:
+        if sport == "football":
+            return self.football_provider == "api-sports" or self.football_api_sports_enabled
+        return True
+
+    def serpapi_enabled_for(self, sport: str) -> bool:
+        if sport == "football":
+            return self.football_serpapi_enabled
+        return True
 
     @property
     def dev_auth_enabled(self) -> bool:

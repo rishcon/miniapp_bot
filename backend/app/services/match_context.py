@@ -306,7 +306,8 @@ def completeness(match: Match) -> dict[str, Any]:
     missing = [n for n, v in applicable if not v]
     notes = f"Получено {len(got)} из {len(applicable)} применимых блоков."
     if "Турнирная таблица" in missing:
-        notes += " Таблица текущего сезона недоступна на бесплатном тарифе API-Sports."
+        notes += (" Таблица поставщика недоступна; расчётная таблица показывается только при полном наборе результатов."
+                  if match.sport == "football" else " Таблица текущего сезона недоступна на бесплатном тарифе API-Sports.")
     if match.sport != "football":
         notes += " Составы и травмы для этого вида спорта у источника недоступны."
     return {"completenessPct": round(len(got) / len(applicable) * 100), "missingBlocks": missing, "notes": notes}
@@ -436,7 +437,10 @@ def enrich_match(db: Session, match: Match, client: ApiSportsClient | None = Non
     past_a, fut_a = team_matches(db, match, "away")
     h2h = head_to_head(db, client, match)
     payload = dict(match.payload)
-    ext = google_games(db, match)
+    from app.config import get_settings
+
+    use_google = get_settings().serpapi_enabled_for(match.sport)  # футбол: SerpApi отключён
+    ext = google_games(db, match) if use_google else {"home": ([], []), "away": ([], [])}
     recent_a = merge_recent(recent_entries(match, past_h, "home"), ext["home"][0], match, "home")
     recent_b = merge_recent(recent_entries(match, past_a, "away"), ext["away"][0], match, "away")
     payload["recentA"], payload["recentB"] = recent_a, recent_b
@@ -451,13 +455,13 @@ def enrich_match(db: Session, match: Match, client: ApiSportsClient | None = Non
     payload["upcomingSchedule"] = upcoming
     payload["upcomingSource"] = "Расписание API-Sports" + (" и Google Sports (SerpApi)" if any(u.get("source") == "google" for u in upcoming) else "")
     payload["fatigueAndTravel"] = fatigue(db, geo, match, past_h, past_a)
-    table = google_standings(db, match)
+    table = google_standings(db, match) if use_google else None
     if table:
         payload["standings"], payload["standingsSource"] = table
     else:
         payload["standings"] = []
         payload["standingsSource"] = standings_unavailable_reason(db, match)
-    payload["competitionLeaders"] = google_leaders(db, match)
+    payload["competitionLeaders"] = google_leaders(db, match) if use_google else None
     payload["oddsHistory"] = odds_history(db, match)
     payload = flashscore_blocks(db, match, payload)
     match.payload = payload

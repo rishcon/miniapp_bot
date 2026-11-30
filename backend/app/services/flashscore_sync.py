@@ -51,10 +51,11 @@ from app.services import entity_matching as em
 
 log = logging.getLogger("sportiq.flashscore")
 
-SOURCE_LABEL = "Flashscore (импорт сохранённых страниц)"
+SOURCE_LABEL = "Flashscore"
 DATA_SOURCE_ID = "src-flashscore"
 TZ = ZoneInfo("Asia/Almaty")
 STANDINGS_TTL = timedelta(hours=48)
+LINEUP_OFFICIAL_WINDOW = timedelta(minutes=75)
 
 # Порядок обработки: справочники и списки раньше деталей матча
 CATEGORY_ORDER = [
@@ -432,7 +433,11 @@ def _import_lineups(ctx: ImportContext, doc: Document) -> None:
             continue
         kickoff = _utc(fm.start_time)
         known_before = True if kickoff and _utc(doc.fetched_at) < kickoff else None  # после начала — не доказано
-        ctx.db.add(MatchLineup(football_match_id=fm.id, source=PROVIDER, side=lu.side, team_id=team_id, status=lu.status,
+        status = lu.status
+        if status == "confirmed" and kickoff and _utc(doc.fetched_at) < kickoff - LINEUP_OFFICIAL_WINDOW:
+            # признака «предполагаемый состав» в ответе нет; задолго до матча официальной заявки обычно ещё нет
+            status = "unconfirmed"
+        ctx.db.add(MatchLineup(football_match_id=fm.id, source=PROVIDER, side=lu.side, team_id=team_id, status=status,
                                known_before_kickoff=known_before, formation=lu.formation, players=players_json,
                                used_substitutions=lu.used_substitutions, aggregated=lu.aggregated, missing=[],
                                content_hash=digest, fetched_at=doc.fetched_at))
@@ -597,7 +602,37 @@ def _import_commentary(ctx: ImportContext, doc: Document) -> None:
 def _import_event_stats_summary(ctx: ImportContext, doc: Document) -> None:
     _remember_sides(ctx, doc)
     fm = _ensure_event(ctx, doc.ref or "", doc.fetched_at)
-    fm.details = {**(fm.details or {}), "statsSummary": fs_stats.parse_graphql_summary_stats(doc.data or {})}
+    summary = fs_stats.parse_graphql_summary_stats(doc.data or {})
+    fm.details = {**(fm.details or {}), "statsSummary": summary}
+    # Сводная статистика (весь матч) — в общую таблицу показателей, если полной статистики нет
+    full = ctx.db.scalar(select(MatchTeamStat.id).where(MatchTeamStat.football_match_id == fm.id,
+                                                        MatchTeamStat.source == PROVIDER,
+                                                        MatchTeamStat.group_label != SUMMARY_GROUP).limit(1))
+    if full is not None or not summary:
+        return
+    home, away = summary.get("home") or {}, summary.get("away") or {}
+    for gtype, key in SUMMARY_KEYS.items():
+        h, a = home.get(gtype), away.get(gtype)
+        if not h and not a:
+            continue
+        row = ctx.db.scalar(select(MatchTeamStat).where(MatchTeamStat.football_match_id == fm.id, MatchTeamStat.source == PROVIDER,
+                                                        MatchTeamStat.period == "match", MatchTeamStat.stat_key == key))
+        if row is None:
+            row = MatchTeamStat(football_match_id=fm.id, source=PROVIDER, period="match", stat_key=key)
+            ctx.db.add(row)
+        row.label = (h or a)["label"]
+        row.group_label, row.provider_stat_id = SUMMARY_GROUP, gtype
+        row.unit = "xg" if key == "expected_goals" else "percent" if key == "ball_possession" else "count"
+        row.home_value, row.away_value = (h or {}).get("value"), (a or {}).get("value")
+        row.home_text, row.away_text = (h or {}).get("text"), (a or {}).get("text")
+        row.fetched_at = doc.fetched_at
+        ctx.inc("team_stats_summary")
+
+
+SUMMARY_GROUP = "Сводка поставщика"
+# type в GraphQL findEventById.stats → ключ SPORTIQ (сверено с df_st того же матча, HAR 30.11.2026)
+SUMMARY_KEYS = {"expected_goals": "expected_goals", "ball_possession": "ball_possession", "goal_attempts": "shots_total",
+                "big_chances": "big_chances", "touches_in_opposition_box": "touches_in_opposition_box"}
 
 
 HANDLERS = {
@@ -710,10 +745,11 @@ def _store(ctx: ImportContext, doc: Document, source_file: str | None) -> tuple[
 
 
 def import_documents(db: Session, docs: list[Document], *, source_file: str | None = None, dry_run: bool = False,
-                     force: bool = False, competition: str | None = None, season: str | None = None) -> dict[str, Any]:
+                     force: bool = False, competition: str | None = None, season: str | None = None,
+                     kind: str = "har_import", refresh: bool = True) -> dict[str, Any]:
     run = None
     if not dry_run:
-        run = SyncRun(provider=PROVIDER, sport="football", kind="har_import", params={"file": source_file, "force": force})
+        run = SyncRun(provider=PROVIDER, sport="football", kind=kind, params={"file": source_file, "force": force})
         db.add(run)
         db.flush()
     ctx = ImportContext(db, run, dry_run, competition, season)
@@ -724,6 +760,9 @@ def import_documents(db: Session, docs: list[Document], *, source_file: str | No
             skipped += 1
             continue
         stored, new = _store(ctx, doc, source_file)
+        if not new and stored is not None and stored.status == "error":
+            new = True  # прошлый разбор упал — обработать повторно
+            stored.status, stored.error = "ok", None
         if not new and not force:
             unchanged += 1
             if doc.category in ("lineups", "event_stats_summary", "missing_players"):
@@ -751,8 +790,7 @@ def import_documents(db: Session, docs: list[Document], *, source_file: str | No
         db.rollback()
         report["dryRun"] = True
         return report
-    refreshed = refresh_cards(db)
-    report["cardsUpdated"] = refreshed
+    report["cardsUpdated"] = refresh_cards(db) if refresh else 0
     run.status = "ok" if not ctx.errors else "partial"
     run.finished_at = utcnow()
     run.items_received, run.items_saved = len(docs), processed
@@ -915,7 +953,8 @@ def apply_card_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dic
         rb = [_recent_entry(db, r, away.id) for r in team_history(db, away.id, before, 5, exclude)]
         if len(ra) + len(rb) > len(payload.get("recentA") or []) + len(payload.get("recentB") or []):
             payload["recentA"], payload["recentB"] = ra, rb
-            payload["recentSource"] = f"{SOURCE_LABEL}: все турниры, только матчи до начала этой игры"
+            payload["recentSource"] = ("Рассчитано SPORTIQ по результатам Flashscore: все турниры, только матчи "
+                                       "до начала этой игры")
             used = True
         h2h = _h2h(db, home.id, away.id, before, exclude)
         if h2h and len(h2h) >= len(payload.get("headToHead") or []):
@@ -929,6 +968,11 @@ def apply_card_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dic
             "устарели" not in (payload.get("standingsSource") or "") and _google_fetched(db, match) > fetched
         if not google_newer:
             payload["standings"], payload["standingsSource"] = rows, source
+            used = True
+    elif home and away:
+        computed = computed_standings(db, match, fm, home, away)
+        if computed is not None:
+            payload["standings"], payload["standingsSource"] = computed
             used = True
     if fm is not None:
         lineups = latest_lineups(db, fm)
@@ -953,6 +997,34 @@ def apply_card_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dic
                         "reliability": "medium"})
         payload["sources"] = sources
     return payload
+
+
+def computed_standings(db: Session, match: Match, fm: FootballMatch | None, home: Team, away: Team
+                       ) -> tuple[list[dict[str, Any]], str] | None:
+    """Расчётная таблица по результатам; полная — показывается с пометкой «расчёт SPORTIQ», неполная — только причина."""
+    from app.services.football_metrics import compute_table
+
+    season_id = fm.season_id if fm else None
+    if season_id is None:
+        season = db.scalar(select(Season).where(Season.competition_id == match.competition_id, Season.is_current.is_(True)))
+        season_id = season.id if season else None
+    t = compute_table(db, match.competition_id, season_id)
+    if t is None:
+        return None
+    if not t["complete"]:
+        miss = ", ".join(str(x) for x in t["missingRounds"]) or "неизвестно"
+        return [], (f"Таблица поставщика недоступна (закрытый ресурс). Расчёт SPORTIQ по {t['matches']} матчам неполон — "
+                    f"не хватает результатов туров: {miss}; неполная таблица не показывается.")
+    names = {tid: _team_name(db, tid) for tid in (r["teamId"] for r in t["rows"])}
+    rows = []
+    for r in t["rows"]:
+        gd = r["goalsFor"] - r["goalsAgainst"]
+        rows.append({"position": r["position"], "participant": names[r["teamId"]], "played": r["played"], "wins": r["wins"],
+                     "draws": r["draws"], "losses": r["losses"], "diff": f"{gd:+d}", "points": r["points"],
+                     "goalsFor": r["goalsFor"], "goalsAgainst": r["goalsAgainst"], "form": r["form"],
+                     "note": f"дома {r['home'][0]}-{r['home'][1]}-{r['home'][2]}, в гостях {r['away'][0]}-{r['away'][1]}-{r['away'][2]}",
+                     "group": None, "logoUrl": None, "isHighlighted": r["teamId"] in (home.id, away.id)})
+    return rows, (f"Расчёт SPORTIQ по {t['matches']} результатам Flashscore (не официальная таблица). {t['rule']}")
 
 
 def _google_fetched(db: Session, match: Match) -> datetime:
@@ -1093,11 +1165,15 @@ def football_details(db: Session, match: Match, all_player_stats: bool = False) 
         "metrics": {"home": team_metrics(db, fm.home_team_id, kickoff, exclude_external=fm.external_id) if fm.home_team_id else None,
                     "away": team_metrics(db, fm.away_team_id, kickoff, exclude_external=fm.external_id) if fm.away_team_id else None},
         "limitations": [
-            "Коэффициенты: только начальное и последнее значение на момент сохранения страницы — не полная история движения.",
+            ("Коэффициенты: только начальное и последнее значение — не полная история движения." if odds
+             else "Коэффициенты: недоступны (ресурс источника закрыт для автоматического получения)."),
             "Денежные объёмы ставок у источника отсутствуют.",
-            "Состав получен после начала матча — его известность до игры не подтверждена." if not any(
-                r.known_before_kickoff for r in lineups.values()) else "",
-            "Данные получены импортом сохранённых страниц; автоматическое обновление не разрешено поставщиком.",
+            ("" if not lineups else "Состав получен после начала матча — его известность до игры не подтверждена."
+             if not any(r.known_before_kickoff for r in lineups.values()) else ""),
+            "" if len(periods) > 1 else "Статистика по таймам и полная статистика матча: недоступны (закрытый ресурс); "
+                                       "показана сводка поставщика за весь матч, если она есть.",
+            "" if incidents else "События матча (голы, карточки, замены по минутам): недоступны (закрытый ресурс).",
+            "Таблица, форма, домашние/выездные показатели и очные встречи — расчёт SPORTIQ по результатам Flashscore.",
         ],
     }
 
