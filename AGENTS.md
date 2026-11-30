@@ -45,11 +45,12 @@
 - Погода (Open-Meteo), новости (11 RSS-лент), травмы (футбол), очные встречи, форма/отдых (накапливаются), движение коэффициентов, полнота данных.
 - В незакоммиченном рабочем дереве подключён Tennis API: расписание и результаты ATP/WTA/Grand Slam, покрытия, рейтинги, профили, история, H2H, парная/микст-нагрузка, кеши и контроль квоты. Реальный sync и рейтинги проверены 29.11.2026.
 - **Футбольные экспрессы из коэффициентов Flashscore (с 30.11.2026, вечер):** котировки 1xBet.kz/Fonbet.kz/Oinabet копируются в `odds_snapshots` (provider=flashscore, `services/flashscore_odds.py`); market-v1, повторная проверка (официальный состав Flashscore до начала → «подтверждён») и расчёт (счёт «Основное время» при стадии 3) работают для футбола. Перевод рынков сверен на 8718 рассчитанных котировках — 0 расхождений.
+- **ИИ-проверка кандидатов перед сборкой (с 30.11.2026):** `ai/precheck.py` (OpenAI Responses + `web_search`, факт принимается только если ссылка есть среди открытых страниц), `services/pick_check.py` (правила: ветер/осадки для тоталов, отдых в футболе; решение: свежий ≤72 ч high «против» → снять, ≥2 medium → снять; «под вопросом» и «другое» ≤ medium; давние факты и уравновешенные потерями соперника не снимают), таблица `pick_checks` (миграция `b7e2c4d1f9a0`). ИИ только снимает события, исход выбирает рынок. Показ: «Новости, составы, отдых и погода» в деталях экспресса и на вкладке «Аналитика».
 - **Игровой день 06:00–06:00 по Алматы** (`services/gameday.py`): `matches.date`, дата сборки, «Вчера/Сегодня/Завтра» на «Матчах». Решение пользователя: ночные матчи Европы (00:00–02:00) относятся к предыдущему вечеру.
 - **Лестница обновлений Flashscore** по времени до начала + быстрый цикл worker раз в 5 минут (ближайшие 2,5 ч: состав каждые 10 мин до официального). Кнопка «Обновить» в карточке матча: `POST /api/v1/matches/{id}/refresh` (антиспам 60 с; auto при открытии — если данным >10 мин). Суточный обход коэффициентов API-Sports для всех матчей сегодня/завтра (запас 25 запросов на сборку).
 - **Футбол — единственный источник Flashscore (с 30.11.2026):** API-Sports и SerpApi для футбола выключены (`FOOTBALL_API_SPORTS_ENABLED=false`, `FOOTBALL_SERPAPI_ENABLED=false`, код сохранён для отката). Сетевой сбор `services/flashscore_network.py` готов и проверен на 6 лигах, но **выключен**: нет права на автоматизированное использование данных (`FLASHSCORE_NETWORK_ENABLED`, `FLASHSCORE_USAGE_PERMISSION`). Пока права нет, карточки футбола не обновляются, источник показан как offline. Экспрессы по футболу не формируются (нет коэффициентов).
 - **Flashscore (футбол, импорт HAR):** архив матчей, таблицы с зонами/формой, статистика по таймам, составы с расстановкой, 4160 записей статистики игроков на матч, события, H2H, начальные/последние коэффициенты; карточка матча и `GET /api/v1/matches/{id}/football`. Сетевой доступ к Flashscore не используется (нет разрешения поставщика).
-- Тесты: frontend 18 (`npm test`), backend 142 (`pytest`) на 30.11.2026 (второй компьютер пользователя) — всё зелёное.
+- Тесты: frontend 18 (`npm test`), backend 147 (`pytest`) на 30.11.2026 (второй компьютер пользователя) — всё зелёное.
 
 **Запущено у пользователя (фоновые процессы, если компьютер включён):** 29.11.2026 в 17:11 перезапущен единый контур `npm run tunnel`: backend в `ENV=prod` на `127.0.0.1:8000`, `cloudflared` туннель, `python -m app.worker`, бот `python -m app.bot.main`. Локальный и внешний `/api/v1/health`, а также защищённый `/api/v1/sources` отвечают 200; worker загрузил теннисный код, бот вошёл в polling без конфликта. **Второй экземпляр бота запускать нельзя** — Telegram отдаёт `TelegramConflictError`.
 
@@ -113,7 +114,7 @@ frontend (корень репо)          backend/ (Python 3.12)
 | `worker.py` | Фоновый цикл раз в минуту, состояние в БД (переживает перезапуск) |
 | `cli.py` | Ручные команды (см. раздел 4) |
 
-**Таблицы:** `users`, `user_settings`, `competitions`, `matches` (ключевые поля + `payload` JSON в формате `MatchItem` фронта), `provider_match_links`, `express_reports` + `express_report_versions` (неизменяемые версии) + `express_items`, `history_expresses`, `history_events`, `odds_snapshots`, `sync_runs` (журнал всех запусков и остатка квоты), `notification_outbox` (идемпотентные ключи), `ai_explanations`, `publications`, `team_aliases`, `news_extractions`, `geo_cache`, `weather_snapshots`, `head_to_head_cache`, `data_sources`, `tennis_player_cache`, `tennis_ranking_cache`, `serpapi_requests` (журнал и кеш SerpApi), `external_entity_links` (kgmid ↔ внутренние ID), `standings_snapshots`, `external_games`, `competition_stats`; у `data_sources` флаг `is_demo`. Футбольный архив (`models/football.py`): `source_documents` (тела ответов, хеш), `seasons`, `teams`, `players`, `football_matches`, `match_team_stats`, `match_lineups` (версии), `match_player_stats`, `match_incidents`, `odds_open_latest`. Миграции: `backend/migrations/versions/` (11 шт., последняя `69e94715fba5`).
+**Таблицы:** `users`, `user_settings`, `competitions`, `matches` (ключевые поля + `payload` JSON в формате `MatchItem` фронта), `provider_match_links`, `express_reports` + `express_report_versions` (неизменяемые версии) + `express_items`, `history_expresses`, `history_events`, `odds_snapshots`, `sync_runs` (журнал всех запусков и остатка квоты), `notification_outbox` (идемпотентные ключи), `ai_explanations`, `publications`, `team_aliases`, `news_extractions`, `geo_cache`, `weather_snapshots`, `head_to_head_cache`, `data_sources`, `tennis_player_cache`, `tennis_ranking_cache`, `serpapi_requests` (журнал и кеш SerpApi), `external_entity_links` (kgmid ↔ внутренние ID), `standings_snapshots`, `external_games`, `competition_stats`; у `data_sources` флаг `is_demo`. Футбольный архив (`models/football.py`): `source_documents` (тела ответов, хеш), `seasons`, `teams`, `players`, `football_matches`, `match_team_stats`, `match_lineups` (версии), `match_player_stats`, `match_incidents`, `odds_open_latest`. Миграции: `backend/migrations/versions/` (12 шт., последняя `b7e2c4d1f9a0` — pick_checks).
 
 **Скрипты:** [scripts/deploy-pages.sh](scripts/deploy-pages.sh) (`npm run deploy`), [scripts/tunnel.sh](scripts/tunnel.sh) (`npm run tunnel`), [scripts/export-demo-data.ts](scripts/export-demo-data.ts). Docker: `backend/Dockerfile`, `deploy/docker-compose.yml` (не проверялись).
 
@@ -128,7 +129,7 @@ VITE_DATA_MODE=fastapi VITE_API_BASE_URL=http://localhost:8000 npm run dev   # �
 
 # Backend (Windows, Git Bash; venv уже создан в backend/.venv)
 cd backend
-.venv/Scripts/python -m pytest                # 142 теста
+.venv/Scripts/python -m pytest                # 147 тестов
 .venv/Scripts/alembic upgrade head
 .venv/Scripts/python -m uvicorn app.main:app --port 8000
 .venv/Scripts/python -m app.worker
@@ -242,6 +243,7 @@ GitHub Actions на аккаунте **заблокированы по билл�
 - `vite build --mode development` в Git Bash: нужны `MSYS_NO_PATHCONV=1` (иначе `VITE_BASE=/` превращается в путь Git) и `NODE_ENV=development` (иначе `import.meta.env.DEV` = false и `/auth/dev` вырезается).
 - `Path.write_text` из heredoc в Bash-инструменте превращает `"\\n"` в настоящий перевод строки — строки с `\n` править через Edit.
 - В `backend/.env` пользователь может переопределять значения по умолчанию (пример: `AI_DAILY_CALL_LIMIT=40`).
+- **Тесты читали реальные ключи из `backend/.env`** (pydantic `env_file`): до 30.11.2026 вечера `OPENAI_API_KEY` не обнулялся, и тесты сборки сделали ~5–6 настоящих платных запросов. Теперь conftest обнуляет OPENAI/SERPAPI/TENNIS/API_SPORTS ключи — новые внешние ключи добавлять туда же.
 - `vite build --outDir /c/...` при `MSYS_NO_PATHCONV=1` пишет в `C:\c\...` (путь не переводится) — передавать `C:/...`.
 - Headless Chrome в среде агента (Windows, 30.11.2026) не открыл порт отладки — визуальную проверку делать на машине пользователя или через API.
 - Часы Windows могут отставать (служба w32time выключена) — допуск `auth_date` 5 минут (`security.CLOCK_SKEW_SEC`).
@@ -511,3 +513,11 @@ GitHub Actions на аккаунте **заблокированы по билл�
 **Находки и решения:** 62 из ~180 футбольных матчей начинаются 00:00–02:00 по Алматы и не попадали ни в одну сборку → игровой день. Половинные рынки сохраняются, но в экспресс не идут (расчёт таймов не согласован). После доп. времени/пенальти счёт основного времени неизвестен → расчёт события остаётся «ожидается».
 **Не сделано / открыто:** живой счёт и события по ходу матча (фиды x-fsign закрыты); перезапуск `npm run tunnel`, чтобы worker/backend/frontend получили новый код; при сборке сборщик агента оставил пустую копию сборки в `C:\c\Temp\...` (удалить вручную).
 **Коммиты:** `1369d39`, `7a98506`, `8c75798`, `1dcae3f`, `e1b7d3a`.
+
+### 2026-11-30 — Claude Opus 5.5 (Claude Code) — ИИ-проверка кандидатов экспресса (поиск в интернете)
+**Запрос пользователя:** учитывать не только коэффициенты: ИИ ищет в интернете травмы, дисквалификации и т. п., плюс погода; срок до готовности — 14 дней, VPS позже.
+**Сделано:** рынок предлагает кандидатов; перед сборкой каждое событие лучших комбинаций проверяется (≤ 8 вызовов ИИ на сборку, кеш 6 ч). Снятое событие заменяется следующим кандидатом. В отчёте: этап «Проверка новостей, составов, отдыха и погоды», у каждого события — факты со ссылками, снятые события с причинами. `calls_today` учитывает проверки. Настройки `AI_PRECHECK_*`.
+**Проверки:** pytest 147/147 (поддельный клиент OpenAI), frontend 18/18, lint, build. Реальная сборка на копии БД (01.12): 6 проверок, 6 вызовов, ~122 тыс. входных токенов; все ссылки фактов — среди открытых страниц. По её итогам правила уточнены: давно известные травмы (уже в коэффициентах) не снимают событие — свежесть по `first_reported`; «под вопросом» ≤ medium; потеря у соперника уравновешивает.
+**Находки и решения:** тесты использовали настоящий ключ OpenAI из `.env` (~5–6 платных запросов) — исправлено в conftest. ИИ путает дату ежедневной сводки травм с датой травмы → поле `first_reported`.
+**Не сделано / открыто:** правила проверки не проверены на истории (нет архива новостей) — пороги экспертные; суточный лимит ИИ пользователя (40) может не хватить: 2 сборки × до 8 проверок + объяснения + новости — рекомендуется 80; перезапуск `npm run tunnel` для нового кода; VPS.
+**Коммиты:** см. `git log` («AI precheck of express candidates»).

@@ -1,0 +1,250 @@
+"""Проверка кандидата экспресса перед сборкой: ИИ-поиск в интернете + правила по нашим данным.
+
+Порядок: рынок (market-v1) предлагает кандидата → проверка может его СНЯТЬ, но не может добавить свой
+исход. Решение:
+  • снять, если есть свежий (≤ 72 ч) фактор «против» исхода с важностью high (травма, дисквалификация,
+    состав, ротация, тренер; не слух) — давно известное рынок уже учёл и только показывается;
+  • снять, если факторов «против» с весом medium два и больше (факт без даты — не выше medium);
+  • сильный ветер (≥ 12 м/с) при «тотал больше» на открытом воздухе — high;
+  • иначе оставить. Найденное «за» и нейтральное только показывается.
+Без ключа OpenAI или при исчерпанном суточном лимите работают только правила (status=partial).
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.models import Match, PickCheck, utcnow
+
+logger = logging.getLogger("sportiq.pick_check")
+
+WIND_HIGH_MS = 12.0
+RAIN_PROB_MEDIUM = 80
+REST_SHORT_DAYS = 3.0
+REST_FRESH_DAYS = 4.0
+TEAM_RU = {"home": "хозяева", "away": "гости", "both": "обе команды"}
+KIND_RU = {"injury": "травма", "suspension": "дисквалификация", "lineup": "состав", "rotation": "ротация",
+           "coach": "тренер", "conflict": "конфликт", "travel": "дорога", "other": "другое"}
+
+
+def _utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _iso(dt: datetime) -> str:
+    return _utc(dt).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def selection_key(market: str, period: str, side: str, line: Any) -> str:
+    return f"{market}:{period}:{side}:{'' if line is None else line}"
+
+
+def _picked_team(market: str, side: str) -> str | None:
+    if market in ("win", "handicap") and side in ("home", "away"):
+        return side
+    if market == "individual_total":
+        return side.split("_")[0]
+    return None
+
+
+# --- правила по нашим данным ------------------------------------------------------------------
+
+
+def rule_flags(db: Session, match: Match, market: str, side: str) -> list[dict[str, Any]]:
+    p = match.payload or {}
+    flags: list[dict[str, Any]] = []
+    weather = p.get("weather") or {}
+    if weather.get("applicable") and market == "total":
+        wind = weather.get("windSpeedMs")
+        rain = weather.get("precipitationPct")
+        if wind is not None and wind >= WIND_HIGH_MS:
+            flags.append({"code": "wind", "impact": "against" if side == "over" else "for", "severity": "high",
+                          "text": f"Сильный ветер на время матча: {wind:g} м/с — обычно меньше голов.",
+                          "source": weather.get("source") or "Open-Meteo"})
+        if rain is not None and rain >= RAIN_PROB_MEDIUM:
+            flags.append({"code": "rain", "impact": "against" if side == "over" else "for", "severity": "medium",
+                          "text": f"Вероятность осадков на время матча {rain}% — тяжёлое поле.",
+                          "source": weather.get("source") or "Open-Meteo"})
+    team = _picked_team(market, side)
+    if match.sport == "football" and team:
+        rest = _rest_days(db, match)
+        mine, other = rest.get(team), rest.get("away" if team == "home" else "home")
+        if mine is not None and other is not None and mine < REST_SHORT_DAYS and other >= REST_FRESH_DAYS:
+            flags.append({"code": "rest", "impact": "against", "severity": "medium",
+                          "text": f"Выбранная команда отдыхала {mine:g} дн., соперник — {other:g} дн.",
+                          "source": "Расчёт SPORTIQ по матчам Flashscore (все турниры)"})
+    return flags
+
+
+def _rest_days(db: Session, match: Match) -> dict[str, float | None]:
+    from app.services import flashscore_sync as fs
+    from app.services.football_metrics import team_metrics
+
+    home, away = fs.match_teams(db, match)
+    fm = fs.linked_fm(db, match)
+    out: dict[str, float | None] = {}
+    for side, team in (("home", home), ("away", away)):
+        if team is None:
+            out[side] = None
+            continue
+        m = team_metrics(db, team.id, _utc(match.start_time), exclude_external=fm.external_id if fm else None)
+        out[side] = m.get("restDays")
+    return out
+
+
+def known_facts(match: Match) -> list[str]:
+    """Что уже известно из нашего источника (отсутствующие у Flashscore) — подсказка для поиска."""
+    p = match.payload or {}
+    inj = p.get("injuries") or {}
+    out = []
+    for key, team in (("sideA", p.get("participantA")), ("sideB", p.get("participantB"))):
+        names = [x.get("name") for x in inj.get(key) or [] if x.get("name")]
+        if names:
+            out.append(f"{team}: отсутствуют/под вопросом — {', '.join(names[:8])}")
+    lineups = p.get("lineups") or {}
+    if lineups.get("confirmed"):
+        out.append("Официальные составы уже опубликованы.")
+    return out
+
+
+# --- решение ----------------------------------------------------------------------------------
+
+
+FRESH_HOURS = 72  # новость старше — скорее всего уже учтена в коэффициентах
+STRONG_KINDS = {"injury", "suspension", "lineup", "rotation", "coach"}
+
+
+def weight(f: dict[str, Any], now: datetime) -> str | None:
+    """Сколько весит факт ИИ «против» для решения: high | medium | None (не учитывается).
+    Давно известное (старше 72 ч) рынок уже учёл — только показывается. Слухи не учитываются.
+    «Другое» не бывает важным; факт без даты публикации — не выше medium (свежесть не доказана)."""
+    if f["impact"] not in ("against", "for") or f["certainty"] == "speculation" or f["severity"] == "low":
+        return None
+    published = f.get("first_reported") or f.get("published")  # свежесть — по первому сообщению, не по дате сводки
+    if published:
+        try:
+            day = datetime.fromisoformat(published[:10]).replace(tzinfo=timezone.utc)
+        except ValueError:
+            day = None
+        if day is not None and now - day > timedelta(hours=FRESH_HOURS + 24):  # дата без времени — +1 сутки запаса
+            return None
+        if day is None:
+            return "medium"
+    else:
+        return "medium"
+    if f["kind"] not in STRONG_KINDS or f.get("status") == "doubtful":  # «под вопросом» — не «не сыграет»
+        return "medium"
+    return f["severity"]
+
+
+def is_stale(f: dict[str, Any], now: datetime) -> bool:
+    return f["impact"] in ("against", "for") and f["certainty"] != "speculation" and f["severity"] != "low"         and (f.get("first_reported") or f.get("published")) is not None and weight(f, now) is None
+
+
+def decide(findings: list[dict[str, Any]], flags: list[dict[str, Any]], now: datetime | None = None) -> tuple[str, list[str]]:
+    now = now or utcnow()
+    weighted = [(f, weight(f, now)) for f in findings if f["impact"] == "against"]
+    weighted += [(f, f["severity"]) for f in flags if f["impact"] == "against" and f["severity"] != "low"]
+    # Свежие потери соперника того же веса уравновешивают фактор «против»: снимаем только явный перекос
+    balance = {"high": 0, "medium": 0}
+    for f in findings:
+        w = weight(f, now) if f["impact"] == "for" else None
+        if w in balance:
+            balance[w] += 1
+    high = [f for f, w in weighted if w == "high"]
+    medium = [f for f, w in weighted if w == "medium"]
+    while high and balance["high"]:
+        medium.append(high.pop())
+        balance["high"] -= 1
+    del medium[:balance["medium"]]
+
+    def text(f: dict[str, Any]) -> str:
+        if "statement" in f:
+            who = f" ({f['player']})" if f.get("player") else ""
+            return f"{TEAM_RU.get(f['team'], '')}: {KIND_RU.get(f['kind'], f['kind'])}{who} — {f['statement']}"
+        return f["text"]
+
+    if high:
+        return "veto", [text(f) for f in high]
+    if len(medium) >= 2:
+        return "veto", [text(f) for f in medium]
+    return "keep", [text(f) for f in medium]
+
+
+# --- проверка кандидата -----------------------------------------------------------------------
+
+
+def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, outcome: str, *,
+                    use_ai: bool = True, client: Any = None, now: datetime | None = None) -> PickCheck:
+    """Проверка с кешем: тот же исход того же матча за последние ai_precheck_ttl_hours не перепроверяется."""
+    from app.ai.explainer import calls_today
+
+    now = now or utcnow()
+    key = selection_key(quote.market, quote.period, quote.side, quote.line)
+    cached = db.scalar(select(PickCheck).where(PickCheck.match_id == match.id, PickCheck.selection_key == key,
+                                               PickCheck.created_at >= now - timedelta(hours=settings.ai_precheck_ttl_hours),
+                                               PickCheck.status == "ok")
+                       .order_by(PickCheck.id.desc()).limit(1))
+    if cached is not None:
+        return cached
+    flags = rule_flags(db, match, quote.market, quote.side)
+    ai: dict[str, Any] | None = None
+    problems: list[str] = []
+    if not use_ai:
+        problems.append("ИИ-проверка не выполнялась: исчерпан лимит проверок на сборку")
+    elif not (settings.openai_api_key or client):
+        problems.append("ИИ-проверка не выполнялась: нет ключа OpenAI")
+    elif calls_today(db) >= settings.ai_daily_call_limit:
+        problems.append(f"ИИ-проверка не выполнялась: суточный лимит {settings.ai_daily_call_limit} вызовов исчерпан")
+    else:
+        from app.ai.precheck import research
+
+        p = match.payload
+        ai = research(settings, {"home": p["participantA"], "away": p["participantB"], "sport": match.sport,
+                                 "tournament": p.get("tournament"), "startTimeIso": _iso(match.start_time),
+                                 "outcome": outcome, "known": known_facts(match)}, client=client)
+        problems += ai["problems"]
+    findings = ai["findings"] if ai and ai["status"] == "ok" else []
+    for f in findings:
+        f["stale"] = is_stale(f, now)  # давно известно — показывается, на решение не влияет
+    verdict, reasons = decide(findings, flags, now)
+    row = PickCheck(match_id=match.id, selection_key=key, status="ok" if ai and ai["status"] == "ok" else "partial",
+                    verdict=verdict, reasons=reasons, findings=findings, dropped=(ai or {}).get("dropped") or [],
+                    flags=flags, sources=((ai or {}).get("sources") or [])[:40], model=(ai or {}).get("model"),
+                    problems=problems + ([f"Итог ИИ: {ai['summary']}"] if ai and ai.get("summary") else []),
+                    input_tokens=(ai or {}).get("inputTokens"), output_tokens=(ai or {}).get("outputTokens"),
+                    created_at=now)
+    db.add(row)
+    db.commit()
+    logger.info("Проверка %s %s: %s (%s фактов ИИ, %s правил) %s", match.id, key, verdict, len(findings), len(flags),
+                "; ".join(problems)[:200])
+    return row
+
+
+def leg_precheck(row: PickCheck) -> dict[str, Any]:
+    """Блок проверки для события экспресса и карточки матча (то, что видит пользователь)."""
+    summary = next((x.removeprefix("Итог ИИ: ") for x in row.problems if x.startswith("Итог ИИ: ")), None)
+    notes = [x for x in row.problems if not x.startswith("Итог ИИ: ")]
+    return {
+        "verdict": row.verdict,
+        "aiUsed": row.status == "ok",
+        "checkedAt": _iso(row.created_at),
+        "summary": summary,
+        "reasons": row.reasons,
+        "notes": notes,
+        "findings": [{"team": f["team"], "kind": f["kind"], "player": f.get("player"), "status": f.get("status"),
+                      "statement": f["statement"],
+                      "impact": f["impact"], "impactReason": f.get("impact_reason"), "severity": f["severity"],
+                      "certainty": f["certainty"], "url": f["source_url"], "sourceName": f["source_name"],
+                      "published": f.get("published"), "firstReported": f.get("first_reported"),
+                      "stale": bool(f.get("stale"))} for f in row.findings],
+        "flags": row.flags,
+        "droppedCount": len(row.dropped or []),
+        "sourcesOpened": len(row.sources or []),
+    }

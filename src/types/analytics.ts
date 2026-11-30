@@ -325,6 +325,8 @@ export interface MatchPredictionSummary {
   previousVersion?: PredictionSnapshot;
   changeReason?: string;
   changeHistory: ChangeHistoryEntry[];
+  /** Проверка новостей, составов, отдыха и погоды перед сборкой экспресса. */
+  precheck?: PickPrecheck | null;
 }
 
 export interface MatchItem {
@@ -401,6 +403,60 @@ export interface MatchItem {
   };
 }
 
+/** Факт, найденный ИИ в интернете перед сборкой (принят только со ссылкой на открытую страницу). */
+export interface PrecheckFinding {
+  team: 'home' | 'away' | 'both';
+  kind: 'injury' | 'suspension' | 'lineup' | 'rotation' | 'coach' | 'conflict' | 'travel' | 'other';
+  player?: string | null;
+  /** out — не сыграет, doubtful — под вопросом, available — вернулся. */
+  status?: 'out' | 'doubtful' | 'available' | 'n/a' | null;
+  statement: string;
+  impact: 'against' | 'for' | 'neutral';
+  impactReason?: string | null;
+  severity: 'high' | 'medium' | 'low';
+  certainty: 'confirmed' | 'reported' | 'speculation';
+  url: string;
+  sourceName: string;
+  published?: string | null;
+  /** Когда об этом стало известно впервые. */
+  firstReported?: string | null;
+  /** Известно давно — рынок, скорее всего, уже учёл; на решение не влияет. */
+  stale?: boolean;
+}
+
+/** Правило по нашим данным (погода, отдых). */
+export interface PrecheckFlag {
+  code: string;
+  impact: 'against' | 'for' | 'neutral';
+  severity: 'high' | 'medium' | 'low';
+  text: string;
+  source: string;
+}
+
+/** Проверка события перед сборкой: может только снять событие, исход не выбирает. */
+export interface PickPrecheck {
+  verdict: 'keep' | 'veto';
+  aiUsed: boolean;
+  checkedAt: string;
+  summary?: string | null;
+  reasons: string[];
+  notes: string[];
+  findings: PrecheckFinding[];
+  flags: PrecheckFlag[];
+  droppedCount: number;
+  sourcesOpened: number;
+}
+
+export interface RejectedCandidate {
+  matchId: string;
+  participantA: string;
+  participantB: string;
+  outcomeText: string;
+  odds: number;
+  reasons: string[];
+  precheck: PickPrecheck;
+}
+
 export interface ExpressLeg {
   id: string;
   matchId: string;
@@ -427,6 +483,8 @@ export interface ExpressLeg {
   calculatedProbabilityPct?: number | null;
   status: ReadinessStatus;
   isChanged?: boolean;
+  /** Проверка новостей, составов, отдыха и погоды перед сборкой. */
+  precheck?: PickPrecheck;
 }
 
 export interface AiExplanation {
@@ -459,6 +517,8 @@ export interface ExpressPrediction {
   limitations: string[];
   changeHistory: ChangeHistoryEntry[];
   legs: ExpressLeg[];
+  /** События, снятые проверкой перед сборкой, с причинами и ссылками. */
+  rejectedCandidates?: RejectedCandidate[];
 }
 
 export interface ExpressHistoryLeg {

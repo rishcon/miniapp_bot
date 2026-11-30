@@ -7,6 +7,7 @@ import {
   IoOpenOutline,
 } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
+import { PrecheckDetails } from './PrecheckBlock';
 import {
   FootballDetailsNotice,
   FootballIncidents,
@@ -432,6 +433,18 @@ export function MatchDetailPage({
                 <p className="text-[13px] text-[#6E6E73] dark:text-[#8E8E93]">
                   Ограничения: {prediction.limitations}
                 </p>
+
+                {prediction.precheck && (
+                  <div className="space-y-1.5 pt-2 border-t border-[#E5E5EA] dark:border-[#2C2C2E]">
+                    <p className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
+                      Новости, составы, отдых и погода
+                    </p>
+                    <PrecheckDetails
+                      precheck={prediction.precheck}
+                      teams={{ home: match.participantA, away: match.participantB }}
+                    />
+                  </div>
+                )}
 
                 {prediction.previousVersion && (
                   <div className="space-y-1 text-[13px] pt-2 border-t border-[#E5E5EA] dark:border-[#2C2C2E]">

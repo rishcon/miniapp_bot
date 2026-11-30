@@ -1,0 +1,130 @@
+"""Проверка кандидатов перед сборкой: факты ИИ только со ссылкой на открытую страницу, ИИ может только снять событие."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+from sqlalchemy import delete
+
+from app.ai.precheck import Finding, PrecheckResult, verify
+from app.db import SessionLocal
+from app.models import ExpressItem, ExpressReport, ExpressReportVersion, Match, PickCheck
+from app.services.express import build_expresses
+from app.services.flashscore_odds import mirror_to_snapshots
+from app.services.gameday import game_day_iso
+from app.services.pick_check import decide
+from tests.test_flashscore_odds import MARKET, add_quotes, make_match, settings
+
+KICK = datetime(2026, 12, 5, 18, 0, tzinfo=timezone.utc)
+
+
+def finding(**kw) -> Finding:
+    base = dict(team="home", kind="injury", player="Игрок", statement="Игрок травмирован и пропустит матч.",
+                impact="against", impact_reason="Лидер атаки хозяев.", severity="high", certainty="confirmed",
+                source_url="https://news.example.com/club/injury-123", source_name="Example", published="2026-12-04")
+    base.update(kw)
+    return Finding(**base)
+
+
+def test_verify_keeps_only_opened_pages_and_fresh_news() -> None:
+    sources = [{"url": "https://www.news.example.com/club/injury-123/", "title": "t"}]
+    res = PrecheckResult(summary="", findings=[
+        finding(),
+        finding(source_url="https://invented.example.org/story"),
+        finding(source_url="https://news.example.com/"),
+        finding(published="2026-10-01"),
+        finding(statement="Хозяева гарантированно проиграют."),
+    ])
+    accepted, dropped = verify(res, sources + [{"url": "https://news.example.com/", "title": ""}], KICK)
+    assert len(accepted) == 1  # www и слеш в конце не мешают сверке
+    reasons = {d["dropReason"] for d in dropped}
+    assert reasons == {"ссылки нет среди страниц, открытых при поиске", "ссылка на главную страницу сайта, а не на публикацию",
+                       "публикация старше 10 дней до матча", "обещание результата"}
+
+
+def test_decide_rules() -> None:
+    now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+    high = finding().model_dump()  # опубликовано 2026-12-04 — свежее
+    medium = finding(severity="medium").model_dump()
+    rumour = finding(certainty="speculation").model_dump()
+    favour = finding(impact="for").model_dump()
+    old = finding(published="2026-11-25").model_dump()
+    undated = finding(published=None).model_dump()
+    other = finding(kind="other").model_dump()
+    rest = {"impact": "against", "severity": "medium", "text": "Отдых 2 дня"}
+    assert decide([high], [], now)[0] == "veto"
+    assert decide([medium], [], now)[0] == "keep"
+    assert decide([medium], [rest], now)[0] == "veto"
+    assert decide([rumour, favour], [], now)[0] == "keep"  # слухи и факты «за» событие не снимают
+    assert decide([old], [], now)[0] == "keep"  # давно известно — уже в коэффициентах
+    assert decide([undated], [], now)[0] == "keep" and decide([undated], [rest], now)[0] == "veto"  # без даты — medium
+    assert decide([other], [], now)[0] == "keep"  # «другое» не бывает важным
+
+
+class FakeOpenAI:
+    """Ответ responses.parse: страница открыта при поиске; «плохой» матч получает травму лидера."""
+
+    def __init__(self, bad_team: str) -> None:
+        self.bad_team, self.calls = bad_team, []
+        self.responses = SimpleNamespace(parse=self.parse)
+
+    def parse(self, **kw):
+        self.calls.append(kw["input"])
+        assert kw["tools"][0]["type"] == "web_search"
+        url = f"https://news.example.com/m/{len(self.calls)}"
+        findings = [finding(source_url=url, published="2026-12-05")] if self.bad_team in kw["input"] else []
+        return SimpleNamespace(
+            model="fake", status="completed", usage=SimpleNamespace(input_tokens=100, output_tokens=50),
+            output=[SimpleNamespace(type="web_search_call", action=SimpleNamespace(sources=[SimpleNamespace(url=url, title="")]))],
+            output_parsed=PrecheckResult(findings=findings, summary="Проверено."))
+
+
+def test_build_replaces_vetoed_leg_and_caches_checks() -> None:
+    now = KICK - timedelta(hours=10)
+    day = game_day_iso(KICK)
+    with SessionLocal() as db:
+        versions = db.query(ExpressReportVersion.id).filter(ExpressReportVersion.report_id.like(f"exp-{day}-%"))
+        db.execute(delete(ExpressItem).where(ExpressItem.version_id.in_(versions)))
+        db.execute(delete(ExpressReportVersion).where(ExpressReportVersion.report_id.like(f"exp-{day}-%")))
+        db.execute(delete(ExpressReport).where(ExpressReport.id.like(f"exp-{day}-%")))
+        db.query(Match).filter(Match.date == day, Match.is_demo.is_(False)).update({"date": "1999-01-01"})
+        fms = []
+        for i in range(4):
+            fm = make_match(db, f"PCK{i}", KICK + timedelta(minutes=15 * i))
+            db.get(Match, fm.match_id).date = day
+            add_quotes(db, fm, now, MARKET)
+            mirror_to_snapshots(db, fm)
+            fms.append(fm)
+        db.commit()
+        bad = db.get(Match, fms[0].match_id).payload["participantA"]
+        fake = FakeOpenAI(bad)
+        s = settings(express_max_per_day=1, openai_api_key="test")
+        reports = build_expresses(db, s, day, now, client=fake)
+        assert len(reports) == 1
+        payload = reports[0].versions[-1].payload
+        legs = {leg["matchId"] for leg in payload["legs"]}
+        assert fms[0].match_id not in legs  # снятое событие заменено
+        assert [r["matchId"] for r in payload["rejectedCandidates"]] == [fms[0].match_id]
+        assert all(leg["precheck"]["verdict"] == "keep" and leg["precheck"]["aiUsed"] for leg in payload["legs"])
+        assert payload["verificationStages"][1]["id"] == "st-precheck"
+        rejected = payload["rejectedCandidates"][0]["precheck"]["findings"][0]
+        assert rejected["url"].startswith("https://news.example.com/") and rejected["severity"] == "high"
+        assert db.query(PickCheck).filter(PickCheck.match_id == fms[0].match_id).count() == 1
+        db.rollback()
+
+
+def test_old_injury_in_fresh_report_does_not_veto() -> None:
+    now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+    daily = finding(published="2026-12-04", first_reported="2026-11-10").model_dump()
+    assert decide([daily], [], now)[0] == "keep"
+
+
+def test_doubtful_and_balanced_losses_do_not_veto() -> None:
+    now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+    doubtful = finding(status="doubtful").model_dump()
+    out = finding(status="out").model_dump()
+    rival_out = finding(team="away", status="out", impact="for").model_dump()
+    assert decide([doubtful], [], now)[0] == "keep"
+    assert decide([out], [], now)[0] == "veto"
+    assert decide([out, rival_out], [], now)[0] == "keep"  # обе команды потеряли лидера

@@ -89,6 +89,11 @@ class Settings(BaseSettings):
     ai_max_output_tokens: int = 4000
     # Защита бюджета: не больше стольких вызовов модели в сутки (UTC)
     ai_daily_call_limit: int = 80
+    # Проверка кандидатов экспресса: ИИ ищет в интернете травмы, дисквалификации, ротацию (только снимает события)
+    ai_precheck_enabled: bool = True
+    ai_precheck_max_per_build: int = 8
+    ai_precheck_ttl_hours: int = 6
+    ai_precheck_search_context: str = "low"  # low | medium | high — объём страниц для поиска (влияет на цену)
 
     # SerpApi (Google Sports API + Google Search API). Бесплатный тариф — 250 поисков в месяц.
     serpapi_key: str = ""

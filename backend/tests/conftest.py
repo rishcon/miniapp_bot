@@ -22,6 +22,11 @@ os.environ.update(
         "FLASHSCORE_USAGE_PERMISSION": "",
         "FOOTBALL_API_SPORTS_ENABLED": "false",
         "FOOTBALL_SERPAPI_ENABLED": "false",
+        # никаких реальных платных вызовов из тестов: ключи из backend/.env не используются
+        "OPENAI_API_KEY": "",
+        "SERPAPI_KEY": "",
+        "TENNIS_API_KEY": "",
+        "API_SPORTS_KEY": "",
         "MEDIA_DIR": (_TMP / "media").as_posix(),
     }
 )

@@ -36,6 +36,7 @@ from app.models import (
     utcnow,
 )
 from app.providers.api_sports_odds import PERIOD_LABELS
+from app.services.pick_check import leg_precheck
 from app.services.odds import MarketView, Quote, consensus, is_preferred, latest_quotes, source_label
 
 METHOD = "market-v1"
@@ -209,8 +210,9 @@ LIMITATIONS = [
     "Официальный состав проверяется только в футболе (Flashscore) за 30 минут до начала; в хоккее, баскетболе и "
     "волейболе источника составов нет. Отсутствующие игроки — Flashscore (футбол) и новости; форма и отдых — "
     "по накопленным матчам; таблица — официальная или расчётная с пометкой.",
-    "Отбор основан только на коэффициентах букмекеров (market-v1): новости и погода показываются и объясняются, "
-    "но на выбор исхода не влияют; собственная модель не применялась.",
+    "Отбор основан на коэффициентах букмекеров (market-v1). Перед сборкой ИИ ищет в интернете травмы, дисквалификации "
+    "и ротацию, а правила проверяют отдых и погоду: проверка может только снять событие, но не выбирает исход. "
+    "Собственная модель не применялась.",
     "Расчётная вероятность не указывается до проверки модели на исторических данных.",
 ]
 
@@ -346,6 +348,7 @@ def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], repo
         "odds": leg["odds"], "calculatedProbabilityPct": None, "status": leg["status"], "isChanged": leg.get("isChanged", False),
         "generatedAt": _iso(generated_at), "recheckScheduledAt": None, "reasoning": leg_reasoning(leg),
         "limitations": " ".join(LIMITATIONS), "changeHistory": history, "changeReason": leg.get("changeReason"),
+        "precheck": leg.get("precheck"),
     }
     payload["predictionStatus"] = leg["status"]
     payload["analyticsAvailable"] = True
@@ -353,7 +356,48 @@ def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], repo
     match.payload = payload
 
 
-def build_expresses(db: Session, settings: Settings, local_date: str, now: datetime | None = None) -> list[ExpressReport]:
+def precheck_candidates(db: Session, settings: Settings, candidates: list[Candidate], slots: int, now: datetime,
+                        client: Any = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Проверяет события лучших комбинаций; снятое событие удаляется из пула, комбинации пересобираются.
+    Список candidates изменяется на месте. Возвращает (проверки по matchId, снятые события)."""
+    from app.services.pick_check import check_candidate, leg_precheck
+
+    checks: dict[str, Any] = {}
+    rejected: list[dict[str, Any]] = []
+    if not settings.ai_precheck_enabled or slots <= 0:
+        return checks, rejected
+    ai_left = settings.ai_precheck_max_per_build
+    while True:
+        pending = [c for combo in choose_expresses(candidates, settings)[:slots] for c in combo if c.match.id not in checks]
+        if not pending:
+            return checks, rejected
+        for c in pending:
+            p = c.match.payload
+            outcome = outcome_text(c.quote.market, c.quote.period, c.quote.side, c.quote.line,
+                                   p["participantA"], p["participantB"], c.match.sport)
+            row = check_candidate(db, settings, c.match, c.quote, f"{outcome} ({PERIOD_LABELS.get(c.quote.period, '')})",
+                                  use_ai=ai_left > 0, client=client, now=now)
+            if row.input_tokens:
+                ai_left -= 1
+            checks[c.match.id] = row
+            if row.verdict == "veto":
+                candidates.remove(c)
+                rejected.append({"matchId": c.match.id, "participantA": p["participantA"], "participantB": p["participantB"],
+                                 "outcomeText": outcome, "odds": float(c.odds), "reasons": row.reasons,
+                                 "precheck": leg_precheck(row)})
+
+
+def precheck_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
+    ai = sum(1 for leg in legs if (leg.get("precheck") or {}).get("aiUsed"))
+    note = (f"Проверено событий: {len(legs) + len(rejected)}, снято: {len(rejected)}. "
+            f"ИИ искал сведения в интернете для {ai + sum(1 for r in rejected if r['precheck']['aiUsed'])} из них; "
+            "факты принимаются только со ссылкой на открытую страницу.")
+    return {"id": "st-precheck", "title": "Проверка новостей, составов, отдыха и погоды", "completedAt": _iso(now),
+            "status": "completed", "note": note}
+
+
+def build_expresses(db: Session, settings: Settings, local_date: str, now: datetime | None = None,
+                    client: Any = None) -> list[ExpressReport]:
     """Собирает недостающие экспрессы на дату по уже загруженным коэффициентам."""
     now = now or utcnow()
     tz = ZoneInfo(settings.timezone_default)
@@ -369,12 +413,16 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         if _utc(m.start_time) >= earliest and m.id not in used
     ]
     candidates = [c for m in matches if (c := best_candidate(m, latest_quotes(db, m.id), settings))]
+    checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client)
     combos = choose_expresses(candidates, settings)[:slots]
 
     created = []
     for index, combo in enumerate(combos, start=len(existing) + 1):
         comps = {c.id: c for c in db.scalars(select(Competition).where(Competition.id.in_([x.match.competition_id for x in combo])))}
         legs = [leg_payload(c, comps[c.match.competition_id], "preliminary") for c in combo]
+        for c, leg in zip(combo, legs):
+            if c.match.id in checks:
+                leg["precheck"] = leg_precheck(checks[c.match.id])
         report_id = f"exp-{local_date}-{index}"
         report = ExpressReport(id=report_id, date=local_date, title=f"Экспресс №{index}", is_demo=False)
         db.add(report)
@@ -383,6 +431,9 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
             [{"id": f"{report_id}-v1", "changedAt": _iso(now), "title": "Сформирован предварительный экспресс",
               "reason": METHOD_NOTE, "newValue": f"Общий кэф {float(total_odds(combo)):.2f} · Предварительный"}],
         )
+        if checks:
+            payload["verificationStages"].insert(1, precheck_stage(legs, rejected, now))
+            payload["rejectedCandidates"] = rejected
         save_version(db, report, payload, now, None)
         for c, leg in zip(combo, legs):
             update_match_prediction(db, c.match, leg, "preliminary", now)

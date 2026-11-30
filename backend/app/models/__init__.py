@@ -415,6 +415,30 @@ class NewsExtraction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+class PickCheck(Base):
+    """Проверка кандидата экспресса перед сборкой: поиск ИИ в интернете (травмы, дисквалификации, ротация,
+    тренер) и правила по нашим данным (отдых, погода). Может только снять событие, но не добавить.
+    Факты ИИ принимаются, только если ссылка есть среди страниц, которые модель действительно открыла."""
+
+    __tablename__ = "pick_checks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    match_id: Mapped[str] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"), index=True)
+    selection_key: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(20))  # ok | partial (без ИИ) | error
+    verdict: Mapped[str] = mapped_column(String(10))  # keep | veto
+    reasons: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    findings: Mapped[list[Any]] = mapped_column(JSON, default=list)  # принятые факты ИИ
+    dropped: Mapped[list[Any]] = mapped_column(JSON, default=list)  # отброшенные (без источника, устаревшие)
+    flags: Mapped[list[Any]] = mapped_column(JSON, default=list)  # правила по нашим данным
+    sources: Mapped[list[Any]] = mapped_column(JSON, default=list)  # страницы, открытые при поиске
+    model: Mapped[str | None] = mapped_column(String(80))
+    problems: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class AiExplanation(Base):
     """Объяснение версии отчёта, написанное языковой моделью по фактам.
 

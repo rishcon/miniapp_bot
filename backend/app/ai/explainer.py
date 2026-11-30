@@ -236,7 +236,7 @@ def validate(output: ExpressExplanation, facts: dict[str, Any]) -> list[str]:
 
 
 def calls_today(db: Session) -> int:
-    """Все вызовы модели за сутки UTC: объяснения, новости, варианты названий команд.
+    """Все вызовы модели за сутки UTC: объяснения, новости, варианты названий команд, проверки кандидатов.
     Переиспользованные результаты (0 токенов) не считаются."""
     from app.models import NewsExtraction, TeamAlias
 
@@ -254,7 +254,13 @@ def calls_today(db: Session) -> int:
         select(func.count()).select_from(TeamAlias)
         .where(TeamAlias.created_at >= start, TeamAlias.source.like("openai:%"))
     ) or 0
-    return explanations + news + aliases
+    from app.models import PickCheck
+
+    checks = db.scalar(
+        select(func.count()).select_from(PickCheck)
+        .where(PickCheck.created_at >= start, func.coalesce(PickCheck.input_tokens, 0) > 0)
+    ) or 0
+    return explanations + news + aliases + checks
 
 
 def make_client(settings: Settings):  # noqa: ANN201

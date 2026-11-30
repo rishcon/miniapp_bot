@@ -7,10 +7,12 @@ import {
   IoChevronForward,
   IoDocumentTextOutline,
   IoLinkOutline,
+  IoNewspaperOutline,
   IoOpenOutline,
   IoTimeOutline,
 } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
+import { PrecheckDetails, precheckSummaryLine } from './PrecheckBlock';
 import { triggerHaptic } from '../services/telegram';
 import { ExpressPrediction, UserSettings } from '../types/analytics';
 import {
@@ -103,6 +105,7 @@ export function ExpressDetailPage({
 }: ExpressDetailPageProps) {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     conclusion: true,
+    precheck: true,
     stages: true,
     changes: express.changeHistory.length > 0,
     limitations: false,
@@ -292,6 +295,11 @@ export function ExpressDetailPage({
 
                   <PredictionStatusLabel status={leg.status} isChanged={leg.isChanged} />
                   <OddsSourceNote quote={leg.oddsQuote} timezone={settings.timezone} />
+                  {leg.precheck && (
+                    <p className="text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93]">
+                      {precheckSummaryLine(leg.precheck)}
+                    </p>
+                  )}
                 </div>
 
                 <IoChevronForward
@@ -353,6 +361,52 @@ export function ExpressDetailPage({
               </p>
             )}
           </ExpandableSection>
+
+          {(express.legs.some((l) => l.precheck) || (express.rejectedCandidates ?? []).length > 0) && (
+            <ExpandableSection
+              id="precheck"
+              title="Новости, составы, отдых и погода"
+              icon={<IoNewspaperOutline className="w-[18px] h-[18px]" aria-hidden="true" />}
+              isOpen={openSections.precheck}
+              onToggle={toggleSection}
+            >
+              <div className="space-y-4">
+                <p className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
+                  Перед сборкой ИИ ищет в интернете травмы, дисквалификации, ротацию и смену тренера, а правила
+                  проверяют отдых и погоду. Проверка может только снять событие — исход выбирают коэффициенты.
+                  Факт принимается, только если ссылка ведёт на страницу, которую ИИ действительно открыл.
+                </p>
+                {express.legs
+                  .filter((leg) => leg.precheck)
+                  .map((leg) => (
+                    <div key={leg.id} className="space-y-1.5">
+                      <p className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
+                        {leg.participantA} — {leg.participantB}: {leg.outcomeText}
+                      </p>
+                      <PrecheckDetails
+                        precheck={leg.precheck!}
+                        teams={{ home: leg.participantA, away: leg.participantB }}
+                      />
+                    </div>
+                  ))}
+                {(express.rejectedCandidates ?? []).length > 0 && (
+                  <div className="space-y-3 pt-1">
+                    <p className="text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">
+                      Снятые события
+                    </p>
+                    {express.rejectedCandidates!.map((r) => (
+                      <div key={r.matchId} className="space-y-1.5">
+                        <p className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
+                          {r.participantA} — {r.participantB}: {r.outcomeText} ({r.odds.toFixed(2)})
+                        </p>
+                        <PrecheckDetails precheck={r.precheck} teams={{ home: r.participantA, away: r.participantB }} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </ExpandableSection>
+          )}
 
           <ExpandableSection
             id="stages"

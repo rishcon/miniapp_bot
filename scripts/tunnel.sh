@@ -25,6 +25,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 cd "$ROOT/backend"
+# Схема БД — до запуска сервисов (новый код может ждать новых таблиц)
+.venv/Scripts/alembic upgrade head >/dev/null || { echo "Не удалось применить миграции БД"; exit 1; }
 ENV="${TUNNEL_ENV:-prod}" PYTHONIOENCODING=utf-8 .venv/Scripts/python -m uvicorn app.main:app \
   --host 127.0.0.1 --port "$PORT" --proxy-headers >"$LOG_DIR/api.log" 2>&1 &
 API_PID=$!
