@@ -107,6 +107,9 @@ class Settings(BaseSettings):
     serpapi_ttl_players_hours: int = 72
     serpapi_ttl_news_hours: int = 12
 
+    # Открыть приложение в обычном браузере без Telegram (любой, у кого есть ссылка). По ТЗ — false.
+    public_access: bool = False
+
     # --- Источники футбольных данных ---
     # Футбол: единственный источник статистики — Flashscore. Старые поставщики сохранены для отката
     # (FOOTBALL_PROVIDER=api-sports и FOOTBALL_API_SPORTS_ENABLED=true / FOOTBALL_SERPAPI_ENABLED=true).
@@ -163,6 +166,11 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [v.strip() for v in value.split(",") if v.strip()]
         return value
+
+    @property
+    def public_access_user_id(self) -> int | None:
+        """Публичный доступ без Telegram (PUBLIC_ACCESS=true): вход от имени первого разрешённого аккаунта."""
+        return self.allowed_telegram_ids[0] if self.public_access and self.allowed_telegram_ids else None
 
     @property
     def flashscore_network_allowed(self) -> bool:

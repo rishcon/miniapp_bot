@@ -189,6 +189,17 @@ class SportiqApiService {
       return;
     }
     if (!initData) {
+      // Вне Telegram: сервер пускает, только если владелец включил публичный доступ (PUBLIC_ACCESS)
+      try {
+        this.session = await this.requestJson<TelegramSession>(
+          '/api/v1/auth/public',
+          { method: 'POST' },
+          { auth: false },
+        );
+        return;
+      } catch (e) {
+        if (!(e instanceof ApiServiceError) || e.code !== 'not_found') throw e;
+      }
       throw new ApiServiceError(
         'unauthorized',
         'Откройте приложение через Telegram-бота.',

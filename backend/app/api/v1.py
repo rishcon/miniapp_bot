@@ -125,6 +125,15 @@ def auth_telegram(body: TelegramAuthRequest, db: DbDep, settings: SettingsDep) -
     return _login(db, settings, tg_user)
 
 
+@router.post("/auth/public", response_model=SessionResponse, dependencies=[Depends(auth_rate_limit)])
+def auth_public(db: DbDep, settings: SettingsDep) -> SessionResponse:
+    """Вход без Telegram, если владелец включил PUBLIC_ACCESS=true (иначе 404). Сессия — от имени владельца."""
+    uid = settings.public_access_user_id
+    if uid is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, "not_found", "Не найдено")
+    return _login(db, settings, TelegramUser(id=uid, first_name="browser"))
+
+
 @router.post("/auth/dev", response_model=SessionResponse, include_in_schema=False)
 def auth_dev(db: DbDep, settings: SettingsDep) -> SessionResponse:
     """Вход без Telegram для локальной разработки. Существует только при ENV=dev и DEV_AUTH_USER_ID."""

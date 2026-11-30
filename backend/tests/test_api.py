@@ -159,3 +159,21 @@ def test_demo_data_hidden_in_prod(client: TestClient, auth_headers: dict[str, st
         assert client.get("/api/v1/history/events", headers=auth_headers).json()["items"] == []
     finally:
         app.dependency_overrides.clear()
+
+
+def test_public_access_is_off_by_default_and_opt_in(client: TestClient) -> None:
+    base = get_settings()
+    assert Settings.model_fields["public_access"].default is False
+    app.dependency_overrides[get_settings] = lambda: Settings(**{**base.model_dump(), "public_access": False})
+    try:
+        assert client.post("/api/v1/auth/public").status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+    app.dependency_overrides[get_settings] = lambda: Settings(**{**base.model_dump(), "public_access": True})
+    try:
+        res = client.post("/api/v1/auth/public")
+        assert res.status_code == 200
+        token = res.json()["token"]
+        assert client.get("/api/v1/catalog", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    finally:
+        app.dependency_overrides.clear()
