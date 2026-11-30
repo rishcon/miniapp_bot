@@ -26,7 +26,7 @@ from app.models import Competition, HeadToHeadCache, Match, OddsSnapshot, utcnow
 from app.providers.api_sports import ApiSportsClient
 from app.providers.base import ProviderError
 from app.providers.open_meteo import OpenMeteoClient
-from app.services.odds import latest_quotes
+from app.services.odds import is_preferred, latest_quotes, source_label
 from app.services.weather import WEATHER_SPORTS, _country_filter, express_match_ids, locate
 
 logger = logging.getLogger("sportiq.context")
@@ -71,8 +71,11 @@ def odds_history(db: Session, match: Match, bookmaker: str = "1xBet") -> dict[st
         for leg in report.versions[-1].payload["legs"]:
             if leg["matchId"] == match.id:
                 selection = leg["selection"]
-    snaps = list(db.scalars(select(OddsSnapshot).where(OddsSnapshot.match_id == match.id, OddsSnapshot.bookmaker == bookmaker)
-                            .order_by(OddsSnapshot.fetched_at, OddsSnapshot.id)))
+    snaps = [s for s in db.scalars(select(OddsSnapshot).where(OddsSnapshot.match_id == match.id)
+                                   .order_by(OddsSnapshot.fetched_at, OddsSnapshot.id)) if is_preferred(s.bookmaker, [bookmaker])]
+    if snaps:  # «1xBet» (API-Sports) и «1xBet.kz» (Flashscore) — разные книги: берём ту, что получена последней
+        bookmaker = snaps[-1].bookmaker
+        snaps = [s for s in snaps if s.bookmaker == bookmaker]
     if not snaps:
         return {"available": False, "timeline": [], "movementSummary": "Коэффициенты по матчу не запрашивались."}
 
@@ -90,8 +93,8 @@ def odds_history(db: Session, match: Match, bookmaker: str = "1xBet") -> dict[st
     first = chosen[0]
     label = outcome_text(first.market, first.period, first.side, Decimal(first.line) if first.line is not None else None,
                          p["participantA"], p["participantB"], match.sport)
-    timeline = [{"recordedAt": _iso(s.fetched_at), "outcomeLabel": label, "odds": float(s.value), "source": "API-Sports",
-                 "bookmaker": s.bookmaker} for s in chosen]
+    timeline = [{"recordedAt": _iso(s.fetched_at), "outcomeLabel": label, "odds": float(s.value),
+                 "source": source_label(s.provider), "bookmaker": s.bookmaker} for s in chosen]
     current = next((q for q in latest_quotes(db, match.id) if q.bookmaker == bookmaker and q.market == first.market
                     and q.period == first.period and q.side == first.side
                     and ((q.line is None and first.line is None) or (q.line is not None and first.line is not None and q.line == Decimal(first.line)))), None)
@@ -105,7 +108,8 @@ def odds_history(db: Session, match: Match, bookmaker: str = "1xBet") -> dict[st
         change = (cur - opening) / opening * 100
         summary = f"{label}: {opening:.2f} → {cur:.2f} ({change:+.1f}%)."
     return {"available": True, "openingOdds": opening, "currentOdds": cur, "movementSummary": summary,
-            "timeline": timeline, "source": f"{bookmaker} через API-Sports; точки — моменты получения, когда значение менялось"}
+            "timeline": timeline,
+            "source": f"{bookmaker} через {source_label(chosen[-1].provider)}; точки — моменты получения, когда значение менялось"}
 
 
 # --- травмы ------------------------------------------------------------------------

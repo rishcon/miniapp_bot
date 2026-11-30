@@ -23,7 +23,7 @@ from app.providers.api_sports import ApiSportsClient
 from app.providers.base import ProviderError, QuotaExceeded
 from app.services import notifications
 from app.services.express import _iso, _utc, express_payload, save_version, total_odds, update_match_prediction
-from app.services.odds import fetch_match_odds, latest_quotes
+from app.services.odds import fetch_match_odds, latest_quotes, source_label
 
 logger = logging.getLogger("sportiq.lifecycle")
 
@@ -62,29 +62,9 @@ def _recheck_leg(db: Session, client: ApiSportsClient, match: Match, leg: dict[s
         leg["recheckAttempts"] = leg.get("recheckAttempts", 0) + 1
         leg["status"] = "awaiting_recheck"
         return leg, f"Проверка не выполнена: {run.error or run.status}"
-
-    sel = leg["selection"]
-    line = Decimal(sel["line"]) if sel["line"] is not None else None
-    quote = next(
-        (q for q in latest_quotes(db, match.id)
-         if q.bookmaker == sel["bookmaker"] and q.market == sel["market"] and q.period == sel["period"]
-         and q.side == sel["side"] and q.line == line),
-        None,
-    )
-    leg["recheckedAt"] = _iso(now)
-    if quote is None:
-        leg["status"], leg["isChanged"] = "cancelled", True
-        leg["changeReason"] = "Котировка снята букмекером к моменту проверки"
+    leg, notes = _check_quote(db, match, leg, settings, now)
+    if leg["status"] == "cancelled":
         return leg, leg["changeReason"]
-
-    notes = []
-    old, new = Decimal(str(leg["odds"])), quote.value
-    if old and abs(new - old) / old > Decimal(str(settings.odds_change_threshold)):
-        leg["isChanged"] = True
-        leg["changeReason"] = f"Коэффициент изменился: {old:.2f} → {new:.2f}"
-        notes.append(leg["changeReason"])
-    leg["odds"] = float(new)
-    leg["oddsQuote"] = {**leg["oddsQuote"], "fetchedAt": _iso(_utc(quote.fetched_at))}
 
     if match.sport == "football":
         try:
@@ -102,6 +82,66 @@ def _recheck_leg(db: Session, client: ApiSportsClient, match: Match, leg: dict[s
     else:
         leg["status"] = "preliminary"
         notes.append("Составы для этого вида спорта недоступны у источника — подтверждения состава нет.")
+    return leg, " ".join(notes) or "Коэффициент без существенных изменений."
+
+
+def _check_quote(db: Session, match: Match, leg: dict[str, Any], settings: Settings, now: datetime,
+                 fresh_since: datetime | None = None) -> tuple[dict[str, Any], list[str]]:
+    """Сверяет котировку события с последним ответом источника: снята → отмена, сдвиг > порога → «изменён».
+    fresh_since — котировки, полученные раньше, считаются не подтверждёнными сейчас (источник их не вернул)."""
+    sel = leg["selection"]
+    line = Decimal(sel["line"]) if sel["line"] is not None else None
+    quote = next(
+        (q for q in latest_quotes(db, match.id)
+         if q.bookmaker == sel["bookmaker"] and q.market == sel["market"] and q.period == sel["period"]
+         and q.side == sel["side"] and q.line == line),
+        None,
+    )
+    if quote is not None and fresh_since is not None and _utc(quote.fetched_at) < fresh_since:
+        quote = None
+    leg["recheckedAt"] = _iso(now)
+    if quote is None:
+        leg["status"], leg["isChanged"] = "cancelled", True
+        leg["changeReason"] = "Котировка снята букмекером к моменту проверки"
+        return leg, [leg["changeReason"]]
+
+    notes = []
+    old, new = Decimal(str(leg["odds"])), quote.value
+    if old and abs(new - old) / old > Decimal(str(settings.odds_change_threshold)):
+        leg["isChanged"] = True
+        leg["changeReason"] = f"Коэффициент изменился: {old:.2f} → {new:.2f}"
+        notes.append(leg["changeReason"])
+    leg["odds"] = float(new)
+    leg["oddsQuote"] = {**leg["oddsQuote"], "fetchedAt": _iso(_utc(quote.fetched_at))}
+    return leg, notes
+
+
+def _recheck_leg_flashscore(db: Session, match: Match, leg: dict[str, Any], settings: Settings, now: datetime) -> tuple[dict[str, Any], str]:
+    """Футбол из Flashscore: актуальные коэффициенты и официальный состав (2 запроса)."""
+    from app.services import flashscore_sync as fs
+    from app.services.flashscore_network import fetch_match_parts
+
+    leg = copy.deepcopy(leg)
+    fm = fs.linked_fm(db, match)
+    run = fetch_match_parts(db, settings, fm, ("lineups", "odds"), kind="recheck", interval_sec=1.0, now=now) if fm else None
+    if run is None or run.status != "ok":
+        leg["recheckAttempts"] = leg.get("recheckAttempts", 0) + 1
+        leg["status"] = "awaiting_recheck"
+        reason = "матч не связан с Flashscore" if run is None else (run.error or run.status)
+        return leg, f"Проверка не выполнена: {reason}"
+    match = db.get(Match, match.id)
+    leg, notes = _check_quote(db, match, leg, settings, now, fresh_since=now - timedelta(minutes=10))
+    if leg["status"] == "cancelled":
+        return leg, leg["changeReason"]
+    lineups = fs.latest_lineups(db, db.get(type(fm), fm.id))
+    official = [lineups.get(side) for side in ("home", "away")]
+    if all(r is not None and r.status == "confirmed" and r.known_before_kickoff for r in official):
+        leg["status"] = "confirmed"
+        leg["lineupConfirmedAt"] = _iso(max(_utc(r.fetched_at) for r in official))
+        notes.append("Официальные составы опубликованы (Flashscore).")
+    else:
+        leg["status"] = "preliminary"
+        notes.append("Официальный состав к моменту проверки не опубликован — подтверждения нет.")
     return leg, " ".join(notes) or "Коэффициент без существенных изменений."
 
 
@@ -138,9 +178,14 @@ def run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Set
                 continue
             client = clients.get(leg["sport"])
             match = db.get(Match, leg["matchId"])
-            if client is None or match is None:
+            if match is None:
                 continue
-            new_leg, note = _recheck_leg(db, client, match, leg, settings, now)
+            if client is None and leg["sport"] == "football" and settings.flashscore_network_allowed:
+                new_leg, note = _recheck_leg_flashscore(db, match, leg, settings, now)
+            elif client is None:
+                continue
+            else:
+                new_leg, note = _recheck_leg(db, client, match, leg, settings, now)
             payload["legs"][i] = new_leg
             for stage in payload["verificationStages"]:
                 if stage["id"] == f"st-recheck-{leg['matchId']}":
@@ -280,7 +325,8 @@ def settle(db: Session, settings: Settings) -> int:
             row = db.get(HistoryEvent, event_id)
             if row is None or (row.status == "pending" and status != "pending"):
                 data = {**item, "id": event_id, "date": report.date, "outcomeType": leg["outcomeType"],
-                        "gamePeriod": leg["gamePeriod"], "isDemo": False, "resultSource": "API-Sports"}
+                        "gamePeriod": leg["gamePeriod"], "isDemo": False,
+                        "resultSource": source_label((match.payload.get("provider") or {}).get("name") or "api-sports")}
                 if row is None:
                     db.add(HistoryEvent(id=event_id, date=report.date, sport=leg["sport"], status=status, is_demo=False, payload=data))
                 else:

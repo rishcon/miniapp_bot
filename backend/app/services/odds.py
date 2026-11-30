@@ -35,9 +35,22 @@ class Quote:
     fetched_at: datetime
     source_updated_at: datetime | None
     provider_label: str
+    provider: str = PROVIDER
 
 
-def store_odds(db: Session, match_id: str, odds: list[NormalizedOdd], fetched_at: datetime) -> int:
+SOURCE_LABELS = {"api-sports": "API-Sports", "flashscore": "Flashscore"}
+
+
+def source_label(provider: str) -> str:
+    return SOURCE_LABELS.get(provider, provider)
+
+
+def is_preferred(bookmaker: str, preferred: list[str]) -> bool:
+    """«1xBet.kz» (Flashscore) — региональная версия 1xBet из настройки ODDS_BOOKMAKERS."""
+    return bookmaker in preferred or bookmaker.split(".")[0] in preferred
+
+
+def store_odds(db: Session, match_id: str, odds: list[NormalizedOdd], fetched_at: datetime, provider: str = PROVIDER) -> int:
     """Новая строка только если значение изменилось относительно последнего снимка."""
     latest: dict[tuple[str, str, str], Decimal] = {}
     for snap in db.scalars(select(OddsSnapshot).where(OddsSnapshot.match_id == match_id).order_by(OddsSnapshot.id)):
@@ -49,7 +62,7 @@ def store_odds(db: Session, match_id: str, odds: list[NormalizedOdd], fetched_at
         if latest.get(key) == o.value:
             continue
         db.add(OddsSnapshot(
-            match_id=match_id, provider=PROVIDER, bookmaker=bookmaker, market=o.market, period=o.period,
+            match_id=match_id, provider=provider, bookmaker=bookmaker, market=o.market, period=o.period,
             side=o.side, line=o.line, value=o.value, provider_bet_id=o.provider_bet_id,
             provider_label=o.provider_label, source_updated_at=o.source_updated_at, fetched_at=fetched_at,
         ))
@@ -107,6 +120,7 @@ def latest_quotes(db: Session, match_id: str) -> list[Quote]:
     """Актуальные котировки из последнего успешного получения.
     Котировки, которых не было в последнем ответе, считаются снятыми с линии."""
     from app.providers.api_sports_odds import MARKETS
+    from app.services.flashscore_odds import PROVIDER as FS, is_selectable
 
     run = _last_ok_run(db, match_id)
     match = db.get(Match, match_id)
@@ -120,13 +134,17 @@ def latest_quotes(db: Session, match_id: str) -> list[Quote]:
     for key, snap in latest.items():
         if key not in present:
             continue
-        definition = MARKETS.get(match.sport, {}).get(snap.provider_bet_id)
+        if snap.provider == FS:
+            selectable = is_selectable(snap.provider_bet_id)
+        else:
+            definition = MARKETS.get(match.sport, {}).get(snap.provider_bet_id)
+            selectable = definition.selectable if definition else False
         result.append(Quote(
             bookmaker=snap.bookmaker, market=snap.market, period=snap.period, side=snap.side,
             line=Decimal(snap.line) if snap.line is not None else None, value=Decimal(snap.value),
-            selectable=definition.selectable if definition else False,
+            selectable=selectable,
             fetched_at=run.finished_at or snap.fetched_at, source_updated_at=snap.source_updated_at,
-            provider_label=snap.provider_label,
+            provider_label=snap.provider_label, provider=snap.provider,
         ))
     return result
 

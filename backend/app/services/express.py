@@ -36,7 +36,7 @@ from app.models import (
     utcnow,
 )
 from app.providers.api_sports_odds import PERIOD_LABELS
-from app.services.odds import MarketView, Quote, consensus, latest_quotes
+from app.services.odds import MarketView, Quote, consensus, is_preferred, latest_quotes, source_label
 
 METHOD = "market-v1"
 METHOD_NOTE = (
@@ -105,7 +105,7 @@ class Candidate:
 def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Candidate | None:
     """Лучший допустимый исход матча у предпочтительного букмекера."""
     views = consensus(quotes)
-    preferred = [q for q in quotes if q.bookmaker in settings.odds_bookmakers and q.selectable]
+    preferred = [q for q in quotes if is_preferred(q.bookmaker, settings.odds_bookmakers) and q.selectable]
     best: Candidate | None = None
     for q in preferred:
         if not (settings.express_leg_min_odds <= float(q.value) <= settings.express_leg_max_odds):
@@ -177,7 +177,8 @@ def leg_payload(c: Candidate, competition: Competition, status: str, is_changed:
         "outcomeType": OUTCOME_TYPE[c.quote.market],
         "gamePeriod": PERIOD_LABELS.get(c.quote.period, c.quote.period),
         "odds": float(c.odds),
-        "oddsQuote": {"bookmaker": c.quote.bookmaker, "source": "API-Sports", "fetchedAt": _iso(_utc(c.quote.fetched_at))},
+        "oddsQuote": {"bookmaker": c.quote.bookmaker, "source": source_label(c.quote.provider),
+                      "fetchedAt": _iso(_utc(c.quote.fetched_at))},
         "calculatedProbabilityPct": None,
         "status": status,
         "isChanged": is_changed,
@@ -205,9 +206,9 @@ def leg_reasoning(leg: dict[str, Any]) -> str:
 
 
 LIMITATIONS = [
-    "Травмы — от API-Sports (только футбол) и из новостей; официальный состав проверяется только в футболе "
-    "за 30 минут до начала. Форма и отдых — по матчам турниров каталога, накопленным с 28.11.2026; "
-    "турнирная таблица текущего сезона недоступна на бесплатном тарифе.",
+    "Официальный состав проверяется только в футболе (Flashscore) за 30 минут до начала; в хоккее, баскетболе и "
+    "волейболе источника составов нет. Отсутствующие игроки — Flashscore (футбол) и новости; форма и отдых — "
+    "по накопленным матчам; таблица — официальная или расчётная с пометкой.",
     "Отбор основан только на коэффициентах букмекеров (market-v1): новости и погода показываются и объясняются, "
     "но на выбор исхода не влияют; собственная модель не применялась.",
     "Расчётная вероятность не указывается до проверки модели на исторических данных.",
@@ -232,7 +233,9 @@ def express_payload(
     recheck = min(
         datetime.fromisoformat(s.replace("Z", "+00:00")) for s in starts
     ) - timedelta(minutes=30)
-    sources = sorted({(leg["oddsQuote"]["bookmaker"]) for leg in legs})
+    sources = sorted({(leg["oddsQuote"]["bookmaker"], leg["oddsQuote"].get("source") or "API-Sports") for leg in legs})
+    providers = sorted({src for _, src in sources})
+    urls = {"API-Sports": "https://api-sports.io", "Flashscore": "https://www.flashscorekz.com/"}
     return {
         "id": report_id,
         "title": title,
@@ -250,11 +253,11 @@ def express_payload(
         ) + " " + METHOD_NOTE,
         "verificationStages": stages,
         "sources": [
-            {"id": "src-api-sports", "name": "API-Sports", "category": "Расписание, счёт, коэффициенты",
-             "url": "https://api-sports.io", "updatedAt": _iso(generated_at), "reliability": "medium"},
+            {"id": f"src-{p.lower()}", "name": p, "category": "Расписание, счёт, коэффициенты",
+             "url": urls.get(p, ""), "updatedAt": _iso(generated_at), "reliability": "medium"} for p in providers
         ] + [
-            {"id": f"src-bk-{b}", "name": b, "category": "Коэффициенты", "url": "https://api-sports.io",
-             "updatedAt": _iso(generated_at), "reliability": "medium"} for b in sources
+            {"id": f"src-bk-{b}", "name": b, "category": f"Коэффициенты ({src})", "url": urls.get(src, ""),
+             "updatedAt": _iso(generated_at), "reliability": "medium"} for b, src in sources
         ],
         "limitations": LIMITATIONS + (extra_limitations or []),
         "changeHistory": change_history,
@@ -334,7 +337,8 @@ def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], repo
         "calculatedProbabilityPct": None,
         "verdict": leg["outcomeText"],
         "summary": leg_reasoning(leg),
-        "factors": [{"title": "Коэффициенты букмекеров", "explanation": leg_reasoning(leg), "source": "API-Sports"}],
+        "factors": [{"title": "Коэффициенты букмекеров", "explanation": leg_reasoning(leg),
+                     "source": leg["oddsQuote"].get("source") or "API-Sports"}],
         "risks": LIMITATIONS[:1],
     }
     payload["prediction"] = {

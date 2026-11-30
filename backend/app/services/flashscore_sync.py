@@ -613,8 +613,34 @@ def _dec(v: Any) -> float | None:
 
 
 def _import_odds(ctx: ImportContext, doc: Document) -> None:
+    from app.services.flashscore_odds import mirror_to_snapshots, presence_key
+
     fm, sides = _odds_match(ctx, doc)
-    _store_quotes(ctx, fm, fs_odds.parse_odds(doc.data or {}, sides), doc.fetched_at)
+    if not sides:
+        # Без сторон П1/П2 и форы неотличимы (все исходы 1X2 стали бы «ничьей») — ответ не сохраняем
+        ctx.inc("odds_no_sides")
+        return
+    quotes = fs_odds.parse_odds(doc.data or {}, sides)
+    _store_quotes(ctx, fm, quotes, doc.fetched_at)
+    # Состав последнего ответа: котировки, которых в нём нет, считаются снятыми с линии
+    fm.details = {**(fm.details or {}), "oddsLast": {
+        "fetchedAt": _utc(doc.fetched_at).isoformat(),
+        "keys": [presence_key(q.bookmaker_id, q.market, q.scope, q.selection, q.line) for q in quotes]}}
+    if not ctx.dry_run:
+        ctx.db.flush()
+        mirror_to_snapshots(ctx.db, fm)
+
+
+def _touch_odds(ctx: ImportContext, doc: Document) -> None:
+    from app.services.flashscore_odds import mirror_to_snapshots
+
+    fm = fm_by_external(ctx.db, doc.ref or "")
+    last = ((fm.details or {}).get("oddsLast") or {}) if fm else {}
+    if fm is None or not last:
+        return
+    fm.details = {**(fm.details or {}), "oddsLast": {**last, "fetchedAt": _utc(doc.fetched_at).isoformat()}}
+    ctx.db.flush()
+    mirror_to_snapshots(ctx.db, fm)
 
 
 def _import_odds_bookmaker(ctx: ImportContext, doc: Document) -> None:
@@ -857,6 +883,8 @@ def import_documents(db: Session, docs: list[Document], *, source_file: str | No
                 _remember_sides(ctx, doc)
             if doc.category == "player_stats_meta":
                 ctx.pms_catalog[doc.ref or ""] = fs_players.stat_catalog(doc.data or {})
+            if doc.category == "odds" and not dry_run:
+                _touch_odds(ctx, doc)  # котировки те же, но проверены сейчас — время получения обновляется
             continue
         sp = db.begin_nested()
         try:
@@ -1282,7 +1310,8 @@ def football_details(db: Session, match: Match, all_player_stats: bool = False) 
         "metrics": {"home": team_metrics(db, fm.home_team_id, kickoff, exclude_external=fm.external_id) if fm.home_team_id else None,
                     "away": team_metrics(db, fm.away_team_id, kickoff, exclude_external=fm.external_id) if fm.away_team_id else None},
         "limitations": [
-            ("Коэффициенты: только начальное и последнее значение — не полная история движения." if odds
+            ("Коэффициенты: начальное значение и значения на моменты получения SPORTIQ — между запросами движение не видно."
+             if odds
              else "Коэффициенты: недоступны (ресурс источника закрыт для автоматического получения)."),
             "Денежные объёмы ставок у источника отсутствуют.",
             ("" if not lineups else "Состав получен после начала матча — его известность до игры не подтверждена."
@@ -1367,7 +1396,7 @@ def football_facts(db: Session, match: Match, now: datetime | None = None) -> li
                 out.append({"kind": "lineup", "text": f"Стартовый состав {label} опубликован до начала, схема {row.formation}.",
                             "source": SOURCE_LABEL, "asOf": _utc(row.fetched_at).isoformat()})
     out.append({"kind": "fbLimits", "text": "Статистика архива Flashscore получена импортом сохранённых страниц и "
-                "может быть неполной; коэффициенты Flashscore — только начальное и последнее значение.",
+                "может быть неполной; коэффициенты Flashscore — начальное значение и моменты получения SPORTIQ.",
                 "source": SOURCE_LABEL, "asOf": None})
     return out
 

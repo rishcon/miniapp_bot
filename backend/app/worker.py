@@ -125,6 +125,45 @@ def fetch_candidate_odds(clients: dict[str, ApiSportsClient], settings: Settings
                 fetched += 1
                 if run.status == "skipped":  # квота в резерве — дальше не тратим
                     break
+    return fetched + fetch_football_odds(settings, local_date, now)
+
+
+FOOTBALL_ODDS_PER_BUILD = 40  # запросов Flashscore на одну сборку (один запрос — все рынки трёх букмекеров)
+
+
+def fetch_football_odds(settings: Settings, local_date: str, now: datetime) -> int:
+    """Футбол (Flashscore): свежие коэффициенты матчей дня, подходящих по времени, перед сборкой экспресса."""
+    if settings.api_sports_enabled_for("football") or not settings.flashscore_network_allowed:
+        return 0
+    from app.providers.flashscore.client import FlashscoreAccessNotPermitted
+    from app.services import flashscore_sync as fs
+    from app.services.flashscore_network import fetch_match_parts, make_client
+
+    earliest = now + timedelta(hours=settings.express_min_lead_hours)
+    fetched = 0
+    with SessionLocal() as db:
+        kinds = dict(db.execute(select(Competition.id, Competition.kind)).all())
+        matches = [m for m in db.scalars(select(Match).where(Match.date == local_date, Match.sport == "football",
+                                                             Match.is_demo.is_(False), Match.status == "upcoming"))
+                   if _utc(m.start_time) >= earliest]
+        matches.sort(key=lambda m: (_priority(m.competition_id, kinds.get(m.competition_id)), m.start_time))
+        try:
+            client = make_client(db, settings, max_requests=FOOTBALL_ODDS_PER_BUILD)
+        except FlashscoreAccessNotPermitted:
+            return 0
+        try:
+            for match in matches:
+                if is_fresh(last_fetch_time(db, match.id), now, timedelta(hours=3)):
+                    continue
+                fm = fs.linked_fm(db, match)
+                if fm is None:
+                    continue
+                run = fetch_match_parts(db, settings, fm, ("odds",), kind="odds", client=client, now=now)
+                fetched += 1
+                if run.status != "ok":  # лимит или отказ источника — дальше не запрашиваем
+                    break
+        finally:
+            client.close()
     return fetched
 
 

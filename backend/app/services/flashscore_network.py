@@ -48,6 +48,7 @@ UPCOMING_REFRESH = timedelta(hours=6)
 FAR_REFRESH = timedelta(hours=12)
 SEASONS_REFRESH = timedelta(days=1)
 DISCOVERY_REFRESH = timedelta(days=7)
+REGULAR_FINISH = "3"  # стадия Flashscore «Завершён» (без доп. времени и пенальти)
 DENIED_RETRY = {429: timedelta(hours=24)}  # 401/403 — без повторов до ручного сброса
 
 
@@ -95,12 +96,14 @@ def requests_today(db: Session, now: datetime | None = None) -> int:
         SyncRun.provider == PROVIDER, SyncRun.kind.like("flashscore_net%"), SyncRun.started_at >= start)) or 0)
 
 
-def make_client(db: Session, settings: Settings, max_requests: int | None = None, **kw: Any) -> FlashscoreClient:
+def make_client(db: Session, settings: Settings, max_requests: int | None = None, interval_sec: float | None = None,
+                **kw: Any) -> FlashscoreClient:
     left = max(0, settings.flashscore_daily_request_limit - requests_today(db))
     limit = min(max_requests if max_requests is not None else settings.flashscore_cycle_request_limit, left)
+    interval = settings.flashscore_request_interval_sec if interval_sec is None else interval_sec
     return FlashscoreClient(site_url=settings.flashscore_site_url, graphql_url=settings.flashscore_graphql_url,
                             project_id=settings.flashscore_project_id, permission=settings.flashscore_usage_permission,
-                            enabled=settings.flashscore_network_allowed, interval_sec=settings.flashscore_request_interval_sec,
+                            enabled=settings.flashscore_network_allowed, interval_sec=interval,
                             max_requests=limit, blocked=blocked_resources(db), geo_code=settings.flashscore_geo_code,
                             geo_subdivision=settings.flashscore_geo_subdivision,
                             max_media=settings.flashscore_media_per_cycle, **kw)
@@ -325,6 +328,87 @@ def sync_details(db: Session, client: FlashscoreClient, report: NetReport, now: 
         report.inc("match_details")
 
 
+# --- запросы по отдельным матчам (сборка, повторная проверка, кнопка «Обновить») -----------------
+
+
+ALL_MATCH_PARTS = ("predicted", "lineups", "missing", "form", "scorers", "odds", "summary_stats", "player_stats")
+
+
+def parts_for(fm: FootballMatch) -> tuple[str, ...]:
+    """Что имеет смысл запрашивать у матча в его текущем состоянии."""
+    if fm.status == "upcoming":
+        return ("predicted", "lineups", "missing", "form", "scorers", "odds")
+    if fm.status == "live":
+        return ("lineups", "summary_stats", "odds")
+    return ("lineups", "summary_stats", "player_stats", "odds")
+
+
+def fetch_match_parts(db: Session, settings: Settings, fm: FootballMatch, parts: tuple[str, ...], *, kind: str,
+                      client: FlashscoreClient | None = None, interval_sec: float | None = None,
+                      now: datetime | None = None) -> SyncRun:
+    """Запрашивает части одного матча, импортирует ответы, обновляет карточку и общие снимки коэффициентов.
+    Ошибки источника не бросаются наружу: результат — в журнале sync_runs (kind=flashscore_net_<kind>)."""
+    now = now or utcnow()
+    run = SyncRun(provider=PROVIDER, sport="football", kind=f"flashscore_net_{kind}",
+                  params={"matchId": fm.match_id, "eventId": fm.external_id, "parts": list(parts)})
+    db.add(run)
+    db.commit()
+    own = client is None
+    before = 0
+    try:
+        client = client or make_client(db, settings, max_requests=len(parts) + 2, interval_sec=interval_sec)
+        before = client.requests
+        docs = client.match_documents(fm.external_id, parts)
+        result = fs.import_documents(db, docs, source_file=None, kind="flashscore_net_import", refresh=False)
+        fresh = db.get(FootballMatch, fm.id)
+        fetched = dict((fresh.details or {}).get("netFetched") or {})
+        for p in parts:
+            fetched[p] = now.isoformat()
+        fresh.details = {**(fresh.details or {}), "netFetched": fetched}
+        run.status, run.items_received = "ok", len(docs)
+        run.details = {"counts": result.get("counts") or {}, "errors": (result.get("errors") or [])[:5]}
+    except FlashscoreAccessDenied as exc:
+        record_denied(db, exc, NetReport())
+        run.status, run.error = "error", str(exc)
+    except FlashscoreBudgetExhausted as exc:
+        run.status, run.error = "skipped", f"Лимит запросов Flashscore: {exc}"
+    except Exception as exc:  # noqa: BLE001 — сеть/разбор: фиксируем, не роняем вызывающий шаг
+        log.warning("Flashscore %s %s: %s", kind, fm.external_id, exc)
+        run.status, run.error = "error", str(exc)[:500]
+    finally:
+        if client is not None:
+            run.requests_made = client.requests - before
+            if own:
+                client.close()
+    run = db.get(SyncRun, run.id)
+    run.finished_at = utcnow()
+    db.commit()
+    if run.status == "ok" and fm.match_id:
+        from app.services.flashscore_odds import mirror_to_snapshots
+
+        mirror_to_snapshots(db, db.get(FootballMatch, fm.id))
+        refresh_card(db, db.get(FootballMatch, fm.id))
+        db.commit()
+    return run
+
+
+def refresh_card(db: Session, fm: FootballMatch) -> None:
+    """Блоки карточки одного матча (состав, отсутствующие, форма, счёт) и движение коэффициентов."""
+    from app.services.match_context import completeness, odds_history
+
+    m = db.get(Match, fm.match_id) if fm.match_id else None
+    comp = db.get(Competition, fm.competition_id) if fm.competition_id else None
+    if m is None:
+        return
+    if comp is not None and fm.home_team_id and fm.away_team_id:
+        fresh = card_payload(db, fm, comp, m.id)
+        m.payload = {**m.payload, **{k: fresh[k] for k in PROVIDER_FIELDS}}
+        m.status, m.start_time, m.date = fm.status, _utc(fm.start_time), fresh["date"]
+    payload = fs.apply_card_blocks(db, m, dict(m.payload))
+    payload["oddsHistory"] = odds_history(db, m)
+    m.payload = {**payload, "limitations": completeness(fs._PayloadView(m, payload))}
+
+
 # --- карточки SPORTIQ ---------------------------------------------------------------------------
 
 
@@ -340,6 +424,10 @@ def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: st
     fetched = _iso(fm.fetched_at)
     score = f"{fm.home_score}:{fm.away_score}" if fm.status in ("live", "finished") and fm.home_score is not None else None
     periods = [{"label": "1-й тайм", "home": fm.ht_home, "away": fm.ht_away}] if fm.ht_home is not None else []
+    if fm.status == "finished" and fm.stage_code == REGULAR_FINISH and fm.home_score is not None:
+        # «Завершён» в основное время: итоговый счёт = счёт основного времени (нужен для расчёта экспресса).
+        # После доп. времени/пенальти (10/11) счёт основного времени из списка не известен — расчёт ждёт.
+        periods.append({"label": "Основное время", "home": fm.home_score, "away": fm.away_score})
     return {
         "id": match_id, "sport": "football", "country": comp.country, "countryCode": comp.country_code,
         "competitionId": comp.id, "tournament": comp.name, "round": fm.round or "", "gender": comp.gender,
@@ -350,15 +438,14 @@ def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: st
         "predictionStatus": "pending_analysis",
         "prediction": {"outcomeText": "Анализ не выполнен", "outcomeType": "win", "gamePeriod": "—", "odds": None,
                        "calculatedProbabilityPct": None, "status": "pending_analysis", "generatedAt": fetched,
-                       "reasoning": "Коэффициенты для футбола недоступны: экспрессы по футболу не формируются.",
+                       "reasoning": "Матч не входит в экспресс: анализ не выполнялся.",
                        "limitations": "Прогноз не формируется без проверенных входных данных.", "changeHistory": []},
         "analyticsAvailable": False, "standings": [], "recentA": [], "recentB": [], "headToHead": [],
         "lineups": {"sideAName": home.name if home else "—", "sideBName": away.name if away else "—", "confirmed": False,
                     "sideAPlayers": [], "sideBPlayers": []},
         "upcomingSchedule": [],
         "weather": {"applicable": False, "noteIfNotApplicable": UNAVAILABLE},
-        "oddsHistory": {"available": False, "timeline": [],
-                        "unavailableReason": "Коэффициенты Flashscore недоступны для автоматического получения"},
+        "oddsHistory": {"available": False, "timeline": [], "movementSummary": "Коэффициенты по матчу ещё не запрашивались."},
         "bettingVolume": {"available": False, "unavailableReason": "У источника нет данных об объёмах ставок"},
         "news": [], "externalOpinions": {"available": False, "publicationsStudied": 0, "outcomeDistribution": [],
                                          "alignedCount": 0, "opposingCount": 0, "neutralCount": 0, "sources": []},
@@ -468,7 +555,8 @@ def update_source_status(db: Session, settings: Settings, report: NetReport | No
     else:
         src.status = "online" if report is not None else src.status
         src.scope = ("Футбол: расписание, результаты, сезоны, составы и схемы, отсутствующие, сводная статистика, "
-                     "статистика игроков. Недоступны: таблица поставщика, статистика по таймам, события, H2H, коэффициенты")
+                     "статистика игроков, коэффициенты 1xBet.kz/Fonbet.kz/Oinabet. Недоступны: таблица поставщика, "
+                     "статистика по таймам, события, H2H")
         if report is not None:
             src.last_sync = utcnow()
     db.commit()
@@ -505,6 +593,9 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
         report.add(f"Остановлено: {exc}; продолжение — в следующем цикле (прогресс сохранён)")
     report.counts.update({f"cards_{k}": v for k, v in sync_cards(db, now).items()})
     report.counts.update({f"merge_{k}": v for k, v in fs.merge_api_cards(db).items()})
+    from app.services.flashscore_odds import mirror_all
+
+    report.inc("odds_mirrored", mirror_all(db))  # котировки новых карточек — в общие снимки (без запросов)
     try:  # эмблемы — до закрытия клиента, со своим лимитом на цикл
         report.inc("logos", download_logos(db, client, settings, now))
     except (FlashscoreAccessDenied, FlashscoreBudgetExhausted) as exc:
