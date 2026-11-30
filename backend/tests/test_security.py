@@ -56,3 +56,9 @@ def test_session_roundtrip_tamper_and_expiry() -> None:
     expired, _ = issue_session(1, 111, "s" * 40, ttl_sec=-1)
     with pytest.raises(SessionError, match="истекла"):
         read_session(expired, "s" * 40)
+
+
+def test_small_clock_skew_tolerated() -> None:
+    # Часы сервера отстают на 76 с от Telegram — вход должен проходить
+    data = make_init_data(111, auth_date=int(time.time()) + 76, token=TOKEN)
+    validate_init_data(data, TOKEN, max_age_sec=3600)

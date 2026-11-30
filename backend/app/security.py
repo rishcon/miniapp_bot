@@ -30,6 +30,9 @@ class TelegramUser:
     username: str | None = None
 
 
+CLOCK_SKEW_SEC = 300
+
+
 def _secret_key(bot_token: str) -> bytes:
     return hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
 
@@ -73,7 +76,8 @@ def validate_init_data(
     except (KeyError, ValueError) as exc:
         raise InitDataError("Некорректный auth_date") from exc
     current = time.time() if now is None else now
-    if auth_date > current + 60:
+    # Допуск на расхождение часов компьютера и Telegram (служба времени Windows бывает выключена)
+    if auth_date > current + CLOCK_SKEW_SEC:
         raise InitDataError("auth_date в будущем")
     if current - auth_date > max_age_sec:
         raise InitDataError("initData устарела")
