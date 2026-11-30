@@ -739,21 +739,24 @@ def link_fixtures(db: Session, fm_ids: set[int] | None = None) -> dict[str, int]
     return stats
 
 
-def _confirm_pair(db: Session, fm: FootballMatch, m: Match, home: Team | None, away: Team | None) -> None:
+def _confirm_pair(db: Session, fm: FootballMatch, m: Match, home: Team | None, away: Team | None,
+                  sides_ok: tuple[bool, bool] = (True, True), rule: str = "time±15m+both_teams") -> None:
     fm.match_id = m.id
     if db.scalar(select(ProviderMatchLink).where(ProviderMatchLink.provider == PROVIDER, ProviderMatchLink.sport == "football",
                                                  ProviderMatchLink.external_id == fm.external_id)) is None:
         db.add(ProviderMatchLink(provider=PROVIDER, sport="football", external_id=fm.external_id, match_id=m.id,
                                  source_updated_at=fm.fetched_at))
     em.set_link(db, PROVIDER, "match", m.id, fm.external_id, "confirmed",
-                evidence={"start": _utc(fm.start_time).isoformat(), "rule": "time±15m+both_teams"})
+                evidence={"start": _utc(fm.start_time).isoformat(), "rule": rule})
     prov = m.payload.get("provider") or {}
-    for team, api_id, api_name in ((home, prov.get("homeId"), m.payload.get("participantA")),
-                                   (away, prov.get("awayId"), m.payload.get("participantB"))):
+    api_names = (prov.get("apiNames") or [m.payload.get("participantA"), m.payload.get("participantB")])
+    for team, api_id, api_name, ok in ((home, prov.get("homeId"), api_names[0], sides_ok[0]),
+                                       (away, prov.get("awayId"), api_names[1], sides_ok[1])):
         if team is None or api_id in (None, ""):
             continue
-        em.set_link(db, "api-sports", "team", f"team:{team.id}", f"football:{api_id}", "confirmed", name=api_name,
-                    evidence={"fixture": {"flashscore": fm.external_id, "sportiq": m.id}})
+        # команда подтверждается, только если её название совместимо; иначе — ручная проверка
+        em.set_link(db, "api-sports", "team", f"team:{team.id}", f"football:{api_id}", "confirmed" if ok else "probable",
+                    name=api_name, evidence={"fixture": {"flashscore": fm.external_id, "sportiq": m.id}, "rule": rule})
         team.name_en = team.name_en or api_name
     if fm.competition_id and fm.competition_id == m.competition_id:
         tpl = db.scalar(select(Season.template_id).where(Season.id == fm.season_id)) if fm.season_id else None
@@ -763,6 +766,53 @@ def _confirm_pair(db: Session, fm: FootballMatch, m: Match, home: Team | None, a
         if link and link.external_id:
             confirm_competition(db, fm.competition_id, tpl or link.external_id,
                                 {"fixture": {"flashscore": fm.external_id, "sportiq": m.id}})
+
+
+def merge_api_cards(db: Session) -> dict[str, int]:
+    """Старые футбольные карточки API-Sports без связи с Flashscore: тот же турнир, время ±15 мин и хотя бы
+    одна совместимая команда при единственном таком кандидате → связь. Если у матча Flashscore уже есть
+    своя карточка (дубль) и на неё не ссылаются экспрессы — дубль удаляется, остаётся старая карточка."""
+    from app.models import ExpressItem
+
+    stats = {"linked": 0, "duplicates_removed": 0, "ambiguous": 0}
+    linked = {mid for (mid,) in db.execute(select(FootballMatch.match_id).where(FootballMatch.match_id.is_not(None)))}
+    for m in db.scalars(select(Match).where(Match.sport == "football", Match.is_demo.is_(False), Match.id.like("as-%"))):
+        if m.id in linked:
+            continue
+        start = _utc(m.start_time)
+        cands = list(db.scalars(select(FootballMatch).where(
+            FootballMatch.source == PROVIDER, FootballMatch.competition_id == m.competition_id,
+            FootballMatch.start_time >= start - em.MATCH_TIME_TOLERANCE, FootballMatch.start_time <= start + em.MATCH_TIME_TOLERANCE)))
+        api = (m.payload.get("provider") or {}).get("apiNames") or [m.payload.get("participantA"), m.payload.get("participantB")]
+        scored = []
+        for fm in cands:
+            h = em.any_compatible(_fs_names(db.get(Team, fm.home_team_id) if fm.home_team_id else None), [api[0]])
+            a = em.any_compatible(_fs_names(db.get(Team, fm.away_team_id) if fm.away_team_id else None), [api[1]])
+            if h or a:
+                scored.append((h and a, h, a, fm))
+        full = [x for x in scored if x[0]]
+        pick = full if full else scored
+        if len(pick) != 1:
+            stats["ambiguous"] += bool(pick)
+            continue
+        _, h, a, fm = pick[0]
+        old = fm.match_id
+        if old and old != m.id:
+            dup = db.get(Match, old)
+            if dup is not None:
+                if db.scalar(select(ExpressItem.id).where(ExpressItem.match_id == dup.id).limit(1)) is not None:
+                    continue
+                db.query(ProviderMatchLink).filter(ProviderMatchLink.match_id == dup.id).delete()
+                db.delete(dup)
+                stats["duplicates_removed"] += 1
+        # английские названия API-Sports сохраняются в provider — для сопоставления и отката
+        m.payload = {**m.payload, "provider": {**(m.payload.get("provider") or {}), "apiNames": api}}
+        _confirm_pair(db, fm, m, db.get(Team, fm.home_team_id) if fm.home_team_id else None,
+                      db.get(Team, fm.away_team_id) if fm.away_team_id else None, sides_ok=(h, a),
+                      rule="competition+time±15m+" + ("both_teams" if h and a else "one_team_unique"))
+        stats["linked"] += 1
+    db.commit()
+    return stats
 
 
 # --- импорт целиком -------------------------------------------------------------------------------

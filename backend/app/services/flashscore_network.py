@@ -45,6 +45,7 @@ TZ = ZoneInfo("Asia/Almaty")
 CARD_WINDOW_BACK = timedelta(days=3)
 CARD_WINDOW_AHEAD = timedelta(days=7)
 UPCOMING_REFRESH = timedelta(hours=6)
+FAR_REFRESH = timedelta(hours=12)
 SEASONS_REFRESH = timedelta(days=1)
 DISCOVERY_REFRESH = timedelta(days=7)
 DENIED_RETRY = {429: timedelta(hours=24)}  # 401/403 — без повторов до ручного сброса
@@ -277,7 +278,8 @@ def detail_plan(db: Session, now: datetime, settings: Settings) -> list[tuple[Fo
     """Завершённые за N дней без подробностей; предстоящие за N дней — составы и отсутствующие (раз в 6 ч)."""
     comps = {c.id for c in db.scalars(select(Competition).where(Competition.sport == "football", Competition.enabled.is_(True)))}
     back = now - timedelta(days=settings.flashscore_details_days_back)
-    ahead = now + timedelta(days=settings.flashscore_details_days_ahead)
+    near = now + timedelta(days=settings.flashscore_details_days_ahead)  # составы и отсутствующие
+    ahead = now + CARD_WINDOW_AHEAD  # коэффициенты, места, бомбардиры — на всё окно карточек
     plan = []
     for fm in db.scalars(select(FootballMatch).where(FootballMatch.source == PROVIDER, FootballMatch.start_time >= back,
                                                      FootballMatch.start_time <= ahead).order_by(FootballMatch.start_time)):
@@ -297,9 +299,14 @@ def detail_plan(db: Session, now: datetime, settings: Settings) -> list[tuple[Fo
             if parts:
                 plan.append((fm, tuple(parts)))
         elif fm.status == "upcoming":
-            last = fetched.get("missing")
-            if last is None or now - datetime.fromisoformat(last) > UPCOMING_REFRESH:
-                plan.append((fm, ("predicted", "lineups", "missing", "form", "scorers", "odds")))
+            if _utc(fm.start_time) <= near:
+                last = fetched.get("missing")
+                if last is None or now - datetime.fromisoformat(last) > UPCOMING_REFRESH:
+                    plan.append((fm, ("predicted", "lineups", "missing", "form", "scorers", "odds")))
+            else:
+                last = fetched.get("odds")
+                if last is None or now - datetime.fromisoformat(last) > FAR_REFRESH:
+                    plan.append((fm, ("form", "scorers", "odds")))
     # сначала ближайшие предстоящие (составы и коэффициенты меняются), затем завершённые — от свежих к старым
     plan.sort(key=lambda x: (x[0].status != "upcoming", abs((_utc(x[0].start_time) - now).total_seconds())))
     return plan
@@ -497,6 +504,7 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
     except FlashscoreBudgetExhausted as exc:
         report.add(f"Остановлено: {exc}; продолжение — в следующем цикле (прогресс сохранён)")
     report.counts.update({f"cards_{k}": v for k, v in sync_cards(db, now).items()})
+    report.counts.update({f"merge_{k}": v for k, v in fs.merge_api_cards(db).items()})
     try:  # эмблемы — до закрытия клиента, со своим лимитом на цикл
         report.inc("logos", download_logos(db, client, settings, now))
     except (FlashscoreAccessDenied, FlashscoreBudgetExhausted) as exc:

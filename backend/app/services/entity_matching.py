@@ -57,6 +57,14 @@ def names_compatible(a: str | None, b: str | None) -> bool:
         return False
     if ta == tb or ta <= tb or tb <= ta:
         return True
+    short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    # сокращения слов: «sheffield wed» ↔ «Sheffield Wednesday» (каждое слово — начало слова другого названия)
+    if all(len(t) >= 3 and any(w.startswith(t) for w in long_) for t in short):
+        return True
+    # аббревиатура: «psg» ↔ «Paris Saint Germain»
+    for one, many in ((ta, normalize(b).split()), (tb, normalize(a).split())):
+        if len(one) == 1 and len(many) >= 3 and next(iter(one)) == "".join(w[0] for w in many):
+            return True
     return SequenceMatcher(None, normalize(a), normalize(b)).ratio() >= 0.9
 
 
@@ -84,7 +92,7 @@ def set_link(db: Session, provider: str, entity_type: str, internal_ref: str, ex
         db.add(row)
         db.flush()
         return row
-    if row.external_id not in (None, external_id) and RANK.get(row.status, 0) >= RANK.get(status, 0):
+    if status != "manual" and row.external_id not in (None, external_id) and RANK.get(row.status, 0) >= RANK.get(status, 0):
         # уже есть другая связь не слабее — конфликт фиксируется, связь не меняется
         conflicts = list((row.evidence or {}).get("conflicts") or [])
         conflicts.append({"externalId": external_id, "status": status, "evidence": evidence})
