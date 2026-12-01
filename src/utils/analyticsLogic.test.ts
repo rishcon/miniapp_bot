@@ -257,6 +257,15 @@ test('filterMatches: фильтр по ID турнира, а не по назв�
   assert.ok(enabledOnlyNhl.every((m) => m.competitionId === 'hk-nhl'));
 });
 
+test('filterMatches: фильтр по полу соревнования', () => {
+  const women = filterMatches(DEMO_MATCHES, { sport: 'all', competitionId: 'all', date: 'all', gender: 'women' });
+  const men = filterMatches(DEMO_MATCHES, { sport: 'all', competitionId: 'all', date: 'all', gender: 'men' });
+  const all = filterMatches(DEMO_MATCHES, { sport: 'all', competitionId: 'all', date: 'all', gender: 'all' });
+  assert.ok(women.every((m) => m.gender === 'women'));
+  assert.ok(men.every((m) => m.gender === 'men'));
+  assert.equal(women.length + men.length, all.length);
+});
+
 test('isOddsQuoteStale и ближайшая проверка', () => {
   const now = new Date('2026-11-29T12:00:00Z');
   assert.equal(isOddsQuoteStale(undefined, now), true);

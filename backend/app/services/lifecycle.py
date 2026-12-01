@@ -14,11 +14,11 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.models import ExpressReport, HistoryEvent, HistoryExpress, Match, User, UserSettings, utcnow
+from app.models import ExpressReport, HistoryEvent, HistoryExpress, Match, NotificationOutbox, User, UserSettings, utcnow
 from app.providers.api_sports import ApiSportsClient
 from app.providers.base import ProviderError, QuotaExceeded
 from app.services import notifications
@@ -412,6 +412,45 @@ def _notify(db: Session, settings: Settings, key: str, flag: str, text: str) -> 
         prefs = (db.get(UserSettings, user.id).data if db.get(UserSettings, user.id) else {}).get("notifications", {})
         if prefs.get(flag, True):
             notifications.enqueue(db, key=f"{key}:{user.telegram_id}", telegram_id=user.telegram_id, text=text, deep_link=settings.webapp_url)
+
+
+LINEUP_NOTIFY_WINDOW = timedelta(hours=3)
+
+
+def notify_lineups(db: Session, settings: Settings, now: datetime | None = None) -> int:
+    """Уведомление «вышел официальный состав» по событиям экспрессов (ТЗ, раздел 11; переключатель
+    «lineupsConfirmed» в настройках). Один раз на событие: идемпотентный ключ outbox."""
+    from zoneinfo import ZoneInfo
+
+    from app.services import flashscore_sync as fs
+    from app.services.flashscore_network import official_lineups
+
+    now = now or utcnow()
+    tz = ZoneInfo(settings.timezone_default)
+    sent = 0
+    for report in _active_reports(db):
+        for leg in report.versions[-1].payload["legs"]:
+            if leg.get("status") == "cancelled" or leg.get("sport") not in ("football", "hockey", "basketball"):
+                continue
+            start = _start(leg)
+            if not (now < start <= now + LINEUP_NOTIFY_WINDOW):
+                continue
+            match = db.get(Match, leg["matchId"])
+            fm = fs.linked_fm(db, match) if match is not None else None
+            if fm is None or not official_lineups(db, fm):
+                continue
+            miss = (fm.details or {}).get("missing") or {}
+            absent = [p.get("name") for side in ("home", "away") for p in miss.get(side, []) if p.get("group") == "missing"]
+            text = (f"Состав опубликован: {leg['participantA']} — {leg['participantB']}, начало "
+                    f"{start.astimezone(tz).strftime('%H:%M')}.\nСобытие экспресса ({report.title}): "
+                    f"{leg['outcomeText']} ({leg['odds']:.2f}).")
+            if absent:
+                text += "\nНе сыграют: " + ", ".join(a for a in absent[:6] if a) + ("…" if len(absent) > 6 else "") + "."
+            text += "\nПовторная проверка — за 30 минут до начала."
+            before = db.scalar(select(func.count()).select_from(NotificationOutbox))
+            _notify(db, settings, f"lineup:{report.id}:{leg['matchId']}", "lineupsConfirmed", text)
+            sent += (db.scalar(select(func.count()).select_from(NotificationOutbox)) or 0) - (before or 0)
+    return sent
 
 
 def notify_built(db: Session, settings: Settings, reports: list[ExpressReport]) -> None:

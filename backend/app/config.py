@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     webapp_url: str = "https://rishcon.github.io/miniapp_bot/"
     # Разрешённые Telegram ID через запятую: ALLOWED_TELEGRAM_IDS=123,456
     allowed_telegram_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
+    # Кому слать оповещения о недоступности источников (ТЗ, раздел 12); пусто — первому из ALLOWED_TELEGRAM_IDS
+    alert_telegram_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
     # Срок действия initData (auth_date), секунды
     initdata_max_age_sec: int = 24 * 3600
 
@@ -159,7 +161,7 @@ class Settings(BaseSettings):
     flashscore_har_dir: str = "../research/flashscore"
     flashscore_import_interval_min: int = 30
 
-    @field_validator("allowed_telegram_ids", mode="before")
+    @field_validator("allowed_telegram_ids", "alert_telegram_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:
         if isinstance(value, str):

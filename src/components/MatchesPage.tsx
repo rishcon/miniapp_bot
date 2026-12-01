@@ -58,6 +58,7 @@ export function MatchesPage({
     sport: 'all',
     competitionId: 'all',
     date: todayDate,
+    gender: 'all',
   });
 
   // В 06:00 «завтра» становится «сегодня»: выбранный день сдвигается вместе с календарём
@@ -77,14 +78,17 @@ export function MatchesPage({
 
   const tournaments = useMemo(() => {
     const base = allowedMatches.filter(
-      (m) => m.date === filters.date && (filters.sport === 'all' || m.sport === filters.sport),
+      (m) =>
+        m.date === filters.date &&
+        (filters.sport === 'all' || m.sport === filters.sport) &&
+        (!filters.gender || filters.gender === 'all' || m.gender === filters.gender),
     );
     const byId = new Map<string, string>();
     for (const m of base) byId.set(m.competitionId, m.tournament);
     return Array.from(byId, ([id, name]) => ({ id, name })).sort((a, b) =>
       a.name.localeCompare(b.name, 'ru'),
     );
-  }, [allowedMatches, filters.sport, filters.date]);
+  }, [allowedMatches, filters.sport, filters.date, filters.gender]);
 
   const filteredMatches = useMemo(
     () =>
@@ -102,12 +106,18 @@ export function MatchesPage({
     [filteredMatches],
   );
 
-  const activeFiltersCount = filters.competitionId !== 'all' ? 1 : 0;
+  const activeFiltersCount =
+    (filters.competitionId !== 'all' ? 1 : 0) + (filters.gender && filters.gender !== 'all' ? 1 : 0);
 
-  const filterSummaryText =
+  const genderText = filters.gender === 'men' ? 'Мужчины' : filters.gender === 'women' ? 'Женщины' : null;
+  const filterSummaryText = [
     filters.competitionId === 'all'
       ? 'Все турниры'
-      : (tournaments.find((t) => t.id === filters.competitionId)?.name ?? 'Турнир');
+      : (tournaments.find((t) => t.id === filters.competitionId)?.name ?? 'Турнир'),
+    genderText,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div className="page-enter px-4 py-4 space-y-4">
@@ -294,17 +304,49 @@ export function MatchesPage({
       {/* Нижняя панель фильтров */}
       <BottomSheet
         open={filterSheetOpen}
-        title="Турнир"
+        title="Фильтры"
         onClose={() => setFilterSheetOpen(false)}
         onReset={() => {
           triggerHaptic('selection');
-          setFilters((prev) => ({ ...prev, competitionId: 'all' }));
+          setFilters((prev) => ({ ...prev, competitionId: 'all', gender: 'all' }));
         }}
         onApply={() => {
           triggerHaptic('light');
           setFilterSheetOpen(false);
         }}
       >
+        <div className="space-y-2 mb-5">
+          <p className="px-1 text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">Пол</p>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[#F5F5F7] dark:bg-[#2C2C2E]">
+            {(
+              [
+                ['all', 'Все'],
+                ['men', 'Мужчины'],
+                ['women', 'Женщины'],
+              ] as const
+            ).map(([id, label]) => {
+              const active = (filters.gender ?? 'all') === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setFilters((prev) => ({ ...prev, gender: id, competitionId: 'all' }));
+                  }}
+                  className={`py-2 rounded-[8px] text-[14px] font-medium ${
+                    active
+                      ? 'bg-white dark:bg-[#48484A] text-[#111111] dark:text-[#F5F5F7]'
+                      : 'text-[#6E6E73] dark:text-[#8E8E93]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="space-y-2">
           <p className="px-1 text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">
             Турнир

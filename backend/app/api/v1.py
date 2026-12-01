@@ -321,10 +321,13 @@ def matches(
     date_to: str | None = None,
     sport: str | None = None,
     competition_id: str | None = None,
+    gender: Annotated[str | None, Query(pattern="^(men|women)$")] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 100,
     cursor: str | None = None,
 ) -> Page[JsonObject]:
     stmt = select(Match).order_by(Match.start_time, Match.id)
+    if gender:  # пол соревнования из каталога (раздел 8 ТЗ)
+        stmt = stmt.join(Competition, Competition.id == Match.competition_id).where(Competition.gender == gender)
     if (d := _iso_date(date_from, "date_from")) is not None:
         stmt = stmt.where(Match.date >= d)
     if (d := _iso_date(date_to, "date_to")) is not None:

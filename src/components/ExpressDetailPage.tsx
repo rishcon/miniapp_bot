@@ -21,7 +21,9 @@ import {
   formatDisplayDate,
   formatRussianEventCount,
   formatTimeInTimezone,
+  getCurrentGameDay,
   OUTCOME_TYPE_LABELS,
+  shiftIsoDate,
   SPORT_LABELS,
 } from '../utils/analyticsLogic';
 import {
@@ -40,6 +42,15 @@ interface ExpressDetailPageProps {
   isTelegram: boolean;
   onBack: () => void;
   onSelectMatch: (matchId: string) => void;
+}
+
+/** «Сегодня» / «Вчера» / «Завтра» или дата экспресса — куда ведёт «Назад» (экран дня этого экспресса). */
+function backLabel(date: string, timezone: string): string {
+  const today = getCurrentGameDay(timezone);
+  if (date === today) return 'Сегодня';
+  if (date === shiftIsoDate(today, -1)) return 'Вчера';
+  if (date === shiftIsoDate(today, 1)) return 'Завтра';
+  return formatDisplayDate(date);
 }
 
 interface ExpandableSectionProps {
@@ -134,7 +145,7 @@ export function ExpressDetailPage({
             className="-ml-1.5 min-h-[40px] px-1.5 inline-flex items-center gap-1 text-[15px] font-medium text-[#007AFF] dark:text-[#0A84FF] ios-pressable"
           >
             <IoChevronBack className="w-5 h-5" aria-hidden="true" />
-            <span>Сегодня</span>
+            <span>{backLabel(express.date, settings.timezone)}</span>
           </button>
         ) : (
           <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">

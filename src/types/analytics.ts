@@ -644,6 +644,8 @@ export interface MatchFilters {
   sport: SportId | 'all';
   competitionId: string | 'all';
   date: string | 'all';
+  /** Пол соревнования (раздел 8 ТЗ); не задан — все. */
+  gender?: GenderCategory | 'all';
 }
 
 export type HistoryStatusFilter = 'all' | HistoryStatus;

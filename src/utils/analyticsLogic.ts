@@ -356,6 +356,9 @@ export function filterMatches(
     if (filters.competitionId !== 'all' && match.competitionId !== filters.competitionId) {
       return false;
     }
+    if (filters.gender && filters.gender !== 'all' && match.gender !== filters.gender) {
+      return false;
+    }
     if (filters.date !== 'all' && match.date !== filters.date) {
       return false;
     }

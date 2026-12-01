@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import signal
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -28,7 +29,8 @@ from app.providers.api_sports import HOSTS, ApiSportsClient
 from app.ai.explainer import explain_pending
 from app.services.express import build_expresses
 from app.services.gameday import game_day, game_day_iso
-from app.services.lifecycle import notify_built, run_rechecks, settle
+from app.services.lifecycle import notify_built, notify_lineups, run_rechecks, settle
+from app.services.monitoring import check_sources
 from app.services.match_context import odds_history
 from app.services.odds import fetch_match_odds, is_fresh, last_fetch_time
 from app.services.seed import seed_catalog
@@ -321,6 +323,9 @@ def flashscore_step(settings: Settings, now: datetime) -> None:
         logger.info("Flashscore: импортировано файлов %s", len(done))
 
 
+_net_thread: threading.Thread | None = None
+
+
 def flashscore_network_step(settings: Settings, now: datetime) -> None:
     """Футбол: сетевой сбор Flashscore. Без подтверждённого права на использование данных — не выполняется,
     источник показывается как недоступный (данные футбола не подменяются другими поставщиками)."""
@@ -331,10 +336,24 @@ def flashscore_network_step(settings: Settings, now: datetime) -> None:
             if _due("flashscore_status", 60, now):
                 update_source_status(db, settings)
             return
+    global _net_thread
+    if _net_thread is not None and _net_thread.is_alive():
+        return  # прошлый цикл ещё идёт
+    with SessionLocal() as db:
         if not _due("flashscore_net", settings.flashscore_sync_interval_min, now):
             return
-        report = run_cycle(db, settings, now)
-        logger.info("Flashscore: запросов %s; %s", report.requests, report.counts)
+
+    def run() -> None:
+        try:
+            with SessionLocal() as db:
+                report = run_cycle(db, settings, now)
+            logger.info("Flashscore: запросов %s; %s", report.requests, report.counts)
+        except Exception:  # noqa: BLE001
+            logger.exception("Цикл Flashscore завершился ошибкой")
+
+    # Цикл идёт ~15 минут: в отдельном потоке, чтобы не задерживать повторные проверки, расчёт и уведомления
+    _net_thread = threading.Thread(target=run, name="flashscore-net", daemon=True)
+    _net_thread.start()
 
 
 def flashscore_prematch_step(settings: Settings, now: datetime) -> None:
@@ -424,6 +443,17 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                 settle(db, settings)
             except Exception:  # noqa: BLE001
                 logger.exception("Шаг settle завершился ошибкой")
+                db.rollback()
+            try:
+                notify_lineups(db, settings, now)  # «вышел официальный состав» по событиям экспрессов
+            except Exception:  # noqa: BLE001
+                logger.exception("Шаг lineup_notify завершился ошибкой")
+                db.rollback()
+            try:
+                if _due("source_monitor", 10, now):
+                    check_sources(db, settings, now)  # оповещение о длительной недоступности источника
+            except Exception:  # noqa: BLE001
+                logger.exception("Шаг source_monitor завершился ошибкой")
                 db.rollback()
             try:
                 explain_pending(db, settings)  # ИИ-объяснения новых версий; без ключа — пропуск
