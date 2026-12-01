@@ -285,15 +285,20 @@ PAGE_REFRESH_IDLE = timedelta(hours=12)
 ACTIVE_WINDOW = (timedelta(hours=3), timedelta(hours=36))
 
 
+def comp_active(db: Session, comp: Competition, now: datetime) -> bool:
+    """У турнира есть матчи рядом (−3 ч…+36 ч): статусы, счета и результаты меняются."""
+    return db.scalar(select(FootballMatch.id).where(
+        FootballMatch.competition_id == comp.id, FootballMatch.start_time >= now - ACTIVE_WINDOW[0],
+        FootballMatch.start_time <= now + ACTIVE_WINDOW[1]).limit(1)) is not None
+
+
 def page_due(db: Session, comp: Competition, link: ExternalEntityLink, now: datetime) -> bool:
     """Страница турнира запрашивается раз в час, только пока у турнира есть матчи рядом (−3 ч…+36 ч);
     иначе — раз в 12 часов (новые матчи календаря появляются заранее)."""
     fetched = (link.evidence or {}).get("pageFetchedAt")
     if not fetched:
         return True
-    active = db.scalar(select(FootballMatch.id).where(
-        FootballMatch.competition_id == comp.id, FootballMatch.start_time >= now - ACTIVE_WINDOW[0],
-        FootballMatch.start_time <= now + ACTIVE_WINDOW[1]).limit(1)) is not None
+    active = comp_active(db, comp, now)
     return now - _utc(datetime.fromisoformat(fetched)) >= (PAGE_REFRESH_ACTIVE if active else PAGE_REFRESH_IDLE)
 
 
@@ -511,8 +516,11 @@ def _soft(db: Session, report: NetReport, label: str, fn: Any, *args: Any) -> No
         report.add(f"{label}: {type(exc).__name__} — пропущено, повтор в следующем цикле")
 
 
-def sync_details(db: Session, client: FlashscoreClient, report: NetReport, now: datetime, settings: Settings) -> None:
+def sync_details(db: Session, client: FlashscoreClient, report: NetReport, now: datetime, settings: Settings,
+                 statuses: tuple[str, ...] | None = None) -> None:
     for fm, parts in detail_plan(db, now, settings):
+        if statuses is not None and fm.status not in statuses:
+            continue
         try:
             docs = client.match_documents(fm.external_id, parts)
         except SOFT_ERRORS as exc:
@@ -829,17 +837,23 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
                 last_discovery is None or now - _utc(last_discovery) > DISCOVERY_REFRESH or competition_ids):
             _soft(db, report, "Поиск турниров", discover, db, client, report, comps)
             run.details = {"discovered": True}
-        # сначала подробности и коэффициенты уже известных матчей (лимит цикла не уходит целиком на страницы),
-        # затем страницы турниров — только те, что пора обновить
-        sync_details(db, client, report, now, settings)
-        for comp in comps:
-            if comp.sport in LEAGUE_SPORTS:
-                _soft(db, report, f"Турнир {comp.id}", sync_competition, db, client, comp, report, now)
+        # Порядок по важности (лимит цикла не должен уходить на второстепенное):
+        # 1) страницы турниров с матчами рядом — статусы, счета, результаты (нужны расчёту экспрессов);
+        # 2) коэффициенты и составы предстоящих матчей; 3) страницы остальных турниров (раз в 12 ч);
+        # 4) подробности сыгранных матчей — на остаток лимита.
+        league = [c for c in comps if c.sport in LEAGUE_SPORTS]
+        active = [c for c in league if comp_active(db, c, now)]
+        for comp in active:
+            _soft(db, report, f"Турнир {comp.id}", sync_competition, db, client, comp, report, now)
         if "tennis" in sports and any(c.sport == "tennis" for c in comps):
             from app.services.flashscore_tennis import sync_tennis
 
             _soft(db, report, "Теннис", sync_tennis, db, client, report, now)
-        sync_details(db, client, report, now, settings)  # матчи, впервые появившиеся на страницах этого цикла
+        sync_details(db, client, report, now, settings, statuses=("upcoming", "live"))
+        for comp in league:
+            if comp not in active:
+                _soft(db, report, f"Турнир {comp.id}", sync_competition, db, client, comp, report, now)
+        sync_details(db, client, report, now, settings)  # новые матчи страниц и сыгранные — на остаток
         if history:
             for comp in comps:
                 if comp.sport in LEAGUE_SPORTS:

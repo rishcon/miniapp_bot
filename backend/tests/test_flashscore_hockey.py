@@ -308,3 +308,25 @@ def test_league_page_refresh_paced_by_upcoming_matches() -> None:
         db.commit()
         assert net.page_due(db, comp, link, NOW + timedelta(hours=1))  # матч через 4 ч — раз в час
 
+
+
+def test_active_league_page_comes_before_match_details() -> None:
+    """При малом лимите первым запрашивается страница турнира с матчами рядом (статусы и счета для расчёта),
+    а не подробности матчей."""
+    s = hockey_settings()
+    fake = Fake()
+    with SessionLocal() as db:
+        comp = db.get(Competition, "hk-khl")
+        comp.coverage = {**(comp.coverage or {}), "api-sports": {"providerName": "KHL"}}
+        db.commit()
+        with net.make_client(db, s, transport=httpx.MockTransport(fake), sleep=lambda _: None) as c:
+            net.run_cycle(db, s, NOW, competition_ids=["hk-khl"], history=False, client=c)
+        link = net.page_link(db, "hk-khl")
+        link.evidence = {k: v for k, v in (link.evidence or {}).items() if k != "pageFetchedAt"}
+        for fm in db.scalars(select(FootballMatch).where(FootballMatch.competition_id == "hk-khl")):
+            fm.details = {k: v for k, v in (fm.details or {}).items() if k != "netFetched"}  # подробности снова нужны
+        db.commit()
+        n = len(fake.calls)
+        with net.make_client(db, s, transport=httpx.MockTransport(fake), sleep=lambda _: None, max_requests=1) as c:
+            net.run_cycle(db, s, NOW, competition_ids=["hk-khl"], history=False, client=c)
+        assert [r.url.path for r in fake.calls[n:]] == ["/hockey/russia/khl/"]
