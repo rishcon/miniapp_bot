@@ -1147,7 +1147,7 @@ export function MatchDetailPage({
                 table={oddsTable.table}
                 loading={oddsTable.loading}
                 error={oddsTable.error}
-                formatTime={(iso) => formatTimeInTimezone(iso, settings.timezone)}
+                formatTime={(iso) => formatDateTimeInTimezone(iso, settings.timezone)}
               />
             </SectionBlock>
             {football.details && <FootballOddsOpenLatest details={football.details} />}
@@ -1188,7 +1188,7 @@ export function MatchDetailPage({
                             {pt.outcomeLabel}
                           </span>
                           <span className="text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
-                            {formatTimeInTimezone(pt.recordedAt, settings.timezone)} · {pt.source}
+                            {formatDateTimeInTimezone(pt.recordedAt, settings.timezone)} · {pt.source}
                           </span>
                         </div>
                         <OddsValue odds={pt.odds} size="sm" />
