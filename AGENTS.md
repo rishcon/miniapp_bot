@@ -155,7 +155,8 @@ npm run tunnel        # backend(ENV=prod)+туннель+worker+бот+сбор�
 - **Обновить код:** `bash scripts/server-update.sh` (git pull --ff-only → pip install → копия БД при новых миграциях → alembic upgrade head → restart трёх сервисов → health). Нужен sudo.
 - **Логи:** `journalctl -u sportiq-api -f`, `journalctl -u sportiq-worker -f`, `journalctl -u sportiq-bot -f`, `journalctl -u caddy`; циклы worker — таблица `sync_runs` (`sqlite3 backend/sportiq.db "select kind,status,started_at from sync_runs order by id desc limit 20"`). Статус: `systemctl status sportiq-api sportiq-worker sportiq-bot caddy`.
 - **Резервные копии:** `~/sportiq-backups/sportiq-YYYYMMDD-HHMMSS.db` (вне репозитория, права 700), последние 7, `scripts/server-backup.sh` (sqlite3 `.backup` + `quick_check`). Вручную: `systemctl start sportiq-backup` или `bash scripts/server-backup.sh`. Копия перед переездом: `backend/sportiq-before-server.db`.
-- **Frontend** остаётся на GitHub Pages; публикация — с компьютера с правами push (на сервере их нет): Git Bash `VITE_DATA_MODE=fastapi VITE_API_BASE_URL=https://<имя>.sslip.io npm run deploy` (кладёт и `api.json` с адресом).
+- **Node.js:** системный v18 (Vite 8 не поддерживает) → Node 22 установлен в `~/.local/node22` (официальный архив, SHA-256 сверен); для npm-команд на сервере: `export PATH=$HOME/.local/node22/bin:$PATH`. `~/.bashrc` не менялся.
+- **Frontend** остаётся на GitHub Pages; публикация — с компьютера с правами push (на сервере — после `gh auth login && gh auth setup-git`, плюс PATH с Node 22): Git Bash `VITE_DATA_MODE=fastapi VITE_API_BASE_URL=https://<имя>.sslip.io npm run deploy` (кладёт и `api.json` с адресом).
 - Время: systemd-timesyncd, синхронизировано.
 
 GitHub Actions на аккаунте **заблокированы по биллингу** → workflow `.github/workflows/deploy-pages.yml` падает при каждом push (ожидаемо). Pages публикуются из ветки `gh-pages` скриптом.
