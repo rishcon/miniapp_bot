@@ -554,6 +554,76 @@ def parts_for(fm: FootballMatch, sport: str = "football") -> tuple[str, ...]:
     return _allowed(sport, parts)
 
 
+BACKFILL_PARTS = ("form", "odds")  # dsof даёт стороны участников — без них котировки не разобрать
+
+
+def backfill_plan(db: Session, settings: Settings, since: datetime, until: datetime | None = None) -> list[FootballMatch]:
+    """Сыгранные матчи включённых турниров без рассчитанных коэффициентов — от новых к старым."""
+    from app.models.football import OddsOpenLatest
+
+    comps = {c.id for c in _enabled_comps(db, network_sports(settings) or ("football",))}
+    settled = select(OddsOpenLatest.football_match_id).where(OddsOpenLatest.result.is_not(None))
+    q = (select(FootballMatch).where(FootballMatch.source == PROVIDER, FootballMatch.status == "finished",
+                                     FootballMatch.start_time >= since, ~FootballMatch.id.in_(settled))
+         .order_by(FootballMatch.start_time.desc()))
+    if until is not None:
+        q = q.where(FootballMatch.start_time < until)
+    # oddsFinal — коэффициенты уже запрошены после матча (итогов у источника может не быть)
+    return [fm for fm in db.scalars(q) if fm.competition_id in comps
+            and "oddsFinal" not in ((fm.details or {}).get("netFetched") or {})]
+
+
+def backfill_history_odds(db: Session, settings: Settings, since: datetime, *, until: datetime | None = None,
+                          max_requests: int = 3000, reserve: int = 1500, now: datetime | None = None) -> SyncRun:
+    """Догрузка начальных/последних коэффициентов и их итогов у сыгранных матчей (для оценки методики).
+    Оставляет `reserve` запросов суточного лимита штатному циклу; расход пишется в sync_runs по ходу."""
+    now = now or utcnow()
+    run = SyncRun(provider=PROVIDER, sport="all", kind="flashscore_net_backfill_odds",
+                  params={"since": since.isoformat(), "maxRequests": max_requests, "reserve": reserve}, requests_made=0)
+    db.add(run)
+    db.commit()
+    left = settings.flashscore_daily_request_limit - requests_today(db) - reserve
+    budget = max(0, min(max_requests, left))
+    plan = backfill_plan(db, settings, since, until)
+    done = no_odds = errors = 0
+    client = make_client(db, settings, max_requests=budget)
+    try:
+        for fm in plan:
+            if client.requests + len(BACKFILL_PARTS) > budget:
+                break
+            before = client.requests
+            try:
+                docs = client.match_documents(fm.external_id, _allowed(_sport_of(db, fm), BACKFILL_PARTS))
+            except SOFT_ERRORS:
+                errors += 1
+                continue
+            fs.import_documents(db, docs, source_file=None, kind="flashscore_net_import", refresh=False)
+            fresh = db.get(FootballMatch, fm.id)
+            fetched = dict((fresh.details or {}).get("netFetched") or {})
+            for p in (*BACKFILL_PARTS, "oddsFinal"):
+                fetched[p] = now.isoformat()
+            fresh.details = {**(fresh.details or {}), "netFetched": fetched}
+            done += 1
+            no_odds += not any(d.category == "odds" for d in docs)
+            run = db.get(SyncRun, run.id)
+            run.requests_made = (run.requests_made or 0) + client.requests - before
+            run.items_received = done
+            db.commit()
+        run.status = "ok"
+    except FlashscoreAccessDenied as exc:
+        record_denied(db, exc, NetReport())
+        run.status, run.error = "error", str(exc)
+    except FlashscoreBudgetExhausted as exc:
+        run.status, run.error = "ok", f"Лимит запросов: {exc}"
+    finally:
+        client.close()
+    run = db.get(SyncRun, run.id)
+    run.details = {"matches": done, "withoutOdds": no_odds, "softErrors": errors, "planned": len(plan), "budget": budget}
+    run.finished_at = utcnow()
+    db.commit()
+    return run
+
+
 def fetch_match_parts(db: Session, settings: Settings, fm: FootballMatch, parts: tuple[str, ...], *, kind: str,
                       client: FlashscoreClient | None = None, interval_sec: float | None = None,
                       now: datetime | None = None) -> SyncRun:

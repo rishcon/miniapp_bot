@@ -34,7 +34,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -154,6 +154,15 @@ def main() -> None:
     fsy.add_argument("--max-requests", type=int, default=None)
     fsy.add_argument("--no-history", action="store_true")
     sub.add_parser("flashscore-status")
+    fbo = sub.add_parser("flashscore-backfill-odds", help="коэффициенты и их итоги у сыгранных матчей (для бэктеста)")
+    fbo.add_argument("--since", required=True, help="дата начала, YYYY-MM-DD")
+    fbo.add_argument("--until", default=None, help="дата конца (не включая), YYYY-MM-DD")
+    fbo.add_argument("--max-requests", type=int, default=3000)
+    fbo.add_argument("--reserve", type=int, default=1500, help="запросов суточного лимита оставить штатному циклу")
+    bt = sub.add_parser("flashscore-backtest", help="оценка market-v1 на сыгранных матчах (коэффициенты Flashscore)")
+    bt.add_argument("--since", required=True)
+    bt.add_argument("--until", default=None)
+    bt.add_argument("--out", default=None, help="JSON-файл с результатом")
     sub.add_parser("flashscore-fix-halves", help="разовая правка счёта по таймам, сохранённого до 30.11.2026")
     fu = sub.add_parser("flashscore-unblock", help="снять отметку отказа ресурса (после проверки причины)")
     fu.add_argument("--resource", required=True, choices=["page", "graphql"])
@@ -522,6 +531,26 @@ def _flashscore(db, args) -> None:  # noqa: ANN001, C901
             print("  " + line)
         for b in rep.blocked:
             print("  ! отказ: " + b)
+
+    elif args.command == "flashscore-backfill-odds":
+        from app.config import get_settings as _gs
+        from app.services.flashscore_network import backfill_history_odds
+
+        def _d(v: str | None) -> datetime | None:
+            return datetime.fromisoformat(v).replace(tzinfo=timezone.utc) if v else None
+
+        run = backfill_history_odds(db, _gs(), _d(args.since), until=_d(args.until), max_requests=args.max_requests,
+                                    reserve=args.reserve)
+        print(f"{run.status}: запросов {run.requests_made}; {json.dumps(run.details, ensure_ascii=False)} {run.error or ''}")
+
+    elif args.command == "flashscore-backtest":
+        from app.services.backtest import run_backtest
+
+        res = run_backtest(db, datetime.fromisoformat(args.since).date(),
+                           datetime.fromisoformat(args.until).date() if args.until else None)
+        print(json.dumps(res["summary"], ensure_ascii=False, indent=1))
+        if args.out:
+            Path(args.out).write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
 
     elif args.command == "flashscore-status":
         from app.config import get_settings as _gs

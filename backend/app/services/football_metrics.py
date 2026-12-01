@@ -241,7 +241,7 @@ def compute_table(db: Session, competition_id: str, season_id: int | None, as_of
     table: dict[int, dict[str, Any]] = {t: {"teamId": t, "played": 0, "wins": 0, "draws": 0, "losses": 0, "goalsFor": 0,
                                             "goalsAgainst": 0, "points": 0, "home": [0, 0, 0], "away": [0, 0, 0], "form": []}
                                         for t in teams}
-    for r in sorted(finished, key=lambda x: x.start_time):
+    for r in sorted(finished, key=lambda x: _utc(x.start_time)):
         for team, gf, ga, where in ((r.home_team_id, r.home_score, r.away_score, "home"),
                                     (r.away_team_id, r.away_score, r.home_score, "away")):
             row = table[team]
