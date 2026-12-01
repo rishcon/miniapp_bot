@@ -209,3 +209,56 @@ def test_har_import_skips_other_sport_folders(tmp_path: Path) -> None:
     assert not fs.is_football_har_path(root, root / "hockey" / "a.har")
     assert not fs.is_football_har_path(root, root / "Basketball" / "x" / "a.har")
 
+
+
+def test_recheck_of_api_sports_leg_uses_api_sports(monkeypatch) -> None:  # noqa: ANN001
+    """Событие, отобранное по котировке API-Sports, после переключения хоккея на Flashscore
+    перепроверяется у API-Sports, а не через Flashscore (иначе ложное «котировка снята»)."""
+    from datetime import timedelta
+
+    from app.services import lifecycle
+
+    s = hockey_settings(api_sports_key="k")
+    used: list[str] = []
+
+    class FakeClient:
+        def __init__(self, sport, *a, **kw) -> None:  # noqa: ANN001
+            self.sport = sport
+
+        def close(self) -> None:
+            used.append("closed")
+
+    def fake_api(db, client, match, leg, settings, now):  # noqa: ANN001
+        used.append(f"api:{client.sport}")
+        return {**leg, "recheckedAt": "x", "status": "preliminary"}, "ok"
+
+    def fake_fs(db, match, leg, settings, now):  # noqa: ANN001
+        used.append("flashscore")
+        return {**leg, "recheckedAt": "x", "status": "preliminary"}, "ok"
+
+    monkeypatch.setattr(lifecycle, "ApiSportsClient", FakeClient)
+    monkeypatch.setattr(lifecycle, "_recheck_leg", fake_api)
+    monkeypatch.setattr(lifecycle, "_recheck_leg_flashscore", fake_fs)
+    monkeypatch.setattr(lifecycle, "save_version", lambda *a, **kw: None)
+    monkeypatch.setattr(lifecycle, "update_match_prediction", lambda *a, **kw: None)
+    monkeypatch.setattr(lifecycle, "_notify", lambda *a, **kw: None)
+    monkeypatch.setattr(lifecycle, "express_payload", lambda *a, **kw: {})
+    with SessionLocal() as db:
+        match = db.scalar(select(Match).where(Match.is_demo.is_(True)).limit(1))
+        start = NOW + timedelta(minutes=10)
+
+        def leg(source: str) -> dict:
+            return {"matchId": match.id, "sport": "hockey", "startTimeIso": start.isoformat().replace("+00:00", "Z"),
+                    "participantA": "A", "participantB": "B", "odds": 1.7, "status": "preliminary",
+                    "oddsQuote": {"bookmaker": "1xBet", "source": source}}
+
+        class V:
+            version, status, total_odds = 1, "preliminary", 3.0
+            payload = {"legs": [leg("API-Sports"), leg("Flashscore")], "verificationStages": [], "changeHistory": []}
+
+        class R:
+            id, title, date, versions = "exp-t", "t", "2033-01-20", [V()]
+
+        monkeypatch.setattr(lifecycle, "_active_reports", lambda db: [R()])
+        lifecycle.run_rechecks(db, {}, s, NOW)
+    assert used == ["api:hockey", "flashscore", "closed"]

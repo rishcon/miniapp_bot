@@ -166,6 +166,30 @@ def run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Set
     now = now or utcnow()
     window = timedelta(minutes=settings.recheck_minutes)
     done = 0
+    adhoc: dict[str, ApiSportsClient | None] = {}
+    try:
+        done = _run_rechecks(db, clients, settings, now, window, adhoc)
+    finally:
+        for c in adhoc.values():
+            if c is not None:
+                c.close()
+    return done
+
+
+def _legacy_client(adhoc: dict[str, ApiSportsClient | None], sport: str, settings: Settings, db: Session) -> ApiSportsClient | None:
+    from app.providers.api_sports import HOSTS
+    from app.services.sync import known_remaining
+
+    if sport not in adhoc:
+        adhoc[sport] = (ApiSportsClient(sport, settings.api_sports_key, reserve=settings.api_sports_reserve,
+                                        initial_remaining=known_remaining(db, sport))
+                        if settings.api_sports_key and sport in HOSTS else None)
+    return adhoc[sport]
+
+
+def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Settings, now: datetime,
+                  window: timedelta, adhoc: dict[str, ApiSportsClient | None]) -> int:
+    done = 0
     for report in _active_reports(db):
         latest = report.versions[-1]
         payload = copy.deepcopy(latest.payload)
@@ -180,6 +204,11 @@ def run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Set
             match = db.get(Match, leg["matchId"])
             if match is None:
                 continue
+            if client is None and (leg.get("oddsQuote") or {}).get("source") == "API-Sports":
+                # событие отобрано по котировке API-Sports (до переключения вида спорта на Flashscore):
+                # перепроверяется у того же поставщика — у Flashscore может не быть этого рынка
+                # (хоккей «победа с учётом овертайма»), и событие было бы ошибочно снято
+                client = _legacy_client(adhoc, leg["sport"], settings, db)
             if client is None and settings.flashscore_for(leg["sport"]):
                 new_leg, note = _recheck_leg_flashscore(db, match, leg, settings, now)
             elif client is None:
