@@ -115,7 +115,11 @@ def competition_for_template(db: Session, template_id: str | None) -> str | None
     return link.internal_ref if link else None
 
 
-def match_competition(db: Session, template_id: str, country: str | None, name: str | None) -> ExternalEntityLink | None:
+SPORTS = ("football", "hockey")  # виды спорта, которые умеет разбирать импорт Flashscore
+
+
+def match_competition(db: Session, template_id: str, country: str | None, name: str | None,
+                      sport: str | None = None) -> ExternalEntityLink | None:
     """Турнир Flashscore ↔ каталог: та же страна и все слова названия Flashscore входят в название
     каталога. Один кандидат — probable (подтверждается совпавшим матчем API-Sports), несколько — ambiguous."""
     existing = db.scalar(select(ExternalEntityLink).where(
@@ -127,7 +131,7 @@ def match_competition(db: Session, template_id: str, country: str | None, name: 
         return None
     women = "жен" in name.lower() or "women" in name.lower()
     cands = []
-    for comp in db.scalars(select(Competition).where(Competition.sport == "football")):
+    for comp in db.scalars(select(Competition).where(Competition.sport == (sport or "football"))):
         if em.normalize(comp.country) != em.normalize(country):
             continue
         if not em.tokens(name) <= em.tokens(comp.name):
@@ -201,9 +205,37 @@ def _set(obj: Any, field: str, value: Any) -> None:
         setattr(obj, field, value)
 
 
+def competition_sport(db: Session, competition_id: str | None) -> str | None:
+    comp = db.get(Competition, competition_id) if competition_id else None
+    return comp.sport if comp else None
+
+
+def page_sport(path: str | None) -> str | None:
+    """Вид спорта по адресу страницы Flashscore: /hockey/... → hockey."""
+    head = (path or "").strip("/").split("/", 1)[0]
+    return {"football": "football", "hockey": "hockey"}.get(head)
+
+
+def _hockey_score(fm: FootballMatch, sc: Score) -> None:
+    """Хоккей: BA/BB, BC/BD, BE/BF — периоды, BG/BH — овертайм, AT/AU — основное время (проверено 01.12.2026)."""
+    p = sc.parts
+    periods = [[p.get(h), p.get(a)] for h, a in (("BA", "BB"), ("BC", "BD"), ("BE", "BF"))]
+    extra = {k: v for k, v in (fm.extra or {}).items() if k != "secondHalf"}
+    if any(x is not None for pair in periods for x in pair):
+        extra["periods"] = periods
+    if p.get("BG") is not None or p.get("BH") is not None:
+        extra["overtime"] = [p.get("BG"), p.get("BH")]
+    if p.get("AT") is not None and p.get("AU") is not None:
+        extra["regular"] = [p["AT"], p["AU"]]
+    fm.extra = extra
+
+
 def upsert_match(ctx: ImportContext, info: MatchInfo, fetched_at: datetime, competition_id: str | None = None,
-                 season_id: int | None = None) -> FootballMatch:
+                 season_id: int | None = None, sport: str | None = None) -> FootballMatch:
     db = ctx.db
+    sport = sport or competition_sport(db, competition_id)
+    if sport == "hockey":  # у хоккея нет таймов: BC/BD — 2-й период, а не второй тайм
+        info.score.ht_home = info.score.ht_away = info.score.sh_home = info.score.sh_away = None
     fm = fm_by_external(db, info.id)
     if fm is None:
         fm = FootballMatch(source=PROVIDER, external_id=info.id, status=info.status, format_version=FORMAT_VERSION,
@@ -242,6 +274,8 @@ def upsert_match(ctx: ImportContext, info: MatchInfo, fetched_at: datetime, comp
         fm.extra = {**(fm.extra or {}), info.category or "list": info.extra}
     if sc.sh_home is not None and sc.sh_away is not None:
         fm.extra = {**(fm.extra or {}), "secondHalf": [sc.sh_home, sc.sh_away]}
+    if sport == "hockey" and sc.parts and (newer or not (fm.extra or {}).get("periods")):
+        _hockey_score(fm, sc)
     if newer:
         fm.fetched_at = fetched_at
     fm.format_version = FORMAT_VERSION
@@ -265,7 +299,8 @@ def _import_event_list(ctx: ImportContext, doc: Document) -> None:
     season = None
     if hdr:
         if hdr.get("templateId"):
-            match_competition(ctx.db, hdr["templateId"], hdr.get("country"), hdr.get("name"))
+            match_competition(ctx.db, hdr["templateId"], hdr.get("country"), hdr.get("name"),
+                              sport=page_sport((doc.meta or {}).get("page")))
         comp_id = competition_for_template(ctx.db, hdr.get("templateId"))
         if comp_id and comp_id.startswith("unresolved:"):
             comp_id = None
@@ -273,8 +308,9 @@ def _import_event_list(ctx: ImportContext, doc: Document) -> None:
     if ctx.competition_filter and comp_id != ctx.competition_filter:
         ctx.inc("skipped_by_filter", len(events))
         return
+    sport = page_sport((doc.meta or {}).get("page")) or competition_sport(ctx.db, comp_id)
     for info in events:
-        upsert_match(ctx, info, doc.fetched_at, comp_id, season.id if season else None)
+        upsert_match(ctx, info, doc.fetched_at, comp_id, season.id if season else None, sport=sport)
         ctx.inc("list_events")
     if season is not None:
         season.availability = {**(season.availability or {}), doc.category: len(events)}
@@ -695,7 +731,9 @@ def _import_event_stats_summary(ctx: ImportContext, doc: Document) -> None:
 SUMMARY_GROUP = "Сводка поставщика"
 # type в GraphQL findEventById.stats → ключ SPORTIQ (сверено с df_st того же матча, HAR 30.11.2026)
 SUMMARY_KEYS = {"expected_goals": "expected_goals", "ball_possession": "ball_possession", "goal_attempts": "shots_total",
-                "big_chances": "big_chances", "touches_in_opposition_box": "touches_in_opposition_box"}
+                "big_chances": "big_chances", "touches_in_opposition_box": "touches_in_opposition_box",
+                # хоккей (dsos2, HAR 01.12.2026): броски в створ, мимо, заблокированные
+                "shots_on_goal": "shots_on_goal", "shots_off_goal": "shots_off_goal", "blocked_shots": "blocked_shots"}
 
 
 HANDLERS = {
@@ -740,8 +778,9 @@ def link_fixtures(db: Session, fm_ids: set[int] | None = None) -> dict[str, int]
             stats["linked"] += 1
             continue
         start = _utc(fm.start_time)
+        sport = competition_sport(db, fm.competition_id) or "football"
         cands = [m for m in db.scalars(select(Match).where(
-            Match.sport == "football", Match.is_demo.is_(False),
+            Match.sport == sport, Match.is_demo.is_(False),
             Match.start_time >= start - em.MATCH_TIME_TOLERANCE, Match.start_time <= start + em.MATCH_TIME_TOLERANCE))
             if fm.competition_id is None or m.competition_id == fm.competition_id]
         if not cands:
@@ -768,9 +807,9 @@ def link_fixtures(db: Session, fm_ids: set[int] | None = None) -> dict[str, int]
 def _confirm_pair(db: Session, fm: FootballMatch, m: Match, home: Team | None, away: Team | None,
                   sides_ok: tuple[bool, bool] = (True, True), rule: str = "time±15m+both_teams") -> None:
     fm.match_id = m.id
-    if db.scalar(select(ProviderMatchLink).where(ProviderMatchLink.provider == PROVIDER, ProviderMatchLink.sport == "football",
+    if db.scalar(select(ProviderMatchLink).where(ProviderMatchLink.provider == PROVIDER, ProviderMatchLink.sport == m.sport,
                                                  ProviderMatchLink.external_id == fm.external_id)) is None:
-        db.add(ProviderMatchLink(provider=PROVIDER, sport="football", external_id=fm.external_id, match_id=m.id,
+        db.add(ProviderMatchLink(provider=PROVIDER, sport=m.sport, external_id=fm.external_id, match_id=m.id,
                                  source_updated_at=fm.fetched_at))
     em.set_link(db, PROVIDER, "match", m.id, fm.external_id, "confirmed",
                 evidence={"start": _utc(fm.start_time).isoformat(), "rule": rule})
@@ -781,7 +820,7 @@ def _confirm_pair(db: Session, fm: FootballMatch, m: Match, home: Team | None, a
         if team is None or api_id in (None, ""):
             continue
         # команда подтверждается, только если её название совместимо; иначе — ручная проверка
-        em.set_link(db, "api-sports", "team", f"team:{team.id}", f"football:{api_id}", "confirmed" if ok else "probable",
+        em.set_link(db, "api-sports", "team", f"team:{team.id}", f"{m.sport}:{api_id}", "confirmed" if ok else "probable",
                     name=api_name, evidence={"fixture": {"flashscore": fm.external_id, "sportiq": m.id}, "rule": rule})
         team.name_en = team.name_en or api_name
     if fm.competition_id and fm.competition_id == m.competition_id:
@@ -794,7 +833,7 @@ def _confirm_pair(db: Session, fm: FootballMatch, m: Match, home: Team | None, a
                                 {"fixture": {"flashscore": fm.external_id, "sportiq": m.id}})
 
 
-def merge_api_cards(db: Session) -> dict[str, int]:
+def merge_api_cards(db: Session, sports: tuple[str, ...] = ("football",)) -> dict[str, int]:
     """Старые футбольные карточки API-Sports без связи с Flashscore: тот же турнир, время ±15 мин и хотя бы
     одна совместимая команда при единственном таком кандидате → связь. Если у матча Flashscore уже есть
     своя карточка (дубль) и на неё не ссылаются экспрессы — дубль удаляется, остаётся старая карточка."""
@@ -802,7 +841,7 @@ def merge_api_cards(db: Session) -> dict[str, int]:
 
     stats = {"linked": 0, "duplicates_removed": 0, "ambiguous": 0}
     linked = {mid for (mid,) in db.execute(select(FootballMatch.match_id).where(FootballMatch.match_id.is_not(None)))}
-    for m in db.scalars(select(Match).where(Match.sport == "football", Match.is_demo.is_(False), Match.id.like("as-%"))):
+    for m in db.scalars(select(Match).where(Match.sport.in_(sports), Match.is_demo.is_(False), Match.id.like("as-%"))):
         if m.id in linked:
             continue
         start = _utc(m.start_time)
@@ -929,12 +968,26 @@ def file_digest(path: Path) -> str:
     return h.hexdigest()
 
 
+NON_FOOTBALL_DIRS = {"hockey", "basketball", "volleyball", "tennis", "хоккей", "баскетбол", "волейбол", "теннис"}
+
+
+def is_football_har_path(folder: Path, path: Path) -> bool:
+    """Импорт HAR рассчитан на футбол: файлы из подпапок других видов спорта пропускаются (их HAR — для изучения)."""
+    try:
+        parts = path.relative_to(folder).parts[:-1]
+    except ValueError:
+        parts = path.parts
+    return not any(p.lower() in NON_FOOTBALL_DIRS for p in parts)
+
+
 def import_new_files(db: Session, folder: Path) -> list[str]:
     """Импорт HAR-файлов, которые ещё не импортировались (по SHA-256 файла). Только локальные файлы."""
     done = []
     seen = {r.params.get("fileHash") for r in db.scalars(select(SyncRun).where(SyncRun.provider == PROVIDER,
                                                                                 SyncRun.kind == "har_import"))}
     for path in sorted(folder.rglob("*.har")):
+        if not is_football_har_path(folder, path):
+            continue
         digest = file_digest(path)
         if digest in seen:
             continue
@@ -1057,7 +1110,7 @@ def standings_block(db: Session, match: Match, home: Team | None, away: Team | N
 
 def apply_card_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dict[str, Any]:
     """Дополняет payload карточки данными архива. Матчи истории — строго до начала матча."""
-    if match.sport != "football":
+    if match.sport not in SPORTS:
         return payload
     home, away = match_teams(db, match)
     fm = linked_fm(db, match)
@@ -1094,7 +1147,7 @@ def apply_card_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dic
         if not google_newer:
             payload["standings"], payload["standingsSource"] = rows, source
             used = True
-    elif home and away:
+    elif home and away and match.sport == "football":  # очки за победу в ОТ/по буллитам в хоккее иные — не считаем
         computed = computed_standings(db, match, fm, home, away)
         if computed is not None:
             payload["standings"], payload["standingsSource"] = computed
@@ -1208,7 +1261,7 @@ def lineup_block(db: Session, match: Match, fm: FootballMatch, lineups: dict[str
             "sideAPlayers": players("home"), "sideBPlayers": players("away")}
 
 
-def refresh_cards(db: Session) -> int:
+def refresh_cards(db: Session, sports: tuple[str, ...] = ("football",)) -> int:
     from app.services.match_context import completeness
 
     n = 0
@@ -1220,7 +1273,7 @@ def refresh_cards(db: Session) -> int:
         m.payload = {**payload, "limitations": completeness(_PayloadView(m, payload))}
         n += 1
     # будущие матчи тех же команд (форма/H2H из архива), даже без связанного матча Flashscore
-    for m in db.scalars(select(Match).where(Match.sport == "football", Match.is_demo.is_(False), Match.status == "upcoming")):
+    for m in db.scalars(select(Match).where(Match.sport.in_(sports), Match.is_demo.is_(False), Match.status == "upcoming")):
         home, away = match_teams(db, m)
         if home is None and away is None:
             continue
@@ -1307,8 +1360,11 @@ def football_details(db: Session, match: Match, all_player_stats: bool = False) 
         "topScorers": (fm.details or {}).get("topScorers") or {},
         "momentum": ((fm.details or {}).get("momentum") or {}).get("entries") or [],
         "odds": odds,
-        "metrics": {"home": team_metrics(db, fm.home_team_id, kickoff, exclude_external=fm.external_id) if fm.home_team_id else None,
-                    "away": team_metrics(db, fm.away_team_id, kickoff, exclude_external=fm.external_id) if fm.away_team_id else None},
+        "sport": match.sport,
+        "periodScores": (fm.extra or {}).get("periods") if match.sport == "hockey" else None,
+        "metrics": ({"home": team_metrics(db, fm.home_team_id, kickoff, exclude_external=fm.external_id) if fm.home_team_id else None,
+                     "away": team_metrics(db, fm.away_team_id, kickoff, exclude_external=fm.external_id) if fm.away_team_id else None}
+                    if match.sport == "football" else {"home": None, "away": None}),
         "limitations": [
             ("Коэффициенты: начальное значение и значения на моменты получения SPORTIQ — между запросами движение не видно."
              if odds
@@ -1316,10 +1372,15 @@ def football_details(db: Session, match: Match, all_player_stats: bool = False) 
             "Денежные объёмы ставок у источника отсутствуют.",
             ("" if not lineups else "Состав получен после начала матча — его известность до игры не подтверждена."
              if not any(r.known_before_kickoff for r in lineups.values()) else ""),
-            "" if len(periods) > 1 else "Статистика по таймам и полная статистика матча: недоступны (закрытый ресурс); "
-                                       "показана сводка поставщика за весь матч, если она есть.",
-            "" if incidents else "События матча (голы, карточки, замены по минутам): недоступны (закрытый ресурс).",
-            "Таблица, форма, домашние/выездные показатели и очные встречи — расчёт SPORTIQ по результатам Flashscore.",
+            "" if len(periods) > 1 else (f"Статистика по {'периодам' if match.sport == 'hockey' else 'таймам'} и полная "
+                                         "статистика матча: недоступны (закрытый ресурс); показана сводка поставщика за весь "
+                                         "матч, если она есть."),
+            "" if incidents else ("События матча (голы, удаления по минутам): недоступны (закрытый ресурс)."
+                                  if match.sport == "hockey" else
+                                  "События матча (голы, карточки, замены по минутам): недоступны (закрытый ресурс)."),
+            ("Форма и очные встречи — расчёт SPORTIQ по результатам Flashscore; таблица — Google Sports, если есть."
+             if match.sport == "hockey" else
+             "Таблица, форма, домашние/выездные показатели и очные встречи — расчёт SPORTIQ по результатам Flashscore."),
         ],
     }
 

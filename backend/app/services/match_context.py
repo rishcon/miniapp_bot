@@ -291,11 +291,13 @@ def fatigue(db: Session, geo: OpenMeteoClient | None, match: Match, past_home: l
 
 def completeness(match: Match) -> dict[str, Any]:
     p = match.payload
+    # хоккей из Flashscore: составы (звенья) и отсутствующие есть у источника
+    rosters = match.sport == "football" or (match.sport == "hockey" and bool(p.get("footballDetails")))
     blocks: list[tuple[str, bool | None]] = [
         ("Расписание и счёт", True),
         ("Коэффициенты", (p.get("oddsHistory") or {}).get("available", False)),
-        ("Составы", (p.get("lineups") or {}).get("confirmed", False) if match.sport == "football" else None),
-        ("Травмы", bool(p.get("injuries")) if match.sport == "football" else None),
+        ("Составы", (p.get("lineups") or {}).get("confirmed", False) if rosters else None),
+        ("Травмы", bool(p.get("injuries")) if rosters else None),
         ("Последние матчи", bool(p.get("recentA") or p.get("recentB"))),
         ("Личные встречи", bool(p.get("headToHead"))),
         ("Турнирная таблица", bool(p.get("standings"))),
@@ -312,7 +314,7 @@ def completeness(match: Match) -> dict[str, Any]:
     if "Турнирная таблица" in missing:
         notes += (" Таблица поставщика недоступна; расчётная таблица показывается только при полном наборе результатов."
                   if match.sport == "football" else " Таблица текущего сезона недоступна на бесплатном тарифе API-Sports.")
-    if match.sport != "football":
+    if not rosters:
         notes += " Составы и травмы для этого вида спорта у источника недоступны."
     return {"completenessPct": round(len(got) / len(applicable) * 100), "missingBlocks": missing, "notes": notes}
 

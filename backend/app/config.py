@@ -121,6 +121,10 @@ class Settings(BaseSettings):
     football_provider: Literal["flashscore", "api-sports"] = "flashscore"
     football_api_sports_enabled: bool = False
     football_serpapi_enabled: bool = False
+    # Виды спорта, которые берутся из Flashscore (сетевой сбор). Для них API-Sports выключен, если сетевой сбор
+    # разрешён; без права на сетевой сбор хоккей возвращается к API-Sports. Откат хоккея: HOCKEY_API_SPORTS_ENABLED=true.
+    flashscore_sports: str = "football,hockey"
+    hockey_api_sports_enabled: bool = False
 
     # --- Flashscore: сетевой сбор только при наличии прав на автоматизированное использование данных ---
     flashscore_provider_enabled: bool = True
@@ -188,9 +192,21 @@ class Settings(BaseSettings):
         return (self.flashscore_provider_enabled and self.flashscore_network_enabled
                 and bool(self.flashscore_usage_permission.strip()))
 
+    @property
+    def flashscore_sport_list(self) -> tuple[str, ...]:
+        return tuple(s.strip() for s in self.flashscore_sports.split(",") if s.strip())
+
+    def flashscore_for(self, sport: str) -> bool:
+        """Вид спорта собирается из Flashscore по сети (право есть, вид спорта включён, API-Sports для него выключен)."""
+        return (self.flashscore_network_allowed and sport in self.flashscore_sport_list
+                and not self.api_sports_enabled_for(sport))
+
     def api_sports_enabled_for(self, sport: str) -> bool:
         if sport == "football":
             return self.football_provider == "api-sports" or self.football_api_sports_enabled
+        if sport == "hockey":
+            return (self.hockey_api_sports_enabled or "hockey" not in self.flashscore_sport_list
+                    or not self.flashscore_network_allowed)
         return True
 
     def serpapi_enabled_for(self, sport: str) -> bool:

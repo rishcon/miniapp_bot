@@ -38,6 +38,9 @@ class Score:
     regular_home: int | None = None  # счёт без учёта серии пенальти, если поставщик его дал
     regular_away: int | None = None
     display: str | None = None  # как показано поставщиком (в H2H победитель серии получает +1)
+    # Сырые поля счёта по частям из списков матчей (BA…BJ, AT/AU). Значение зависит от вида спорта:
+    # футбол — BC/BD второй тайм; хоккей — BA/BB, BC/BD, BE/BF периоды, BG/BH овертайм, AT/AU основное время.
+    parts: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass

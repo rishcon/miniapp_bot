@@ -49,6 +49,30 @@ CARD_WINDOW_AHEAD = timedelta(days=7)
 SEASONS_REFRESH = timedelta(days=1)
 DISCOVERY_REFRESH = timedelta(days=7)
 REGULAR_FINISH = "3"  # стадия Flashscore «Завершён» (без доп. времени и пенальти)
+SPORT_PREFIX = {"football": "/football/", "hockey": "/hockey/"}
+# Части подробностей, которые есть у вида спорта (HAR 01.12.2026: у хоккея нет вероятных составов,
+# бомбардиров и статистики игроков в открытом GraphQL)
+SPORT_PARTS = {"football": None, "hockey": {"odds", "missing", "form", "lineups", "summary_stats"}}
+HOCKEY_PERIODS = ("1-й период", "2-й период", "3-й период")
+
+
+def network_sports(settings: Settings) -> tuple[str, ...]:
+    """Виды спорта, которые собираются из Flashscore по сети."""
+    return tuple(s for s in settings.flashscore_sport_list if s in SPORT_PREFIX and settings.flashscore_for(s))
+
+
+def _enabled_comps(db: Session, sports: tuple[str, ...]) -> list[Competition]:
+    return list(db.scalars(select(Competition).where(Competition.sport.in_(sports), Competition.enabled.is_(True))))
+
+
+def _sport_of(db: Session, fm: FootballMatch) -> str:
+    comp = db.get(Competition, fm.competition_id) if fm.competition_id else None
+    return comp.sport if comp else "football"
+
+
+def _allowed(sport: str, parts: tuple[str, ...]) -> tuple[str, ...]:
+    allowed = SPORT_PARTS.get(sport)
+    return parts if allowed is None else tuple(p for p in parts if p in allowed)
 DENIED_RETRY = {429: timedelta(hours=24)}  # 401/403 — без повторов до ручного сброса
 
 
@@ -112,7 +136,7 @@ def make_client(db: Session, settings: Settings, max_requests: int | None = None
 def record_denied(db: Session, exc: FlashscoreAccessDenied, report: NetReport) -> None:
     if exc.status == 0:
         return  # ресурс уже был заблокирован ранее — запрос не выполнялся
-    db.add(SyncRun(provider=PROVIDER, sport="football", kind="flashscore_blocked", status="error", finished_at=utcnow(),
+    db.add(SyncRun(provider=PROVIDER, sport="all", kind="flashscore_blocked", status="error", finished_at=utcnow(),
                    params={"resource": exc.resource, "status": exc.status}, error=f"HTTP {exc.status}: {exc.url[:200]}"))
     db.commit()
     report.blocked.append(f"{exc.resource}: HTTP {exc.status}")
@@ -152,19 +176,21 @@ def score_candidate(comp: Competition, path: str, name: str) -> int:
 
 
 def discover(db: Session, client: FlashscoreClient, report: NetReport, comps: list[Competition] | None = None) -> None:
-    """Страница стран → страницы нужных стран → ссылки турниров → сопоставление с каталогом."""
-    comps = comps if comps is not None else list(db.scalars(select(Competition).where(
-        Competition.sport == "football", Competition.enabled.is_(True))))
-    todo = [c for c in comps if page_link(db, c.id) is None]
+    """Страница стран вида спорта → страницы нужных стран → ссылки турниров → сопоставление с каталогом."""
+    comps = comps if comps is not None else _enabled_comps(db, ("football",))
+    todo = [c for c in comps if page_link(db, c.id) is None and c.sport in SPORT_PREFIX]
     if not todo:
         return
-    countries = dict((em.normalize(name), path) for path, name in links_from_html(client.page("/football/"), "/football/"))
     by_country: dict[str, list[Competition]] = {}
+    country_pages: dict[str, dict[str, str]] = {}
     for c in todo:
-        path = countries.get(em.normalize(c.country))
+        root = SPORT_PREFIX[c.sport]
+        if root not in country_pages:
+            country_pages[root] = dict((em.normalize(name), path) for path, name in links_from_html(client.page(root), root))
+        path = country_pages[root].get(em.normalize(c.country))
         if path is None:
             em.set_link(db, PROVIDER, "competition_page", c.id, None, "ambiguous", name=c.name,
-                        evidence={"reason": f"страна «{c.country}» не найдена на /football/"})
+                        evidence={"reason": f"страна «{c.country}» не найдена на {root}"})
             report.inc("discover_country_missing")
             continue
         by_country.setdefault(path, []).append(c)
@@ -329,7 +355,8 @@ def detail_plan(db: Session, now: datetime, settings: Settings, *, near_only: bo
     """План запросов подробностей. Предстоящие — по лестнице LADDER (чем ближе начало, тем чаще и уже набор);
     за 75 минут — опрос состава каждые 10 минут до официального; завершённые за N дней — недостающее, один раз.
     near_only — только матчи ближайших 2,5 часов (быстрый цикл)."""
-    comps = {c.id for c in db.scalars(select(Competition).where(Competition.sport == "football", Competition.enabled.is_(True)))}
+    sports = network_sports(settings) or ("football",)
+    comps = {c.id: c.sport for c in _enabled_comps(db, sports)}
     back = now - (LINEUP_AFTER_START if near_only else timedelta(days=settings.flashscore_details_days_back))
     ahead = now + (NEAR_WINDOW if near_only else CARD_WINDOW_AHEAD)
     plan = []
@@ -350,10 +377,11 @@ def detail_plan(db: Session, now: datetime, settings: Settings, *, near_only: bo
                 parts.append("player_stats")
             if "odds" not in fetched:
                 parts.append("odds")  # начальный и последний коэффициент — один раз после матча
+            parts = list(_allowed(comps[fm.competition_id], tuple(parts)))
             if parts:
                 plan.append((fm, tuple(parts)))
         elif fm.status in ("upcoming", "live"):
-            parts = upcoming_parts(db, fm, now)
+            parts = _allowed(comps[fm.competition_id], upcoming_parts(db, fm, now))
             if parts:
                 plan.append((fm, parts))
     # сначала ближайшие предстоящие (составы и коэффициенты меняются), затем завершённые — от свежих к старым
@@ -407,13 +435,15 @@ def sync_details(db: Session, client: FlashscoreClient, report: NetReport, now: 
 ALL_MATCH_PARTS = ("predicted", "lineups", "missing", "form", "scorers", "odds", "summary_stats", "player_stats")
 
 
-def parts_for(fm: FootballMatch) -> tuple[str, ...]:
+def parts_for(fm: FootballMatch, sport: str = "football") -> tuple[str, ...]:
     """Что имеет смысл запрашивать у матча в его текущем состоянии."""
     if fm.status == "upcoming":
-        return ("predicted", "lineups", "missing", "form", "scorers", "odds")
-    if fm.status == "live":
-        return ("lineups", "summary_stats", "odds")
-    return ("lineups", "summary_stats", "player_stats", "odds")
+        parts: tuple[str, ...] = ("predicted", "lineups", "missing", "form", "scorers", "odds")
+    elif fm.status == "live":
+        parts = ("lineups", "summary_stats", "odds")
+    else:
+        parts = ("lineups", "summary_stats", "player_stats", "odds")
+    return _allowed(sport, parts)
 
 
 def fetch_match_parts(db: Session, settings: Settings, fm: FootballMatch, parts: tuple[str, ...], *, kind: str,
@@ -422,7 +452,9 @@ def fetch_match_parts(db: Session, settings: Settings, fm: FootballMatch, parts:
     """Запрашивает части одного матча, импортирует ответы, обновляет карточку и общие снимки коэффициентов.
     Ошибки источника не бросаются наружу: результат — в журнале sync_runs (kind=flashscore_net_<kind>)."""
     now = now or utcnow()
-    run = SyncRun(provider=PROVIDER, sport="football", kind=f"flashscore_net_{kind}",
+    sport = _sport_of(db, fm)
+    parts = _allowed(sport, parts)
+    run = SyncRun(provider=PROVIDER, sport=sport, kind=f"flashscore_net_{kind}",
                   params={"matchId": fm.match_id, "eventId": fm.external_id, "parts": list(parts)})
     db.add(run)
     db.commit()
@@ -496,13 +528,16 @@ def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: st
     home, away = db.get(Team, fm.home_team_id), db.get(Team, fm.away_team_id)
     fetched = _iso(fm.fetched_at)
     score = f"{fm.home_score}:{fm.away_score}" if fm.status in ("live", "finished") and fm.home_score is not None else None
-    periods = [{"label": "1-й тайм", "home": fm.ht_home, "away": fm.ht_away}] if fm.ht_home is not None else []
-    if fm.status == "finished" and fm.stage_code == REGULAR_FINISH and fm.home_score is not None:
-        # «Завершён» в основное время: итоговый счёт = счёт основного времени (нужен для расчёта экспресса).
-        # После доп. времени/пенальти (10/11) счёт основного времени из списка не известен — расчёт ждёт.
-        periods.append({"label": "Основное время", "home": fm.home_score, "away": fm.away_score})
+    if comp.sport == "hockey":
+        periods = hockey_periods(fm)
+    else:
+        periods = [{"label": "1-й тайм", "home": fm.ht_home, "away": fm.ht_away}] if fm.ht_home is not None else []
+        if fm.status == "finished" and fm.stage_code == REGULAR_FINISH and fm.home_score is not None:
+            # «Завершён» в основное время: итоговый счёт = счёт основного времени (нужен для расчёта экспресса).
+            # После доп. времени/пенальти (10/11) счёт основного времени из списка не известен — расчёт ждёт.
+            periods.append({"label": "Основное время", "home": fm.home_score, "away": fm.away_score})
     return {
-        "id": match_id, "sport": "football", "country": comp.country, "countryCode": comp.country_code,
+        "id": match_id, "sport": comp.sport, "country": comp.country, "countryCode": comp.country_code,
         "competitionId": comp.id, "tournament": comp.name, "round": fm.round or "", "gender": comp.gender,
         "date": game_day_iso(fm.start_time), "startTimeIso": _iso(fm.start_time),
         "lastUpdatedIso": fetched, "participantA": home.name if home else "—", "participantB": away.name if away else "—",
@@ -527,14 +562,31 @@ def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: st
     }
 
 
+def hockey_periods(fm: FootballMatch) -> list[dict[str, Any]]:
+    """Счёт по периодам (+ овертайм) и основное время. Сумма трёх периодов — основа расчёта экспресса
+    (рынки Flashscore FULL_TIME в хоккее рассчитываются по основному времени, проверено 01.12.2026)."""
+    extra = fm.extra or {}
+    out = []
+    for label, pair in zip(HOCKEY_PERIODS, extra.get("periods") or [], strict=False):
+        if pair and pair[0] is not None and pair[1] is not None:
+            out.append({"label": label, "home": pair[0], "away": pair[1]})
+    ot = extra.get("overtime")
+    if ot and ot[0] is not None and ot[1] is not None:
+        out.append({"label": "Овертайм", "home": ot[0], "away": ot[1]})
+    if fm.status == "finished" and len([x for x in out if x["label"] in HOCKEY_PERIODS]) == 3:
+        reg = extra.get("regular") or [sum(x["home"] for x in out[:3]), sum(x["away"] for x in out[:3])]
+        out.append({"label": "Основное время", "home": reg[0], "away": reg[1]})
+    return out
+
+
 PROVIDER_FIELDS = ("status", "score", "periodScores", "startTimeIso", "date", "round", "venue", "city", "lastUpdatedIso")
 
 
-def sync_cards(db: Session, now: datetime) -> dict[str, int]:
-    """Карточки футбольных матчей каталога из архива Flashscore (окно −3…+7 дней). Связанная карточка
+def sync_cards(db: Session, now: datetime, sports: tuple[str, ...] = ("football",)) -> dict[str, int]:
+    """Карточки матчей каталога из архива Flashscore (окно −3…+7 дней). Связанная карточка
     (тот же матч, ранее созданный API-Sports) обновляется, новая не создаётся — без дублей."""
     stats = {"created": 0, "updated": 0}
-    comps = {c.id: c for c in db.scalars(select(Competition).where(Competition.sport == "football", Competition.enabled.is_(True)))}
+    comps = {c.id: c for c in _enabled_comps(db, sports)}
     for fm in db.scalars(select(FootballMatch).where(FootballMatch.source == PROVIDER,
                                                      FootballMatch.start_time >= now - CARD_WINDOW_BACK,
                                                      FootballMatch.start_time <= now + CARD_WINDOW_AHEAD)):
@@ -552,11 +604,11 @@ def sync_cards(db: Session, now: datetime) -> dict[str, int]:
             m.status, m.start_time, m.date = fm.status, _utc(fm.start_time), fresh["date"]
             stats["updated"] += 1
             continue
-        mid = f"fs-football-{fm.external_id}"
+        mid = f"fs-{comp.sport}-{fm.external_id}"
         m = db.get(Match, mid)
         payload = card_payload(db, fm, comp, mid)
         if m is None:
-            m = Match(id=mid, sport="football", competition_id=comp.id, date=payload["date"], start_time=_utc(fm.start_time),
+            m = Match(id=mid, sport=comp.sport, competition_id=comp.id, date=payload["date"], start_time=_utc(fm.start_time),
                       status=fm.status, is_demo=False, payload=payload)
             db.add(m)
             stats["created"] += 1
@@ -618,6 +670,7 @@ def download_logos(db: Session, client: FlashscoreClient, settings: Settings, no
 def update_source_status(db: Session, settings: Settings, report: NetReport | None = None) -> None:
     src = db.get(DataSource, fs.DATA_SOURCE_ID) or DataSource(id=fs.DATA_SOURCE_ID, name="Flashscore", scope="", status="offline")
     db.add(src)
+    hockey = "hockey" in network_sports(settings)
     if not settings.flashscore_network_allowed:
         src.status = "offline"
         src.scope = ("Футбол: единственный источник. Сетевой сбор выключен — нет подтверждённого права на "
@@ -629,7 +682,9 @@ def update_source_status(db: Session, settings: Settings, report: NetReport | No
         src.status = "online" if report is not None else src.status
         src.scope = ("Футбол: расписание, результаты, сезоны, составы и схемы, отсутствующие, сводная статистика, "
                      "статистика игроков, коэффициенты 1xBet.kz/Fonbet.kz/Oinabet. Недоступны: таблица поставщика, "
-                     "статистика по таймам, события, H2H")
+                     "статистика по таймам, события, H2H"
+                     + ("; хоккей: расписание, результаты по периодам, составы (звенья), отсутствующие, броски, "
+                        "форма, коэффициенты на основное время" if hockey else ""))
         if report is not None:
             src.last_sync = utcnow()
     db.commit()
@@ -641,10 +696,12 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
     report = NetReport()
     own = client is None
     client = client or make_client(db, settings, max_requests)
-    run = SyncRun(provider=PROVIDER, sport="football", kind="flashscore_net_cycle", params={"competitions": competition_ids})
+    sports = network_sports(settings) or ("football",)
+    run = SyncRun(provider=PROVIDER, sport=",".join(sports), kind="flashscore_net_cycle",
+                  params={"competitions": competition_ids})
     db.add(run)
     db.commit()
-    comps = list(db.scalars(select(Competition).where(Competition.sport == "football", Competition.enabled.is_(True))))
+    comps = _enabled_comps(db, sports)
     if competition_ids:
         comps = [c for c in comps if c.id in competition_ids]
     try:
@@ -664,8 +721,8 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
         record_denied(db, exc, report)
     except FlashscoreBudgetExhausted as exc:
         report.add(f"Остановлено: {exc}; продолжение — в следующем цикле (прогресс сохранён)")
-    report.counts.update({f"cards_{k}": v for k, v in sync_cards(db, now).items()})
-    report.counts.update({f"merge_{k}": v for k, v in fs.merge_api_cards(db).items()})
+    report.counts.update({f"cards_{k}": v for k, v in sync_cards(db, now, sports).items()})
+    report.counts.update({f"merge_{k}": v for k, v in fs.merge_api_cards(db, sports).items()})
     from app.services.flashscore_odds import mirror_all
 
     report.inc("odds_mirrored", mirror_all(db))  # котировки новых карточек — в общие снимки (без запросов)
@@ -678,7 +735,7 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
         report.requests = client.requests
         if own:
             client.close()
-    report.inc("cards_refreshed", fs.refresh_cards(db))
+    report.inc("cards_refreshed", fs.refresh_cards(db, sports))
     run = db.get(SyncRun, run.id)
     run.status = "partial" if report.blocked else "ok"
     run.finished_at, run.requests_made = utcnow(), report.requests

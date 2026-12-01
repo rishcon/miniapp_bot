@@ -336,10 +336,10 @@ def match_football_details(match_id: str, _: UserDep, db: DbDep, settings: Setti
                            all_player_stats: Annotated[bool, Query(alias="allPlayerStats")] = False) -> JsonObject:
     """Подробности футбольного матча из архива (статистика по таймам, составы, игроки, события,
     начальные/последние коэффициенты, показатели команд на момент начала). Только сохранённые данные."""
-    from app.services.flashscore_sync import football_details
+    from app.services.flashscore_sync import SPORTS, football_details
 
     match = _get_match(db, settings, match_id)
-    details = football_details(db, match, all_player_stats=all_player_stats) if match.sport == "football" else None
+    details = football_details(db, match, all_player_stats=all_player_stats) if match.sport in SPORTS else None
     if details is None:
         return {"matchId": match_id, "available": False,
                 "reason": "Подробные данные по этому матчу не импортированы (нужен сохранённый ответ Flashscore)."}

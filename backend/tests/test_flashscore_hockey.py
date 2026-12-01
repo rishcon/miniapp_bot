@@ -1,0 +1,211 @@
+"""Хоккей из Flashscore (сетевой режим на подменённом транспорте; данные синтетические).
+
+Формат повторяет проверенные 01.12.2026 ответы: страница турнира /hockey/<страна>/<турнир>/ со встроенными
+results/fixtures, счёт по периодам BA…BF, овертайм BG/BH, основное время AT/AU; рынки FULL_TIME — основное время.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+
+import httpx
+from sqlalchemy import select
+
+from app.config import Settings
+from app.db import SessionLocal
+from app.models import Competition, Match
+from app.models.football import FootballMatch, MatchLineup, MatchTeamStat
+from app.providers.flashscore import matches
+from app.services import flashscore_network as net
+from app.services import flashscore_sync as fs
+from tests.test_flashscore_network import settings as fs_settings
+
+NOW = datetime(2033, 1, 20, 12, 0, tzinfo=timezone.utc)
+T = int(NOW.timestamp())
+DAY = 86400
+HDR = "ZA÷РОССИЯ: КХЛ¬ZEE÷tplKHL001¬ZB÷158¬ZY÷Россия¬ZC÷stgKHL001¬ZE÷seaKHL001¬ZL÷/hockey/russia/khl/¬"
+TEAMS = [("hA000001", "Металлург Мг", "metallurg-magnitogorsk"), ("hB000001", "Трактор", "traktor-chelyabinsk"),
+         ("hC000001", "ЦСКА", "cska-moscow"), ("hD000001", "СКА", "ska-st-petersburg")]
+A, B, C, D = TEAMS
+
+
+def ev(eid, ts, h, a, ab, ac, score=None, periods=None, ot=None, regular=None):
+    s = (f"AA÷{eid}¬AD÷{ts}¬AB÷{ab}¬AC÷{ac}¬PX÷{h[0]}¬AE÷{h[1]}¬WU÷{h[2]}¬"
+         f"PY÷{a[0]}¬AF÷{a[1]}¬WV÷{a[2]}¬")
+    if score:
+        s += f"AG÷{score[0]}¬AH÷{score[1]}¬"
+    for (kh, ka), pair in zip((("BA", "BB"), ("BC", "BD"), ("BE", "BF")), periods or [], strict=False):
+        s += f"{kh}÷{pair[0]}¬{ka}÷{pair[1]}¬"
+    if ot:
+        s += f"BG÷{ot[0]}¬BH÷{ot[1]}¬"
+    if regular:
+        s += f"AT÷{regular[0]}¬AU÷{regular[1]}¬"
+    return s
+
+
+# Завершён в основное время 3:5; после овертайма 4:5 (основное время 4:4); предстоящий
+RESULTS = [ev("hk000001", T - DAY, A, B, "3", "3", (3, 5), [(2, 1), (0, 1), (1, 3)], regular=(3, 5)),
+           ev("hk000002", T - DAY, C, D, "3", "10", (4, 5), [(0, 2), (1, 2), (3, 0)], ot=(0, 1), regular=(4, 4))]
+FIXTURES = [ev("hk000003", T + DAY, D, A, "1", "1")]
+
+
+def page(results, fixtures):
+    r = "SA÷4¬~" + HDR + "~" + "~".join(results) + "~A1÷¬"
+    f = "SA÷4¬~" + HDR + "~" + "~".join(fixtures) + "~A1÷¬"
+    return (f"<html><script>cjs.initialFeeds['results'] = {{\n data: `{r}`,\n}};\n"
+            f"cjs.initialFeeds['fixtures'] = {{\n data: `{f}`,\n}};</script></html>")
+
+
+SEASONS = {"data": {"getTournamentSeasons": {
+    "requested": {"tournamentId": "seaKHL001", "tournamentTemplateId": "tplKHL001", "start": "2032", "end": "2033",
+                  "isCurrent": True, "tournamentStages": {"requested": {"id": "stgKHL001", "leagueNames": {
+                      "country": "Россия", "tournament": "КХЛ"}}}},
+    "other": []}}}
+SUMMARY = {"data": {"findEventById": {"eventParticipants": [
+    {"id": "epH", "type": {"side": "HOME"}, "stats": [{"values": [{"type": "shots_on_goal", "name": "Ударов в створ", "label": "25", "value": "25"}]}]},
+    {"id": "epA", "type": {"side": "AWAY"}, "stats": [{"values": [{"type": "shots_on_goal", "name": "Ударов в створ", "label": "30", "value": "30"}]}]}]}}}
+LINEUP = {"data": {"findEventById": {"eventParticipants": [
+    {"id": "epH", "type": {"side": "HOME"}, "name": "Металлург Мг", "lineup": {
+        "players": [{"id": "pH000001", "listName": "Вратарёв", "number": "30"}], "formation": {"name": "4 звена", "lines": []},
+        "groups": [{"groupType": "STARTERS", "playerIds": ["pH000001"]}], "coaches": {"players": []}, "usedSubstitutions": []}},
+    {"id": "epA", "type": {"side": "AWAY"}, "name": "Трактор", "lineup": {
+        "players": [{"id": "pB000001", "listName": "Защитников", "number": "5"}], "formation": {"name": "4 звена", "lines": []},
+        "groups": [{"groupType": "STARTERS", "playerIds": ["pB000001"]}], "coaches": {"players": []}, "usedSubstitutions": []}}]}}}
+MISSING = {"data": {"findEventById": {"eventParticipants": [
+    {"id": "epH", "type": {"side": "HOME"}, "lineup": {"missingPlayers": [{"reason": "Травма", "player": {"participantId": "pD000009", "name": "Травмов"}}],
+                                                         "unsureMissingPlayers": []}}]}}}
+FORM = {"data": {"findEventById": {"eventParticipants": [
+    {"id": "epH", "type": {"side": "HOME"}, "table": {"rows": [{"values": [{"label": "2."}]}], "tournamentStage": {"id": "stgKHL001"}},
+     "participants": [{"participant": {"id": "hD000001", "lastEvents": []}}]},
+    {"id": "epA", "type": {"side": "AWAY"}, "table": {"rows": [{"values": [{"label": "5."}]}], "tournamentStage": {"id": "stgKHL001"}},
+     "participants": [{"participant": {"id": "hA000001", "lastEvents": []}}]}]}}}
+
+
+def odds_body(bookmakers=((471, "1xBet.kz"), (547, "Fonbet.kz"), (1291, "Oinabet"))):
+    groups = []
+    for bid, _ in bookmakers:
+        groups.append({"bookmakerId": bid, "bettingType": "HOME_DRAW_AWAY", "bettingScope": "FULL_TIME", "odds": [
+            {"eventParticipantId": "epH", "value": "1.80", "opening": "1.85", "active": True},
+            {"eventParticipantId": None, "value": "4.20", "opening": "4.10", "active": True},
+            {"eventParticipantId": "epA", "value": "3.90", "opening": "3.80", "active": True}]})
+        groups.append({"bookmakerId": bid, "bettingType": "OVER_UNDER", "bettingScope": "FULL_TIME", "odds": [
+            {"selection": "OVER", "handicap": {"value": "5.5"}, "value": "1.95", "opening": "1.9", "active": True},
+            {"selection": "UNDER", "handicap": {"value": "5.5"}, "value": "1.85", "opening": "1.9", "active": True}]})
+        groups.append({"bookmakerId": bid, "bettingType": "OVER_UNDER", "bettingScope": "FIRST_PERIOD", "odds": [
+            {"selection": "OVER", "handicap": {"value": "1.5"}, "value": "1.70", "opening": "1.7", "active": True},
+            {"selection": "UNDER", "handicap": {"value": "1.5"}, "value": "2.05", "opening": "2.0", "active": True}]})
+    return {"data": {"findOddsByEventId": {"settings": {"bookmakers": [{"bookmaker": {"id": b, "name": n}} for b, n in bookmakers]},
+                                           "odds": groups}}}
+
+
+class Fake:
+    def __init__(self) -> None:
+        self.calls: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(request)
+        path = request.url.path
+        assert "flashscore.ninja" not in request.url.host, "закрытые фиды не запрашиваются"
+        if request.url.host == "static.flashscore.com":
+            return httpx.Response(200, content=b"PNG")
+        if path.endswith("pq_graphql"):
+            h = request.url.params["_hash"]
+            assert h not in ("dplie", "dtsce", "epmsse", "epmsd"), f"у хоккея нет ресурса {h}"
+            body = {"lph": SEASONS, "dsos2": SUMMARY, "dlie2": LINEUP, "dmpe2": MISSING, "dsof": FORM, "oce": odds_body()}[h]
+            return httpx.Response(200, text=json.dumps(body))
+        pages = {"/hockey/": '<a href="/hockey/russia/">Россия</a><a href="/hockey/usa/">США</a>',
+                 "/hockey/russia/": ('<a href="/hockey/russia/vhl/">ВХЛ</a>'
+                                     '<a href="/hockey/russia/khl/">КХЛ</a>'),
+                 "/hockey/russia/khl/": page(RESULTS, FIXTURES)}
+        if path in pages:
+            return httpx.Response(200, text=pages[path])
+        assert not path.startswith("/football/"), "в хоккейном цикле футбольные страницы не нужны"
+        return httpx.Response(404, text="not found")
+
+
+def hockey_settings(**kw) -> Settings:
+    return fs_settings(**kw)
+
+
+def test_hockey_switches_from_api_sports_only_with_network_permission() -> None:
+    s = hockey_settings()
+    assert s.flashscore_for("hockey") and not s.api_sports_enabled_for("hockey")
+    assert s.api_sports_enabled_for("basketball")
+    assert hockey_settings(flashscore_usage_permission="").api_sports_enabled_for("hockey")  # без права — откат
+    assert hockey_settings(hockey_api_sports_enabled=True).api_sports_enabled_for("hockey")
+    assert not hockey_settings(flashscore_sports="football").flashscore_for("hockey")
+    assert net.network_sports(s) == ("football", "hockey")
+
+
+def test_event_list_keeps_hockey_period_fields() -> None:
+    _, events = matches.parse_event_list("SA÷4¬~" + HDR + "~" + RESULTS[1] + "~A1÷¬", "results")
+    sc = events[0].score
+    assert (sc.home, sc.away) == (4, 5)
+    assert sc.parts["AT"] == 4 and sc.parts["AU"] == 4 and sc.parts["BG"] == 0 and sc.parts["BH"] == 1
+
+
+def test_hockey_cycle_cards_periods_odds_and_settlement() -> None:
+    from app.services.lifecycle import _score
+    from app.services.odds import latest_quotes
+
+    s = hockey_settings()
+    fake = Fake()
+    with SessionLocal() as db:
+        comp = db.get(Competition, "hk-khl")
+        comp.coverage = {**(comp.coverage or {}), "api-sports": {"providerName": "KHL"}}
+        db.commit()
+        with net.make_client(db, s, transport=httpx.MockTransport(fake), sleep=lambda _: None) as c:
+            rep = net.run_cycle(db, s, NOW, competition_ids=["hk-khl"], history=False, client=c)
+        assert rep.blocked == []
+        assert net.page_link(db, "hk-khl").external_id == "/hockey/russia/khl/"
+
+        fms = {f.external_id: f for f in db.scalars(select(FootballMatch).where(FootballMatch.competition_id == "hk-khl"))}
+        ot = fms["hk000002"]
+        assert ot.ht_home is None and "secondHalf" not in (ot.extra or {})  # таймов в хоккее нет
+        assert ot.extra["periods"] == [[0, 2], [1, 2], [3, 0]] and ot.extra["overtime"] == [0, 1]
+        assert ot.extra["regular"] == [4, 4]
+
+        card = db.get(Match, "fs-hockey-hk000002")
+        assert card is not None and card.sport == "hockey" and card.payload["score"] == "4:5"
+        labels = [p["label"] for p in card.payload["periodScores"]]
+        assert labels == ["1-й период", "2-й период", "3-й период", "Овертайм", "Основное время"]
+        assert _score(card, "regular_time") == (4, 4)  # экспресс рассчитывается по основному времени
+        regular = db.get(Match, "fs-hockey-hk000001")
+        assert _score(regular, "regular_time") == (3, 5)
+
+        done = fms["hk000001"]
+        stat = db.scalar(select(MatchTeamStat).where(MatchTeamStat.football_match_id == done.id))
+        assert stat.stat_key == "shots_on_goal" and float(stat.home_value) == 25
+        assert db.scalar(select(MatchLineup).where(MatchLineup.football_match_id == done.id)).formation == "4 звена"
+        assert regular.payload["footballDetails"]["available"] is True
+
+        up = db.get(Match, "fs-hockey-hk000003")
+        assert up.payload["injuries"]["sideA"][0]["reason"] == "Травма"
+        quotes = [q for q in latest_quotes(db, up.id) if q.selectable]
+        assert {q.period for q in quotes} == {"regular_time"}  # 1-й период в экспресс не идёт
+        assert {q.bookmaker for q in quotes} == {"1xBet.kz", "Fonbet.kz", "Oinabet"}
+        assert any(q.market == "total" and q.line == Decimal("5.5") for q in quotes)
+        assert {q.side for q in quotes if q.market == "win"} == {"home", "draw", "away"}
+        # football_details для хоккея: без футбольных показателей (xG и т. п.)
+        details = fs.football_details(db, up)
+        assert details["sport"] == "hockey" and details["metrics"] == {"home": None, "away": None}
+
+
+def test_hockey_parts_exclude_missing_resources() -> None:
+    fm = FootballMatch(source="flashscore", external_id="x", status="upcoming")
+    assert set(net.parts_for(fm, "hockey")) == {"lineups", "missing", "form", "odds"}
+    assert "predicted" in net.parts_for(fm, "football")
+    fm.status = "finished"
+    assert set(net.parts_for(fm, "hockey")) == {"lineups", "summary_stats", "odds"}
+
+
+def test_har_import_skips_other_sport_folders(tmp_path: Path) -> None:
+    root = tmp_path / "flashscore"
+    assert fs.is_football_har_path(root, root / "Football" / "a.har")
+    assert fs.is_football_har_path(root, root / "a.har")
+    assert not fs.is_football_har_path(root, root / "hockey" / "a.har")
+    assert not fs.is_football_har_path(root, root / "Basketball" / "x" / "a.har")
+

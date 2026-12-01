@@ -117,7 +117,7 @@ def _check_quote(db: Session, match: Match, leg: dict[str, Any], settings: Setti
 
 
 def _recheck_leg_flashscore(db: Session, match: Match, leg: dict[str, Any], settings: Settings, now: datetime) -> tuple[dict[str, Any], str]:
-    """Футбол из Flashscore: актуальные коэффициенты и официальный состав (2 запроса)."""
+    """Футбол и хоккей из Flashscore: актуальные коэффициенты и официальный состав (2 запроса)."""
     from app.services import flashscore_sync as fs
     from app.services.flashscore_network import fetch_match_parts
 
@@ -180,7 +180,7 @@ def run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Set
             match = db.get(Match, leg["matchId"])
             if match is None:
                 continue
-            if client is None and leg["sport"] == "football" and settings.flashscore_network_allowed:
+            if client is None and settings.flashscore_for(leg["sport"]):
                 new_leg, note = _recheck_leg_flashscore(db, match, leg, settings, now)
             elif client is None:
                 continue

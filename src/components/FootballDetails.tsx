@@ -23,7 +23,8 @@ export function useFootballDetails(match: MatchItem, reloadKey = 0): {
   const [details, setDetails] = useState<FootballDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const available = match.sport === 'football' && Boolean(match.footballDetails?.available);
+  // футбол и хоккей из Flashscore (у хоккея — броски, звенья, отсутствующие, коэффициенты)
+  const available = (match.sport === 'football' || match.sport === 'hockey') && Boolean(match.footballDetails?.available);
 
   useEffect(() => {
     if (!available) {

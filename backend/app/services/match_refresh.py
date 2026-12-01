@@ -47,7 +47,7 @@ def refresh_match(db: Session, settings: Settings, match: Match, *, auto: bool =
     now = now or utcnow()
     if match.is_demo:
         return _result(False, "Демонстрационные данные не обновляются.")
-    if match.sport == "football" and not settings.api_sports_enabled_for("football"):
+    if match.sport in ("football", "hockey") and not settings.api_sports_enabled_for(match.sport):
         return _refresh_football(db, settings, match, auto, now)
     return _refresh_api_sports(db, settings, match, auto, now)
 
@@ -69,7 +69,7 @@ def _refresh_football(db: Session, settings: Settings, match: Match, auto: bool,
         fetched = [datetime.fromisoformat(v) for v in ((fm.details or {}).get("netFetched") or {}).values()]
         if fetched and now - _utc(max(fetched)) < AUTO_MIN_AGE:
             return _result(False, "Данные свежие — обновление не требуется.", updatedAt=_iso(max(fetched)))
-    parts = parts_for(fm)
+    parts = parts_for(fm, match.sport)
     run = fetch_match_parts(db, settings, fm, parts, kind="manual", interval_sec=MANUAL_INTERVAL_SEC, now=now)
     if run.status != "ok":
         return _result(False, f"Flashscore не ответил: {run.error or run.status}", source="Flashscore")
@@ -91,7 +91,7 @@ def _refresh_api_sports(db: Session, settings: Settings, match: Match, auto: boo
         return _result(False, "Коэффициенты обновлялись меньше 10 минут назад (бережём суточную квоту API-Sports).",
                        updatedAt=_iso(last.finished_at or last.started_at))
     if auto:
-        return _result(False, "Автообновление при открытии — только для футбола (квота API-Sports ограничена).")
+        return _result(False, "Автообновление при открытии — только для видов спорта из Flashscore (квота API-Sports ограничена).")
     client = ApiSportsClient(match.sport, settings.api_sports_key, reserve=settings.api_sports_reserve,
                              initial_remaining=known_remaining(db, match.sport))
     try:

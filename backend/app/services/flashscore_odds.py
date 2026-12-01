@@ -30,7 +30,10 @@ PROVIDER = "flashscore"
 SOURCE_LABEL = "Flashscore"
 
 MARKETS = {"HOME_DRAW_AWAY": ("win", "1x2"), "ASIAN_HANDICAP": ("handicap", "ah"), "OVER_UNDER": ("total", "ou")}
-SCOPES = {"FULL_TIME": ("regular_time", "ft"), "FIRST_HALF": ("first_half", "1h"), "SECOND_HALF": ("second_half", "2h")}
+# FULL_TIME — основное время: в футболе 90 минут, в хоккее 60 минут без овертайма и буллитов
+# (проверено 01.12.2026 на матчах с овертаймом: ничья 1X2 выиграла, «чёт/нечет» — по основному времени).
+SCOPES = {"FULL_TIME": ("regular_time", "ft"), "FIRST_HALF": ("first_half", "1h"), "SECOND_HALF": ("second_half", "2h"),
+          "FIRST_PERIOD": ("first_period", "1p")}
 SIDES = {"win": {"home", "draw", "away"}, "handicap": {"home", "away"}, "total": {"over", "under"}}
 SELECTABLE_SCOPES = {"ft"}
 
@@ -128,7 +131,8 @@ def mirror_to_snapshots(db: Session, fm: FootballMatch) -> int:
     if prev is not None and (prev.details or {}).get("fetchedAt") == stamp:
         return 0
     saved = store_odds(db, fm.match_id, odds, fetched, provider=PROVIDER)
-    run = SyncRun(provider=PROVIDER, sport="football", kind="odds", params={"matchId": fm.match_id}, status="ok",
+    sport = db.get(Match, fm.match_id).sport
+    run = SyncRun(provider=PROVIDER, sport=sport, kind="odds", params={"matchId": fm.match_id}, status="ok",
                   started_at=fetched, finished_at=fetched, items_received=len(odds), items_saved=saved, requests_made=0)
     record_presence(run, odds)
     run.details = {**(run.details or {}), "fetchedAt": stamp, "empty": False}

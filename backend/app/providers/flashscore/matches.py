@@ -26,7 +26,11 @@ STAGE_TEXT = {
     "3": "Завершен", "10": "После дополнительного времени", "11": "После серии пенальти", "9": "Неявка",
     "43": "Задержка", "36": "Прерван", "4": "Перенесен", "5": "Отменен", "37": "Прерван", "54": "Тех. поражение",
 }
-_LIVE = {"2", "12", "13", "6", "7", "38", "46", "43", "42"}
+PART_KEYS = ("BA", "BB", "BC", "BD", "BE", "BF", "BG", "BH", "BI", "BJ", "AT", "AU")
+# Хоккей (window.environment.eventStageTranslations страницы матча, HAR 01.12.2026)
+HOCKEY_STAGE_TEXT = {"14": "1-й период", "15": "2-й период", "16": "3-й период", "6": "Овертайм", "7": "Буллиты",
+                     "10": "После овертайма", "11": "После буллитов"}
+_LIVE = {"14", "15", "16", "2", "12", "13", "6", "7", "38", "46", "43", "42"}
 _FINISHED = {"3", "10", "11", "9", "54"}
 _POSTPONED = {"4", "45", "36", "37"}
 
@@ -49,16 +53,17 @@ def status_from_codes(ab: str | None, ac: str | None) -> str:
 
 
 _KNOWN_EVENT_KEYS = {"AA", "AD", "ADE", "AB", "CR", "AC", "CX", "ER", "AE", "AF", "PX", "PY", "JA", "JB", "WU", "WV",
-                     "AG", "AH", "AT", "AU", "BC", "BD", "OA", "OB", "WM", "WN", "FH", "FK"}
+                     "AG", "AH", "OA", "OB", "WM", "WN", "FH", "FK", *PART_KEYS}
 
 
 def _score(d: dict[str, str], ac: str | None) -> Score:
     home, away = to_int(d.get("AG")), to_int(d.get("AH"))
+    parts = {k: v for k in PART_KEYS if (v := to_int(d.get(k))) is not None}
     sh_home, sh_away = to_int(d.get("BC")), to_int(d.get("BD"))
     ht_home = ht_away = None
     if ac == "3" and None not in (home, away, sh_home, sh_away) and home >= sh_home and away >= sh_away:
         ht_home, ht_away = home - sh_home, away - sh_away  # только основное время (AC=3), без доп. времени
-    return Score(home=home, away=away, ht_home=ht_home, ht_away=ht_away, sh_home=sh_home, sh_away=sh_away)
+    return Score(home=home, away=away, ht_home=ht_home, ht_away=ht_away, sh_home=sh_home, sh_away=sh_away, parts=parts)
 
 
 def event_from_record(rec: Record, header: dict[str, str] | None, category: str) -> MatchInfo:

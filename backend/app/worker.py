@@ -171,12 +171,13 @@ def daily_odds_step(clients: dict[str, ApiSportsClient], settings: Settings, now
     return fetched
 
 
-FOOTBALL_ODDS_PER_BUILD = 40  # запросов Flashscore на одну сборку (один запрос — все рынки трёх букмекеров)
+FOOTBALL_ODDS_PER_BUILD = 60  # запросов Flashscore на одну сборку (футбол и хоккей) (один запрос — все рынки трёх букмекеров)
 
 
 def fetch_football_odds(settings: Settings, local_date: str, now: datetime) -> int:
-    """Футбол (Flashscore): свежие коэффициенты матчей дня, подходящих по времени, перед сборкой экспресса."""
-    if settings.api_sports_enabled_for("football") or not settings.flashscore_network_allowed:
+    """Футбол и хоккей (Flashscore): свежие коэффициенты матчей дня, подходящих по времени, перед сборкой экспресса."""
+    sports = [s for s in ("football", "hockey") if settings.flashscore_for(s)]
+    if not sports:
         return 0
     from app.providers.flashscore.client import FlashscoreAccessNotPermitted
     from app.services import flashscore_sync as fs
@@ -186,7 +187,7 @@ def fetch_football_odds(settings: Settings, local_date: str, now: datetime) -> i
     fetched = 0
     with SessionLocal() as db:
         kinds = dict(db.execute(select(Competition.id, Competition.kind)).all())
-        matches = [m for m in db.scalars(select(Match).where(Match.date == local_date, Match.sport == "football",
+        matches = [m for m in db.scalars(select(Match).where(Match.date == local_date, Match.sport.in_(sports),
                                                              Match.is_demo.is_(False), Match.status == "upcoming"))
                    if _utc(m.start_time) >= earliest]
         matches.sort(key=lambda m: (_priority(m.competition_id, kinds.get(m.competition_id)), m.start_time))

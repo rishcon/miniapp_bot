@@ -639,10 +639,10 @@ export function MatchDetailPage({
             {football.details && (
               <>
                 <FootballTeamStats details={football.details} />
-                <FootballPitch details={football.details} />
+                {match.sport === 'football' && <FootballPitch details={football.details} />}
                 <FootballIncidents details={football.details} />
                 <FootballPlayerStats details={football.details} />
-                <FootballMetrics details={football.details} />
+                {match.sport === 'football' && <FootballMetrics details={football.details} />}
                 <FootballLimitations details={football.details} />
               </>
             )}
