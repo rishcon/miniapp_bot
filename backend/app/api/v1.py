@@ -258,8 +258,14 @@ def _with_results(db: Session, report_id: str, payload: JsonObject) -> JsonObjec
         score = (he.payload or {}).get("actualScore") if he is not None else None
         if status == "pending":
             match = db.get(Match, leg.get("matchId")) if leg.get("matchId") else None
+            start = match.start_time if match is not None else None
+            if start is not None and start.tzinfo is None:
+                start = start.replace(tzinfo=timezone.utc)
             if match is not None and match.status == "live":
                 status, score, any_live = "live", (match.payload or {}).get("score"), True
+            elif match is not None and match.status == "upcoming" and start is not None and start <= utcnow():
+                # страница турнира — снимок без живого счёта: начало прошло, результата ещё нет → «идёт»
+                status, score, any_live = "live", None, True
             elif score in ("—", None):
                 score = None
         leg["result"] = {"status": status, "actualScore": score}

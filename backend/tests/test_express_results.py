@@ -28,3 +28,16 @@ def test_leg_and_express_results() -> None:
     assert res[1] == {"status": "live", "actualScore": "1:1"}  # истории ещё нет — матч идёт
     assert res[2] == {"status": "pending", "actualScore": None}
     assert out["result"] == {"status": "live"}
+
+
+def test_started_match_without_result_shows_live() -> None:
+    from datetime import timedelta
+
+    from app.models import utcnow
+
+    with SessionLocal() as db:
+        db.add(Match(id="m-started", sport="hockey", competition_id="hk-khl", date="2037-01-02",
+                     start_time=utcnow() - timedelta(minutes=40), status="upcoming", is_demo=False, payload={}))
+        db.commit()
+        out = _with_results(db, "exp-s", {"legs": [{"matchId": "m-started"}]})
+    assert out["legs"][0]["result"] == {"status": "live", "actualScore": None}
