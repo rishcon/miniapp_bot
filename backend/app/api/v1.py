@@ -239,8 +239,38 @@ def expresses(
     for report in db.scalars(stmt):
         latest = _latest_version(report)
         if latest is not None:
-            result.append(_with_ai(db, latest))
+            result.append(_with_results(db, report.id, _with_ai(db, latest)))
     return result
+
+
+def _with_results(db: Session, report_id: str, payload: JsonObject) -> JsonObject:
+    """Итог каждого события и экспресса (из расчёта в истории) для показа на «Сегодня»:
+    pending — ждёт окончания, live — матч идёт (текущий счёт), won/lost/refund/cancelled — рассчитано."""
+    from app.models import HistoryEvent, HistoryExpress, Match
+
+    payload = dict(payload)
+    legs = []
+    any_live = False
+    for leg in payload.get("legs") or []:
+        leg = dict(leg)
+        he = db.get(HistoryEvent, f"he-{report_id}-{leg.get('matchId')}")
+        status = he.status if he is not None else "pending"
+        score = (he.payload or {}).get("actualScore") if he is not None else None
+        if status == "pending":
+            match = db.get(Match, leg.get("matchId")) if leg.get("matchId") else None
+            if match is not None and match.status == "live":
+                status, score, any_live = "live", (match.payload or {}).get("score"), True
+            elif score in ("—", None):
+                score = None
+        leg["result"] = {"status": status, "actualScore": score}
+        legs.append(leg)
+    payload["legs"] = legs
+    hx = db.get(HistoryExpress, f"hx-{report_id}")
+    status = hx.status if hx is not None else "pending"
+    if status == "pending" and any_live:
+        status = "live"
+    payload["result"] = {"status": status}
+    return payload
 
 
 def _with_ai(db: Session, version: ExpressReportVersion) -> JsonObject:

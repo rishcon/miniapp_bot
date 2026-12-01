@@ -13,6 +13,7 @@ import {
   OddsValue,
   PlayerAvatar,
   PredictionStatusLabel,
+  ResultBadge,
   SportIcon,
   TeamLogo,
 } from './SportPrimitives';
@@ -49,6 +50,9 @@ export function ExpressCard({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
+            {express.result && (
+              <ResultBadge status={express.result.status} wonLabel="Экспресс прошёл" lostLabel="Экспресс не прошёл" />
+            )}
             <PredictionStatusLabel status={express.status} isChanged={express.isChanged} />
             <span className="tabular-nums whitespace-nowrap">
               Обновлено {formatTimeInTimezone(express.lastUpdatedIso, timezone)}
@@ -144,7 +148,10 @@ export function ExpressCard({
                     <p className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7] leading-snug">
                       {leg.outcomeText}
                     </p>
-                    <PredictionStatusLabel status={leg.status} isChanged={leg.isChanged} compact />
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      {leg.result && <ResultBadge status={leg.result.status} score={leg.result.actualScore} />}
+                      <PredictionStatusLabel status={leg.status} isChanged={leg.isChanged} compact />
+                    </div>
                   </div>
                   <OddsValue odds={leg.odds} size="md" className="shrink-0" />
                 </div>

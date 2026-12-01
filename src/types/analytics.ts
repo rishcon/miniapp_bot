@@ -519,7 +519,12 @@ export interface ExpressLeg {
   isChanged?: boolean;
   /** Проверка новостей, составов, отдыха и погоды перед сборкой. */
   precheck?: PickPrecheck;
+  /** Итог события (сервер): ждёт окончания, идёт или рассчитан. */
+  result?: { status: LegResultStatus; actualScore?: string | null };
 }
+
+/** Итог события/экспресса для показа: pending и live — жёлтые, won — зелёный, lost — красный. */
+export type LegResultStatus = 'pending' | 'live' | 'won' | 'lost' | 'refund' | 'cancelled';
 
 export interface AiExplanation {
   summary: string;
@@ -553,6 +558,8 @@ export interface ExpressPrediction {
   legs: ExpressLeg[];
   /** События, снятые проверкой перед сборкой, с причинами и ссылками. */
   rejectedCandidates?: RejectedCandidate[];
+  /** Итог экспресса (сервер). */
+  result?: { status: LegResultStatus };
 }
 
 export interface ExpressHistoryLeg {

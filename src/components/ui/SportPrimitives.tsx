@@ -370,7 +370,7 @@ export function getHistoryStatusColor(status: HistoryStatus): string {
     case 'cancelled':
       return 'text-[#6E6E73] dark:text-[#8E8E93]';
     case 'pending':
-      return 'text-[#007AFF] dark:text-[#0A84FF]';
+      return 'text-[#B7791F] dark:text-[#FFD60A]';
   }
 }
 
@@ -385,8 +385,40 @@ export function getHistoryStatusDotClass(status: HistoryStatus): string {
     case 'cancelled':
       return 'bg-[#8E8E93]';
     case 'pending':
-      return 'bg-[#007AFF] dark:bg-[#0A84FF]';
+      return 'bg-[#F5B300] dark:bg-[#FFD60A]';
   }
+}
+
+const RESULT_STYLE: Record<string, { label: string; text: string; bg: string; dot: string }> = {
+  pending: { label: 'Ожидает окончания', text: 'text-[#8A5A00] dark:text-[#FFD60A]', bg: 'bg-[#FFF4CC] dark:bg-[#3A3000]', dot: 'bg-[#F5B300] dark:bg-[#FFD60A]' },
+  live: { label: 'Идёт', text: 'text-[#8A5A00] dark:text-[#FFD60A]', bg: 'bg-[#FFF4CC] dark:bg-[#3A3000]', dot: 'bg-[#F5B300] dark:bg-[#FFD60A] animate-pulse' },
+  won: { label: 'Прошло', text: 'text-[#1E7A34] dark:text-[#30D158]', bg: 'bg-[#E3F6E8] dark:bg-[#0F2E18]', dot: 'bg-[#1E8E3E] dark:bg-[#30D158]' },
+  lost: { label: 'Не прошло', text: 'text-[#C0261C] dark:text-[#FF453A]', bg: 'bg-[#FDE7E5] dark:bg-[#3A1412]', dot: 'bg-[#D93025] dark:bg-[#FF453A]' },
+  refund: { label: 'Возврат', text: 'text-[#6E6E73] dark:text-[#AEAEB2]', bg: 'bg-[#F2F2F7] dark:bg-[#2C2C2E]', dot: 'bg-[#8E8E93]' },
+  cancelled: { label: 'Отменено', text: 'text-[#6E6E73] dark:text-[#AEAEB2]', bg: 'bg-[#F2F2F7] dark:bg-[#2C2C2E]', dot: 'bg-[#8E8E93]' },
+};
+
+/** Цветная метка итога: жёлтая — ждёт/идёт, зелёная — прошло, красная — не прошло. */
+export function ResultBadge({
+  status,
+  score,
+  wonLabel,
+  lostLabel,
+}: {
+  status: string;
+  score?: string | null;
+  wonLabel?: string;
+  lostLabel?: string;
+}) {
+  const s = RESULT_STYLE[status] ?? RESULT_STYLE.pending;
+  const label = status === 'won' && wonLabel ? wonLabel : status === 'lost' && lostLabel ? lostLabel : s.label;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${s.bg} ${s.text}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
+      {label}
+      {score ? <span className="tabular-nums font-medium">· {score}</span> : null}
+    </span>
+  );
 }
 
 export function IosToggle({
