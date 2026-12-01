@@ -49,10 +49,15 @@ CARD_WINDOW_AHEAD = timedelta(days=7)
 SEASONS_REFRESH = timedelta(days=1)
 DISCOVERY_REFRESH = timedelta(days=7)
 REGULAR_FINISH = "3"  # стадия Flashscore «Завершён» (без доп. времени и пенальти)
-SPORT_PREFIX = {"football": "/football/", "hockey": "/hockey/"}
+SPORT_PREFIX = {"football": "/football/", "hockey": "/hockey/", "tennis": "/tennis/"}
+# Виды спорта, у которых каталог — турниры с постоянной страницей (теннис: категории, страницы — у каждого турнира)
+LEAGUE_SPORTS = {"football", "hockey"}
 # Части подробностей, которые есть у вида спорта (HAR 01.12.2026: у хоккея нет вероятных составов,
 # бомбардиров и статистики игроков в открытом GraphQL)
-SPORT_PARTS = {"football": None, "hockey": {"odds", "missing", "form", "lineups", "summary_stats"}}
+SPORT_PARTS = {"football": None, "hockey": {"odds", "missing", "form", "lineups", "summary_stats"},
+               "tennis": {"odds", "form", "summary_stats"}}
+TENNIS_RESULT_WINDOW = timedelta(days=2)  # после матча коэффициенты запрашиваются, пока источник не рассчитает итоги
+TENNIS_RESULT_POLL = timedelta(hours=1)
 HOCKEY_PERIODS = ("1-й период", "2-й период", "3-й период")
 
 
@@ -178,7 +183,7 @@ def score_candidate(comp: Competition, path: str, name: str) -> int:
 def discover(db: Session, client: FlashscoreClient, report: NetReport, comps: list[Competition] | None = None) -> None:
     """Страница стран вида спорта → страницы нужных стран → ссылки турниров → сопоставление с каталогом."""
     comps = comps if comps is not None else _enabled_comps(db, ("football",))
-    todo = [c for c in comps if page_link(db, c.id) is None and c.sport in SPORT_PREFIX]
+    todo = [c for c in comps if page_link(db, c.id) is None and c.sport in LEAGUE_SPORTS]
     if not todo:
         return
     by_country: dict[str, list[Competition]] = {}
@@ -299,6 +304,14 @@ def sync_history(db: Session, client: FlashscoreClient, comp: Competition, repor
 # --- подробности матчей -------------------------------------------------------------------------
 
 
+def _odds_settled(db: Session, fm: FootballMatch) -> bool:
+    from app.models.football import OddsOpenLatest
+
+    return db.scalar(select(OddsOpenLatest.id).where(OddsOpenLatest.football_match_id == fm.id,
+                                                     OddsOpenLatest.result.in_(("WON", "LOST", "RETURN", "VOID")))
+                     .limit(1)) is not None
+
+
 def _has(db: Session, model: Any, fm_id: int) -> bool:
     return db.scalar(select(model.id).where(model.football_match_id == fm_id).limit(1)) is not None
 
@@ -377,6 +390,9 @@ def detail_plan(db: Session, now: datetime, settings: Settings, *, near_only: bo
                 parts.append("player_stats")
             if "odds" not in fetched:
                 parts.append("odds")  # начальный и последний коэффициент — один раз после матча
+            elif (comps[fm.competition_id] == "tennis" and now - _utc(fm.start_time) <= TENNIS_RESULT_WINDOW
+                  and _stale(fetched, "odds", TENNIS_RESULT_POLL, now) and not _odds_settled(db, fm)):
+                parts.append("odds")  # итог котировок (в т. ч. при отказе) — для расчёта экспресса
             parts = list(_allowed(comps[fm.competition_id], tuple(parts)))
             if parts:
                 plan.append((fm, tuple(parts)))
@@ -505,7 +521,11 @@ def refresh_card(db: Session, fm: FootballMatch) -> None:
     comp = db.get(Competition, fm.competition_id) if fm.competition_id else None
     if m is None:
         return
-    if comp is not None and fm.home_team_id and fm.away_team_id:
+    if comp is not None and comp.sport == "tennis":
+        from app.services.flashscore_tennis import apply_names
+
+        apply_names(db, m, fm)  # карточку ведёт Tennis API; из Flashscore — русские имена и фото
+    elif comp is not None and fm.home_team_id and fm.away_team_id:
         fresh = card_payload(db, fm, comp, m.id)
         m.payload = {**m.payload, **{k: fresh[k] for k in PROVIDER_FIELDS}}
         m.status, m.start_time, m.date = fm.status, _utc(fm.start_time), fresh["date"]
@@ -586,7 +606,7 @@ def sync_cards(db: Session, now: datetime, sports: tuple[str, ...] = ("football"
     """Карточки матчей каталога из архива Flashscore (окно −3…+7 дней). Связанная карточка
     (тот же матч, ранее созданный API-Sports) обновляется, новая не создаётся — без дублей."""
     stats = {"created": 0, "updated": 0}
-    comps = {c.id: c for c in _enabled_comps(db, sports)}
+    comps = {c.id: c for c in _enabled_comps(db, tuple(s for s in sports if s in LEAGUE_SPORTS))}
     for fm in db.scalars(select(FootballMatch).where(FootballMatch.source == PROVIDER,
                                                      FootballMatch.start_time >= now - CARD_WINDOW_BACK,
                                                      FootballMatch.start_time <= now + CARD_WINDOW_AHEAD)):
@@ -684,7 +704,9 @@ def update_source_status(db: Session, settings: Settings, report: NetReport | No
                      "статистика игроков, коэффициенты 1xBet.kz/Fonbet.kz/Oinabet. Недоступны: таблица поставщика, "
                      "статистика по таймам, события, H2H"
                      + ("; хоккей: расписание, результаты по периодам, составы (звенья), отсутствующие, броски, "
-                        "форма, коэффициенты на основное время" if hockey else ""))
+                        "форма, коэффициенты на основное время" if hockey else "")
+                     + ("; теннис (матчи Tennis API ATP/WTA): коэффициенты на победителя, тотал и фору по геймам, "
+                        "счёт по сетам, статистика подачи, форма, русские имена" if "tennis" in network_sports(settings) else ""))
         if report is not None:
             src.last_sync = utcnow()
     db.commit()
@@ -712,11 +734,17 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
             discover(db, client, report, comps)
             run.details = {"discovered": True}
         for comp in comps:
-            sync_competition(db, client, comp, report, now)
+            if comp.sport in LEAGUE_SPORTS:
+                sync_competition(db, client, comp, report, now)
+        if "tennis" in sports and any(c.sport == "tennis" for c in comps):
+            from app.services.flashscore_tennis import sync_tennis
+
+            sync_tennis(db, client, report, now)
         sync_details(db, client, report, now, settings)
         if history:
             for comp in comps:
-                sync_history(db, client, comp, report, settings.flashscore_history_seasons)
+                if comp.sport in LEAGUE_SPORTS:
+                    sync_history(db, client, comp, report, settings.flashscore_history_seasons)
     except FlashscoreAccessDenied as exc:
         record_denied(db, exc, report)
     except FlashscoreBudgetExhausted as exc:

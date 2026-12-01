@@ -133,6 +133,10 @@ def _recheck_leg_flashscore(db: Session, match: Match, leg: dict[str, Any], sett
     leg, notes = _check_quote(db, match, leg, settings, now, fresh_since=now - timedelta(minutes=10))
     if leg["status"] == "cancelled":
         return leg, leg["changeReason"]
+    if match.sport == "tennis":
+        leg["status"] = "preliminary"
+        notes.append("Коэффициент сверен (Flashscore); подтверждение состава к теннису не применяется.")
+        return leg, " ".join(notes)
     lineups = fs.latest_lineups(db, db.get(type(fm), fm.id))
     official = [lineups.get(side) for side in ("home", "away")]
     if all(r is not None and r.status == "confirmed" and r.known_before_kickoff for r in official):
@@ -268,6 +272,9 @@ def _score(match: Match, period: str) -> tuple[int, int] | None:
             if any(x is None or x["home"] is None for x in parts):
                 return None
             return sum(int(x["home"]) for x in parts), sum(int(x["away"]) for x in parts)  # type: ignore[index]
+    if period == "match_games":  # теннис: сумма геймов по сетам
+        sets = [x for k, x in periods.items() if k.endswith("сет") and x["home"] is not None and x["away"] is not None]
+        return (sum(int(x["home"]) for x in sets), sum(int(x["away"]) for x in sets)) if sets else None
     if period == "match_points":
         sets = [x for k, x in periods.items() if k.endswith("партия") and x["home"] is not None]
         return (sum(int(x["home"]) for x in sets), sum(int(x["away"]) for x in sets)) if sets else None
@@ -298,7 +305,18 @@ def settle_selection(market: str, side: str, line: Decimal | None, home: int, aw
     return cmp(value - line) if direction == "over" else cmp(line - value)
 
 
-def leg_result(match: Match, leg: dict[str, Any]) -> tuple[str, str]:
+def _provider_settled(db: Session | None, match: Match, sel: dict[str, Any]) -> str | None:
+    """Теннис: итог котировки — как рассчитал Flashscore (решение пользователя 01.12.2026; покрывает отказ)."""
+    if db is None or match.sport != "tennis":
+        return None
+    from app.services import flashscore_sync as fs
+    from app.services.flashscore_odds import provider_result
+
+    fm = fs.linked_fm(db, match)
+    return provider_result(db, fm, sel) if fm is not None else None
+
+
+def leg_result(match: Match, leg: dict[str, Any], db: Session | None = None) -> tuple[str, str]:
     """(статус результата, фактический счёт). pending — результат ещё не получен."""
     if leg["status"] == "cancelled" or match.status == "cancelled":
         return "cancelled", "Отменён"
@@ -307,6 +325,11 @@ def leg_result(match: Match, leg: dict[str, Any]) -> tuple[str, str]:
     if match.status != "finished":
         return "pending", "—"
     sel = leg["selection"]
+    settled = _provider_settled(db, match, sel)
+    if settled is not None:
+        return settled, (match.payload.get("score") or "—") + " (расчёт Flashscore)"
+    if match.sport == "tennis" and (match.payload.get("provider") or {}).get("resultType") not in (None, "", "completed"):
+        return "pending", "Отказ/неявка — ждём расчёт источника"
     score = _score(match, sel["period"])
     if score is None:
         return "pending", "Нет данных по периоду"
@@ -336,7 +359,7 @@ def settle(db: Session, settings: Settings) -> int:
             match = db.get(Match, leg["matchId"])
             if match is None:
                 continue
-            status, actual = leg_result(match, leg)
+            status, actual = leg_result(match, leg, db)
             statuses.append(status)
             initial = first_legs.get(leg["matchId"], leg)
             item = {

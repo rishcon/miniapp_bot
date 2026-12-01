@@ -123,7 +123,9 @@ class Settings(BaseSettings):
     football_serpapi_enabled: bool = False
     # Виды спорта, которые берутся из Flashscore (сетевой сбор). Для них API-Sports выключен, если сетевой сбор
     # разрешён; без права на сетевой сбор хоккей возвращается к API-Sports. Откат хоккея: HOCKEY_API_SPORTS_ENABLED=true.
-    flashscore_sports: str = "football,hockey"
+    # Теннис: расписание, категории, рейтинги и H2H — Tennis API; коэффициенты, сеты, статистика и русские имена —
+    # Flashscore (матчи связываются по игрокам).
+    flashscore_sports: str = "football,hockey,tennis"
     hockey_api_sports_enabled: bool = False
 
     # --- Flashscore: сетевой сбор только при наличии прав на автоматизированное использование данных ---
@@ -209,6 +211,8 @@ class Settings(BaseSettings):
         if sport == "hockey":
             return (self.hockey_api_sports_enabled or "hockey" not in self.flashscore_sport_list
                     or not self.flashscore_network_allowed)
+        if sport == "tennis":
+            return False  # у API-Sports тенниса нет
         return True
 
     def serpapi_enabled_for(self, sport: str) -> bool:

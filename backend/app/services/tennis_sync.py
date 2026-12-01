@@ -343,6 +343,15 @@ def _merge_tennis_payload(old: dict[str, Any] | None, new: dict[str, Any]) -> di
     for k in TENNIS_PROVIDER_KEYS - PROVIDER_KEYS:
         if k in new:
             merged[k] = new[k]
+    if old.get("namesSource") == "flashscore":
+        # русские имена и турнир из Flashscore не затираются английскими; английские — для связки
+        for key, en in (("participantA", "participantAEn"), ("participantB", "participantBEn"), ("tournament", "tournamentEn")):
+            if key in new:
+                merged[en] = new[key]
+                merged[key] = old.get(key, new[key])
+        for key in ("participantALogoUrl", "participantBLogoUrl"):
+            if old.get(key):
+                merged[key] = old[key]
     return merged
 
 

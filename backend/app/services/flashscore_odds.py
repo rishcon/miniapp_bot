@@ -36,11 +36,24 @@ SCOPES = {"FULL_TIME": ("regular_time", "ft"), "FIRST_HALF": ("first_half", "1h"
           "FIRST_PERIOD": ("first_period", "1p")}
 SIDES = {"win": {"home", "draw", "away"}, "handicap": {"home", "away"}, "total": {"over", "under"}}
 SELECTABLE_SCOPES = {"ft"}
+# Теннис (HAR 01.12.2026, сверено с итогом матча): HOME_AWAY — победитель матча, OVER_UNDER — тотал геймов,
+# ASIAN_HANDICAP — фора по геймам (линия с позиции участника); рынки только FULL_TIME.
+TENNIS_MARKETS = {"HOME_AWAY": ("win", "ml", "match"), "OVER_UNDER": ("total", "ou", "match_games"),
+                  "ASIAN_HANDICAP": ("handicap", "ah", "match_games")}
 
 
-def bet_id(market: str, scope: str) -> str | None:
+def _market_period(market: str, scope: str, sport: str) -> tuple[str, str, str] | None:
+    """(рынок, период SPORTIQ, provider_bet_id) или None, если рынок не переносится."""
+    if sport == "tennis":
+        m = TENNIS_MARKETS.get(market)
+        return (m[0], m[2], f"fs:{m[1]}:ft") if m and scope == "FULL_TIME" else None
     m, s = MARKETS.get(market), SCOPES.get(scope)
-    return f"fs:{m[1]}:{s[1]}" if m and s else None
+    return (m[0], s[0], f"fs:{m[1]}:{s[1]}") if m and s else None
+
+
+def bet_id(market: str, scope: str, sport: str = "football") -> str | None:
+    mp = _market_period(market, scope, sport)
+    return mp[2] if mp else None
 
 
 def is_selectable(provider_bet_id: str) -> bool:
@@ -69,13 +82,18 @@ def _utc(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
-def normalize_row(r: OddsOpenLatest) -> NormalizedOdd | None:
-    pid = bet_id(r.market, r.scope)
-    if pid is None or not r.bookmaker:
+SWAP = {"home": "away", "away": "home"}
+
+
+def normalize_row(r: OddsOpenLatest, sport: str = "football", swapped: bool = False) -> NormalizedOdd | None:
+    """swapped — у карточки SPORTIQ игроки в обратном порядке (теннис: Tennis API ↔ Flashscore)."""
+    mp = _market_period(r.market, r.scope, sport)
+    if mp is None or not r.bookmaker:
         return None
-    market, _ = MARKETS[r.market]
-    period, _ = SCOPES[r.scope]
+    market, period, pid = mp
     side = r.selection
+    if swapped and market in ("win", "handicap"):
+        side = SWAP.get(side, side)
     if side not in SIDES[market]:
         return None
     line = _dec(r.line)
@@ -91,6 +109,15 @@ def normalize_row(r: OddsOpenLatest) -> NormalizedOdd | None:
                          side=side, line=line, value=value, selectable=is_selectable(pid), source_updated_at=None)
 
 
+def match_sport(db: Session, fm: FootballMatch) -> str:
+    m = db.get(Match, fm.match_id) if fm.match_id else None
+    return m.sport if m else "football"
+
+
+def is_swapped(fm: FootballMatch) -> bool:
+    return bool((fm.extra or {}).get("swapped"))
+
+
 def current_quotes(db: Session, fm: FootballMatch) -> tuple[list[NormalizedOdd], datetime | None]:
     """Котировки последнего ответа источника. Не попавшие в последний ответ или неактивные — сняты с линии."""
     last = (fm.details or {}).get("oddsLast") or {}
@@ -101,13 +128,14 @@ def current_quotes(db: Session, fm: FootballMatch) -> tuple[list[NormalizedOdd],
         latest[_key(r)] = r
     if not latest:
         return [], None
+    sport, swapped = match_sport(db, fm), is_swapped(fm)
     out = []
     for key, r in latest.items():
         if present is not None and key not in present:
             continue
         if r.active is False:
             continue
-        odd = normalize_row(r)
+        odd = normalize_row(r, sport, swapped)
         if odd is not None:
             out.append(odd)
     fetched = datetime.fromisoformat(last["fetchedAt"]) if last.get("fetchedAt") else max(_utc(r.fetched_at) for r in latest.values())
@@ -131,7 +159,7 @@ def mirror_to_snapshots(db: Session, fm: FootballMatch) -> int:
     if prev is not None and (prev.details or {}).get("fetchedAt") == stamp:
         return 0
     saved = store_odds(db, fm.match_id, odds, fetched, provider=PROVIDER)
-    sport = db.get(Match, fm.match_id).sport
+    sport = match_sport(db, fm)
     run = SyncRun(provider=PROVIDER, sport=sport, kind="odds", params={"matchId": fm.match_id}, status="ok",
                   started_at=fetched, finished_at=fetched, items_received=len(odds), items_saved=saved, requests_made=0)
     record_presence(run, odds)
@@ -151,3 +179,26 @@ def mirror_all(db: Session) -> int:
             n += mirror_to_snapshots(db, fm)
     db.commit()
     return n
+
+
+RESULT_MAP = {"WON": "won", "LOST": "lost", "RETURN": "refund", "VOID": "refund"}
+
+
+def provider_result(db: Session, fm: FootballMatch, selection: dict[str, Any]) -> str | None:
+    """Итог котировки события у источника (won/lost/refund) — как рассчитал Flashscore, в т. ч. при отказе
+    теннисиста. None — источник ещё не рассчитал или такой котировки нет."""
+    from app.services.odds import canonical_bookmaker
+
+    sport, swapped = match_sport(db, fm), is_swapped(fm)
+    want_line = None if selection.get("line") is None else Decimal(str(selection["line"]))
+    for r in db.scalars(select(OddsOpenLatest).where(OddsOpenLatest.football_match_id == fm.id)
+                        .order_by(OddsOpenLatest.fetched_at.desc(), OddsOpenLatest.id.desc())):
+        odd = normalize_row(r, sport, swapped)
+        if odd is None or odd.market != selection["market"] or odd.period != selection["period"] or odd.side != selection["side"]:
+            continue
+        if odd.line != want_line or canonical_bookmaker(odd.bookmaker) != canonical_bookmaker(selection["bookmaker"]):
+            continue
+        if r.result in RESULT_MAP:
+            return RESULT_MAP[r.result]
+    return None
+

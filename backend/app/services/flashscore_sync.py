@@ -213,7 +213,7 @@ def competition_sport(db: Session, competition_id: str | None) -> str | None:
 def page_sport(path: str | None) -> str | None:
     """Вид спорта по адресу страницы Flashscore: /hockey/... → hockey."""
     head = (path or "").strip("/").split("/", 1)[0]
-    return {"football": "football", "hockey": "hockey"}.get(head)
+    return {"football": "football", "hockey": "hockey", "tennis": "tennis"}.get(head)
 
 
 def _hockey_score(fm: FootballMatch, sc: Score) -> None:
@@ -230,11 +230,25 @@ def _hockey_score(fm: FootballMatch, sc: Score) -> None:
     fm.extra = extra
 
 
+def _tennis_score(fm: FootballMatch, sc: Score) -> None:
+    """Теннис: AG/AH — сеты; BA/BB, BC/BD, BE/BF, BG/BH, BI/BJ — геймы 1–5-го сета (проверено 01.12.2026)."""
+    p = sc.parts
+    sets = []
+    for h, a in (("BA", "BB"), ("BC", "BD"), ("BE", "BF"), ("BG", "BH"), ("BI", "BJ")):
+        if p.get(h) is None or p.get(a) is None:
+            break
+        sets.append([p[h], p[a]])
+    extra = {k: v for k, v in (fm.extra or {}).items() if k != "secondHalf"}
+    if sets:
+        extra["sets"] = sets
+    fm.extra = extra
+
+
 def upsert_match(ctx: ImportContext, info: MatchInfo, fetched_at: datetime, competition_id: str | None = None,
                  season_id: int | None = None, sport: str | None = None) -> FootballMatch:
     db = ctx.db
     sport = sport or competition_sport(db, competition_id)
-    if sport == "hockey":  # у хоккея нет таймов: BC/BD — 2-й период, а не второй тайм
+    if sport in ("hockey", "tennis"):  # таймов нет: BC/BD — 2-й период (хоккей) или геймы 2-го сета (теннис)
         info.score.ht_home = info.score.ht_away = info.score.sh_home = info.score.sh_away = None
     fm = fm_by_external(db, info.id)
     if fm is None:
@@ -276,6 +290,10 @@ def upsert_match(ctx: ImportContext, info: MatchInfo, fetched_at: datetime, comp
         fm.extra = {**(fm.extra or {}), "secondHalf": [sc.sh_home, sc.sh_away]}
     if sport == "hockey" and sc.parts and (newer or not (fm.extra or {}).get("periods")):
         _hockey_score(fm, sc)
+    if sport == "tennis" and sc.parts and (newer or not (fm.extra or {}).get("sets")):
+        _tennis_score(fm, sc)
+    if sport and (fm.extra or {}).get("sport") != sport:
+        fm.extra = {**(fm.extra or {}), "sport": sport}
     if newer:
         fm.fetched_at = fetched_at
     fm.format_version = FORMAT_VERSION
@@ -778,7 +796,9 @@ def link_fixtures(db: Session, fm_ids: set[int] | None = None) -> dict[str, int]
             stats["linked"] += 1
             continue
         start = _utc(fm.start_time)
-        sport = competition_sport(db, fm.competition_id) or "football"
+        sport = competition_sport(db, fm.competition_id) or (fm.extra or {}).get("sport") or "football"
+        if sport == "tennis":
+            continue  # теннис связывается по игрокам (services/flashscore_tennis.py)
         cands = [m for m in db.scalars(select(Match).where(
             Match.sport == sport, Match.is_demo.is_(False),
             Match.start_time >= start - em.MATCH_TIME_TOLERANCE, Match.start_time <= start + em.MATCH_TIME_TOLERANCE))
