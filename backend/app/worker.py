@@ -176,7 +176,7 @@ FOOTBALL_ODDS_PER_BUILD = 60  # запросов Flashscore на одну сбо
 
 def fetch_football_odds(settings: Settings, local_date: str, now: datetime) -> int:
     """Футбол и хоккей (Flashscore): свежие коэффициенты матчей дня, подходящих по времени, перед сборкой экспресса."""
-    sports = [s for s in ("football", "hockey", "tennis") if settings.flashscore_for(s)]
+    sports = [s for s in ("football", "hockey", "tennis", "basketball") if settings.flashscore_for(s)]
     if not sports:
         return 0
     from app.providers.flashscore.client import FlashscoreAccessNotPermitted

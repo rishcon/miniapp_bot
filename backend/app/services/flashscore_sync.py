@@ -115,7 +115,7 @@ def competition_for_template(db: Session, template_id: str | None) -> str | None
     return link.internal_ref if link else None
 
 
-SPORTS = ("football", "hockey")  # виды спорта, которые умеет разбирать импорт Flashscore
+SPORTS = ("football", "hockey", "basketball")  # виды спорта с карточками/подробностями из архива Flashscore
 
 
 def match_competition(db: Session, template_id: str, country: str | None, name: str | None,
@@ -213,7 +213,7 @@ def competition_sport(db: Session, competition_id: str | None) -> str | None:
 def page_sport(path: str | None) -> str | None:
     """Вид спорта по адресу страницы Flashscore: /hockey/... → hockey."""
     head = (path or "").strip("/").split("/", 1)[0]
-    return {"football": "football", "hockey": "hockey", "tennis": "tennis"}.get(head)
+    return {"football": "football", "hockey": "hockey", "tennis": "tennis", "basketball": "basketball"}.get(head)
 
 
 def _hockey_score(fm: FootballMatch, sc: Score) -> None:
@@ -225,6 +225,20 @@ def _hockey_score(fm: FootballMatch, sc: Score) -> None:
         extra["periods"] = periods
     if p.get("BG") is not None or p.get("BH") is not None:
         extra["overtime"] = [p.get("BG"), p.get("BH")]
+    if p.get("AT") is not None and p.get("AU") is not None:
+        extra["regular"] = [p["AT"], p["AU"]]
+    fm.extra = extra
+
+
+def _basketball_score(fm: FootballMatch, sc: Score) -> None:
+    """Баскетбол: BA/BB…BG/BH — 1–4-я четверть, BI/BJ — овертайм(ы), AT/AU — основное время (проверено 01.12.2026)."""
+    p = sc.parts
+    extra = {k: v for k, v in (fm.extra or {}).items() if k != "secondHalf"}
+    quarters = [[p.get(h), p.get(a)] for h, a in (("BA", "BB"), ("BC", "BD"), ("BE", "BF"), ("BG", "BH"))]
+    if any(x is not None for q in quarters for x in q):
+        extra["periods"] = quarters
+    if p.get("BI") is not None or p.get("BJ") is not None:
+        extra["overtime"] = [p.get("BI"), p.get("BJ")]
     if p.get("AT") is not None and p.get("AU") is not None:
         extra["regular"] = [p["AT"], p["AU"]]
     fm.extra = extra
@@ -248,7 +262,7 @@ def upsert_match(ctx: ImportContext, info: MatchInfo, fetched_at: datetime, comp
                  season_id: int | None = None, sport: str | None = None) -> FootballMatch:
     db = ctx.db
     sport = sport or competition_sport(db, competition_id)
-    if sport in ("hockey", "tennis"):  # таймов нет: BC/BD — 2-й период (хоккей) или геймы 2-го сета (теннис)
+    if sport in ("hockey", "tennis", "basketball"):  # таймов нет: BC/BD — 2-й период/сет/четверть
         info.score.ht_home = info.score.ht_away = info.score.sh_home = info.score.sh_away = None
     fm = fm_by_external(db, info.id)
     if fm is None:
@@ -292,6 +306,8 @@ def upsert_match(ctx: ImportContext, info: MatchInfo, fetched_at: datetime, comp
         _hockey_score(fm, sc)
     if sport == "tennis" and sc.parts and (newer or not (fm.extra or {}).get("sets")):
         _tennis_score(fm, sc)
+    if sport == "basketball" and sc.parts and (newer or not (fm.extra or {}).get("periods")):
+        _basketball_score(fm, sc)
     if sport and (fm.extra or {}).get("sport") != sport:
         fm.extra = {**(fm.extra or {}), "sport": sport}
     if newer:
@@ -739,7 +755,8 @@ def _import_event_stats_summary(ctx: ImportContext, doc: Document) -> None:
             ctx.db.add(row)
         row.label = (h or a)["label"]
         row.group_label, row.provider_stat_id = SUMMARY_GROUP, gtype
-        row.unit = "xg" if key == "expected_goals" else "percent" if key == "ball_possession" else "count"
+        row.unit = ("xg" if key == "expected_goals" else "percent" if key in ("ball_possession", "field_goals_pct")
+                    else "count")
         row.home_value, row.away_value = (h or {}).get("value"), (a or {}).get("value")
         row.home_text, row.away_text = (h or {}).get("text"), (a or {}).get("text")
         row.fetched_at = doc.fetched_at
@@ -751,7 +768,10 @@ SUMMARY_GROUP = "Сводка поставщика"
 SUMMARY_KEYS = {"expected_goals": "expected_goals", "ball_possession": "ball_possession", "goal_attempts": "shots_total",
                 "big_chances": "big_chances", "touches_in_opposition_box": "touches_in_opposition_box",
                 # хоккей (dsos2, HAR 01.12.2026): броски в створ, мимо, заблокированные
-                "shots_on_goal": "shots_on_goal", "shots_off_goal": "shots_off_goal", "blocked_shots": "blocked_shots"}
+                "shots_on_goal": "shots_on_goal", "shots_off_goal": "shots_off_goal", "blocked_shots": "blocked_shots",
+                # баскетбол (dsos2, HAR 01.12.2026): броски с игры, процент, подборы
+                "field_goals_attempted": "field_goals_attempted", "field_goals_pct": "field_goals_pct",
+                "total_rebounds": "total_rebounds"}
 
 
 HANDLERS = {
@@ -1318,6 +1338,7 @@ KEY_PLAYER_STATS = ["FS_RATING", "MATCH_MINUTES_PLAYED", "GOALS", "ASSISTS_GOAL"
                     "DRIBBLES_WON", "TACKLES_WON", "INTERCEPTIONS", "DUELS_WON", "FOULS_COMMITTED", "CARDS_YELLOW",
                     "SAVES_TOTAL", "GOALS_PREVENTED"]
 PERIOD_LABELS = {"match": "Весь матч", "1st_half": "1-й тайм", "2nd_half": "2-й тайм"}
+PERIOD_WORD = {"hockey": "периодам", "basketball": "четвертям"}
 
 
 def football_details(db: Session, match: Match, all_player_stats: bool = False) -> dict[str, Any] | None:
@@ -1392,14 +1413,16 @@ def football_details(db: Session, match: Match, all_player_stats: bool = False) 
             "Денежные объёмы ставок у источника отсутствуют.",
             ("" if not lineups else "Состав получен после начала матча — его известность до игры не подтверждена."
              if not any(r.known_before_kickoff for r in lineups.values()) else ""),
-            "" if len(periods) > 1 else (f"Статистика по {'периодам' if match.sport == 'hockey' else 'таймам'} и полная "
+            "" if len(periods) > 1 else (f"Статистика по {PERIOD_WORD.get(match.sport, 'таймам')} и полная "
                                          "статистика матча: недоступны (закрытый ресурс); показана сводка поставщика за весь "
                                          "матч, если она есть."),
             "" if incidents else ("События матча (голы, удаления по минутам): недоступны (закрытый ресурс)."
                                   if match.sport == "hockey" else
+                                  "Ход матча (очки по минутам): недоступен (закрытый ресурс)."
+                                  if match.sport == "basketball" else
                                   "События матча (голы, карточки, замены по минутам): недоступны (закрытый ресурс)."),
             ("Форма и очные встречи — расчёт SPORTIQ по результатам Flashscore; таблица — Google Sports, если есть."
-             if match.sport == "hockey" else
+             if match.sport in ("hockey", "basketball") else
              "Таблица, форма, домашние/выездные показатели и очные встречи — расчёт SPORTIQ по результатам Flashscore."),
         ],
     }

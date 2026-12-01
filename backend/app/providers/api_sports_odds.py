@@ -74,6 +74,7 @@ PERIOD_LABELS = {
     "second_half": "2-й тайм",
     "first_period": "1-й период",
     "match_games": "Матч (по геймам)",
+    "first_quarter": "1-я четверть",
 }
 
 _NUM = re.compile(r"([+-]?\d+(?:\.\d+)?)")

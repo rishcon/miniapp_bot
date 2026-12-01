@@ -47,7 +47,7 @@ def refresh_match(db: Session, settings: Settings, match: Match, *, auto: bool =
     now = now or utcnow()
     if match.is_demo:
         return _result(False, "Демонстрационные данные не обновляются.")
-    if match.sport in ("football", "hockey", "tennis") and settings.flashscore_for(match.sport):
+    if match.sport in ("football", "hockey", "tennis", "basketball") and settings.flashscore_for(match.sport):
         return _refresh_football(db, settings, match, auto, now)
     return _refresh_api_sports(db, settings, match, auto, now)
 

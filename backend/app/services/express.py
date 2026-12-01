@@ -68,7 +68,7 @@ def outcome_text(market: str, period: str, side: str, line: Decimal | None, home
     unit = {"match_points": " очков", "match_sets": " партий", "match_games": " геймов"}.get(period, "")
     if market == "win":
         text = {"home": f"Победа {home}", "away": f"Победа {away}", "draw": "Ничья"}[side]
-        return text + (" в основное время" if period == "regular_time" and sport in ("hockey",) else "")
+        return text + (" в основное время" if period == "regular_time" and sport in ("hockey", "basketball") else "")
     if market == "handicap":
         team = home if side == "home" else away
         return f"Фора {team} ({_fmt_line(line, signed=True)}{unit})"

@@ -49,16 +49,43 @@ CARD_WINDOW_AHEAD = timedelta(days=7)
 SEASONS_REFRESH = timedelta(days=1)
 DISCOVERY_REFRESH = timedelta(days=7)
 REGULAR_FINISH = "3"  # стадия Flashscore «Завершён» (без доп. времени и пенальти)
-SPORT_PREFIX = {"football": "/football/", "hockey": "/hockey/", "tennis": "/tennis/"}
+SPORT_PREFIX = {"football": "/football/", "hockey": "/hockey/", "tennis": "/tennis/", "basketball": "/basketball/"}
 # Виды спорта, у которых каталог — турниры с постоянной страницей (теннис: категории, страницы — у каждого турнира)
-LEAGUE_SPORTS = {"football", "hockey"}
+LEAGUE_SPORTS = {"football", "hockey", "basketball"}
 # Части подробностей, которые есть у вида спорта (HAR 01.12.2026: у хоккея нет вероятных составов,
 # бомбардиров и статистики игроков в открытом GraphQL)
 SPORT_PARTS = {"football": None, "hockey": {"odds", "missing", "form", "lineups", "summary_stats"},
-               "tennis": {"odds", "form", "summary_stats"}}
+               "tennis": {"odds", "form", "summary_stats"},
+               "basketball": {"odds", "missing", "form", "lineups", "summary_stats"}}
 TENNIS_RESULT_WINDOW = timedelta(days=2)  # после матча коэффициенты запрашиваются, пока источник не рассчитает итоги
 TENNIS_RESULT_POLL = timedelta(hours=1)
 HOCKEY_PERIODS = ("1-й период", "2-й период", "3-й период")
+BASKETBALL_PERIODS = ("1-я четверть", "2-я четверть", "3-я четверть", "4-я четверть")
+
+
+# Страницы турниров, которые автоматический поиск находит неверно или не находит (проверено вручную 01.12.2026):
+# AmeriCup — в разделе «Мир», а не у страны «Америка»; женский Евробаскет автоматически совпадал с
+# «Чемпионатом малых государств Европы»; женские лиги Австралии и Турции — сокращения (WNBL, TKBL).
+MANUAL_PAGES = {
+    "bk-americup-men": "/basketball/world/americup/",
+    "bk-americup-women": "/basketball/world/americup-women/",
+    "bk-eurobasket-women": "/basketball/europe/eurobasket-women/",
+    "bk-aus-wnbl": "/basketball/australia/wnbl-women/",
+    "bk-tur-kbsl": "/basketball/turkey/tkbl-women/",
+}
+
+
+def ensure_manual_pages(db: Session) -> None:
+    for comp_id, path in MANUAL_PAGES.items():
+        link = page_link(db, comp_id)
+        if link is not None and link.status == "manual" and link.external_id == path:
+            continue
+        comp = db.get(Competition, comp_id)
+        if comp is None:
+            continue
+        em.set_link(db, PROVIDER, "competition_page", comp_id, path, "manual", name=comp.name, sport=comp.sport,
+                    evidence={"rule": "MANUAL_PAGES (проверено вручную 01.12.2026)"})
+    db.commit()
 
 
 def network_sports(settings: Settings) -> tuple[str, ...]:
@@ -550,6 +577,8 @@ def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: st
     score = f"{fm.home_score}:{fm.away_score}" if fm.status in ("live", "finished") and fm.home_score is not None else None
     if comp.sport == "hockey":
         periods = hockey_periods(fm)
+    elif comp.sport == "basketball":
+        periods = hockey_periods(fm, BASKETBALL_PERIODS)
     else:
         periods = [{"label": "1-й тайм", "home": fm.ht_home, "away": fm.ht_away}] if fm.ht_home is not None else []
         if fm.status == "finished" and fm.stage_code == REGULAR_FINISH and fm.home_score is not None:
@@ -582,19 +611,20 @@ def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: st
     }
 
 
-def hockey_periods(fm: FootballMatch) -> list[dict[str, Any]]:
-    """Счёт по периодам (+ овертайм) и основное время. Сумма трёх периодов — основа расчёта экспресса
-    (рынки Flashscore FULL_TIME в хоккее рассчитываются по основному времени, проверено 01.12.2026)."""
+def hockey_periods(fm: FootballMatch, labels: tuple[str, ...] = HOCKEY_PERIODS) -> list[dict[str, Any]]:
+    """Счёт по периодам/четвертям (+ овертайм) и основное время. Сумма частей — основа расчёта экспресса
+    по основному времени (FULL_TIME у Flashscore; в баскетболе FULL_TIME_OVER_TIME — с овертаймом, по счёту матча)."""
     extra = fm.extra or {}
     out = []
-    for label, pair in zip(HOCKEY_PERIODS, extra.get("periods") or [], strict=False):
+    for label, pair in zip(labels, extra.get("periods") or [], strict=False):
         if pair and pair[0] is not None and pair[1] is not None:
             out.append({"label": label, "home": pair[0], "away": pair[1]})
     ot = extra.get("overtime")
     if ot and ot[0] is not None and ot[1] is not None:
         out.append({"label": "Овертайм", "home": ot[0], "away": ot[1]})
-    if fm.status == "finished" and len([x for x in out if x["label"] in HOCKEY_PERIODS]) == 3:
-        reg = extra.get("regular") or [sum(x["home"] for x in out[:3]), sum(x["away"] for x in out[:3])]
+    n = len(labels)
+    if fm.status == "finished" and len([x for x in out if x["label"] in labels]) == n:
+        reg = extra.get("regular") or [sum(x["home"] for x in out[:n]), sum(x["away"] for x in out[:n])]
         out.append({"label": "Основное время", "home": reg[0], "away": reg[1]})
     return out
 
@@ -705,6 +735,9 @@ def update_source_status(db: Session, settings: Settings, report: NetReport | No
                      "статистика по таймам, события, H2H"
                      + ("; хоккей: расписание, результаты по периодам, составы (звенья), отсутствующие, броски, "
                         "форма, коэффициенты на основное время" if hockey else "")
+                     + ("; баскетбол: расписание, результаты по четвертям, составы, отсутствующие, броски и подборы, "
+                        "форма, коэффициенты (матч с овертаймом и основное время), в т. ч. Единая лига ВТБ"
+                        if "basketball" in network_sports(settings) else "")
                      + ("; теннис (матчи Tennis API ATP/WTA): коэффициенты на победителя, тотал и фору по геймам, "
                         "счёт по сетам, статистика подачи, форма, русские имена" if "tennis" in network_sports(settings) else ""))
         if report is not None:
@@ -726,6 +759,7 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
     comps = _enabled_comps(db, sports)
     if competition_ids:
         comps = [c for c in comps if c.id in competition_ids]
+    ensure_manual_pages(db)
     try:
         last_discovery = db.scalar(select(func.max(SyncRun.started_at)).where(SyncRun.kind == "flashscore_net_cycle",
                                                                              SyncRun.details["discovered"].as_boolean()))

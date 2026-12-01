@@ -267,8 +267,10 @@ def _score(match: Match, period: str) -> tuple[int, int] | None:
         if match.sport == "football":
             ft = periods.get("Основное время")
             return (int(ft["home"]), int(ft["away"])) if ft else None
-        if match.sport == "hockey":
-            parts = [periods.get(k) for k in ("1-й период", "2-й период", "3-й период")]
+        if match.sport in ("hockey", "basketball"):
+            labels = (("1-й период", "2-й период", "3-й период") if match.sport == "hockey"
+                      else ("1-я четверть", "2-я четверть", "3-я четверть", "4-я четверть"))
+            parts = [periods.get(k) for k in labels]
             if any(x is None or x["home"] is None for x in parts):
                 return None
             return sum(int(x["home"]) for x in parts), sum(int(x["away"]) for x in parts)  # type: ignore[index]

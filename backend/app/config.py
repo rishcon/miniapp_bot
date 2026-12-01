@@ -125,8 +125,9 @@ class Settings(BaseSettings):
     # разрешён; без права на сетевой сбор хоккей возвращается к API-Sports. Откат хоккея: HOCKEY_API_SPORTS_ENABLED=true.
     # Теннис: расписание, категории, рейтинги и H2H — Tennis API; коэффициенты, сеты, статистика и русские имена —
     # Flashscore (матчи связываются по игрокам).
-    flashscore_sports: str = "football,hockey,tennis"
+    flashscore_sports: str = "football,hockey,tennis,basketball"
     hockey_api_sports_enabled: bool = False
+    basketball_api_sports_enabled: bool = False  # откат баскетбола на API-Sports
 
     # --- Flashscore: сетевой сбор только при наличии прав на автоматизированное использование данных ---
     flashscore_provider_enabled: bool = True
@@ -208,9 +209,9 @@ class Settings(BaseSettings):
     def api_sports_enabled_for(self, sport: str) -> bool:
         if sport == "football":
             return self.football_provider == "api-sports" or self.football_api_sports_enabled
-        if sport == "hockey":
-            return (self.hockey_api_sports_enabled or "hockey" not in self.flashscore_sport_list
-                    or not self.flashscore_network_allowed)
+        if sport in ("hockey", "basketball"):
+            flag = self.hockey_api_sports_enabled if sport == "hockey" else self.basketball_api_sports_enabled
+            return flag or sport not in self.flashscore_sport_list or not self.flashscore_network_allowed
         if sport == "tennis":
             return False  # у API-Sports тенниса нет
         return True

@@ -35,15 +35,35 @@ MARKETS = {"HOME_DRAW_AWAY": ("win", "1x2"), "ASIAN_HANDICAP": ("handicap", "ah"
 SCOPES = {"FULL_TIME": ("regular_time", "ft"), "FIRST_HALF": ("first_half", "1h"), "SECOND_HALF": ("second_half", "2h"),
           "FIRST_PERIOD": ("first_period", "1p")}
 SIDES = {"win": {"home", "draw", "away"}, "handicap": {"home", "away"}, "total": {"over", "under"}}
-SELECTABLE_SCOPES = {"ft"}
+SELECTABLE_SCOPES = {"ft", "ot"}  # ot — баскетбол «матч с овертаймом»
 # Теннис (HAR 01.12.2026, сверено с итогом матча): HOME_AWAY — победитель матча, OVER_UNDER — тотал геймов,
 # ASIAN_HANDICAP — фора по геймам (линия с позиции участника); рынки только FULL_TIME.
 TENNIS_MARKETS = {"HOME_AWAY": ("win", "ml", "match"), "OVER_UNDER": ("total", "ou", "match_games"),
                   "ASIAN_HANDICAP": ("handicap", "ah", "match_games")}
 
 
+# Баскетбол (HAR 01.12.2026, матч с овертаймом 130:126, основное время 102:102): FULL_TIME — основное время
+# (ничья 1X2 выиграла), FULL_TIME_OVER_TIME — с овертаймом (HOME_AWAY: победитель матча WON).
+BASKETBALL_MARKETS = {
+    ("HOME_AWAY", "FULL_TIME_OVER_TIME"): ("win", "match", "fs:ml:ot"),
+    ("ASIAN_HANDICAP", "FULL_TIME_OVER_TIME"): ("handicap", "match", "fs:ah:ot"),
+    ("OVER_UNDER", "FULL_TIME_OVER_TIME"): ("total", "match", "fs:ou:ot"),
+    ("HOME_DRAW_AWAY", "FULL_TIME"): ("win", "regular_time", "fs:1x2:ft"),
+    ("OVER_UNDER", "FULL_TIME"): ("total", "regular_time", "fs:ou:ft"),
+    ("ASIAN_HANDICAP", "FULL_TIME"): ("handicap", "regular_time", "fs:ah:ft"),
+    ("HOME_DRAW_AWAY", "FIRST_HALF"): ("win", "first_half", "fs:1x2:1h"),
+    ("OVER_UNDER", "FIRST_HALF"): ("total", "first_half", "fs:ou:1h"),
+    ("ASIAN_HANDICAP", "FIRST_HALF"): ("handicap", "first_half", "fs:ah:1h"),
+    ("HOME_DRAW_AWAY", "FIRST_QUARTER"): ("win", "first_quarter", "fs:1x2:1q"),
+    ("OVER_UNDER", "FIRST_QUARTER"): ("total", "first_quarter", "fs:ou:1q"),
+    ("ASIAN_HANDICAP", "FIRST_QUARTER"): ("handicap", "first_quarter", "fs:ah:1q"),
+}
+
+
 def _market_period(market: str, scope: str, sport: str) -> tuple[str, str, str] | None:
     """(рынок, период SPORTIQ, provider_bet_id) или None, если рынок не переносится."""
+    if sport == "basketball":
+        return BASKETBALL_MARKETS.get((market, scope))
     if sport == "tennis":
         m = TENNIS_MARKETS.get(market)
         return (m[0], m[2], f"fs:{m[1]}:ft") if m and scope == "FULL_TIME" else None

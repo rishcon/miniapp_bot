@@ -292,7 +292,7 @@ def fatigue(db: Session, geo: OpenMeteoClient | None, match: Match, past_home: l
 def completeness(match: Match) -> dict[str, Any]:
     p = match.payload
     # хоккей из Flashscore: составы (звенья) и отсутствующие есть у источника
-    rosters = match.sport == "football" or (match.sport == "hockey" and bool(p.get("footballDetails")))
+    rosters = match.sport == "football" or (match.sport in ("hockey", "basketball") and bool(p.get("footballDetails")))
     blocks: list[tuple[str, bool | None]] = [
         ("Расписание и счёт", True),
         ("Коэффициенты", (p.get("oddsHistory") or {}).get("available", False)),
