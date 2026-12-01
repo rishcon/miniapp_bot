@@ -2,6 +2,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  /* Кривые движения iOS: «пружина» без перелёта для экранов и панелей */
+  --ios-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ios-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --tg-safe-top: env(safe-area-inset-top, 0px);
   --tg-safe-bottom: env(safe-area-inset-bottom, 0px);
   --tg-content-safe-top: 0px;
@@ -97,7 +100,26 @@
 }
 
 .sheet-enter {
-  animation: sheetSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: sheetIn 360ms var(--ios-ease) both;
+}
+@keyframes sheetIn {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes sheetOut {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+.sheet-leave {
+  animation: sheetOut 260ms var(--ios-ease) both;
 }
 
 .backdrop-enter {
@@ -117,7 +139,89 @@
   opacity: 0.88;
 }
 
+/* Экран «вглубь»: въезд справа */
+@keyframes pushEnter {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+.push-enter {
+  animation: pushEnter 320ms var(--ios-ease) backwards;
+}
+
+/* Смена вкладки и дня: мягкое появление */
+@keyframes tabEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* fill-mode backwards: после анимации сдвиг не остаётся — иначе fixed-элементы внутри считают
+   координаты от этого блока, а не от экрана */
+.tab-enter {
+  animation: tabEnter 220ms var(--ios-ease-out) backwards;
+}
+
+/* Появление элементов списка лесенкой */
+.stagger > * {
+  animation: tabEnter 260ms var(--ios-ease-out) backwards;
+}
+.stagger > *:nth-child(2) { animation-delay: 30ms; }
+.stagger > *:nth-child(3) { animation-delay: 60ms; }
+.stagger > *:nth-child(4) { animation-delay: 90ms; }
+.stagger > *:nth-child(n + 5) { animation-delay: 110ms; }
+
+/* Нажатие: лёгкое сжатие, как у системных списков */
+.pressable {
+  transition: transform 160ms var(--ios-ease-out), opacity 160ms ease, background-color 160ms ease;
+}
+.pressable:active {
+  transform: scale(0.97);
+  opacity: 0.9;
+}
+
+/* Скелетон загрузки с мягким переливом */
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+.skeleton {
+  border-radius: 6px;
+  background: linear-gradient(90deg, #EFEFF4 0%, #F7F7FA 50%, #EFEFF4 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+.dark .skeleton {
+  background: linear-gradient(90deg, #1C1C1E 0%, #2C2C2E 50%, #1C1C1E 100%);
+  background-size: 200% 100%;
+}
+
+/* Плавное изменение чисел и цветов */
+.value-transition {
+  transition: color 220ms ease, opacity 220ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .push-enter,
+  .sheet-leave,
+  .tab-enter,
+  .stagger > * {
+    animation: none;
+  }
+  .pressable:active {
+    transform: none;
+  }
   .page-enter,
   .sheet-enter,
   .backdrop-enter,

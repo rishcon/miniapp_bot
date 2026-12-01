@@ -11,6 +11,7 @@ import {
   IoTimeOutline,
   IoTrophyOutline,
 } from 'react-icons/io5';
+import { LargeTitle } from './ui/LargeTitle';
 import {
   AVAILABLE_TIMEZONES,
   DEMO_DATA_BADGE,
@@ -550,10 +551,8 @@ export function SettingsPage({
   }
 
   return (
-    <div className="page-enter px-4 py-4 space-y-6">
-      <h1 className="text-[22px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">
-        Настройки
-      </h1>
+    <div className="px-4 pt-3 pb-4 space-y-6">
+      <LargeTitle title="Настройки" />
       {saveState.kind !== 'idle' && (
         <p
           role={saveState.kind === 'error' ? 'alert' : 'status'}

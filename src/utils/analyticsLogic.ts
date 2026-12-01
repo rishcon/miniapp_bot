@@ -331,6 +331,22 @@ export function isAllowedCatalogMatch(match: MatchItem): boolean {
   return true;
 }
 
+function normalizeSearch(s: string): string {
+  return s.toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** Поиск матчей: все слова запроса встречаются в командах/игроках, турнире или стране. */
+export function searchMatches(matches: MatchItem[], query: string): MatchItem[] {
+  const words = normalizeSearch(query).split(' ').filter(Boolean);
+  if (words.length === 0) return matches;
+  return matches.filter((m) => {
+    const hay = normalizeSearch(
+      [m.participantA, m.participantB, m.tournament, m.country].filter(Boolean).join(' '),
+    );
+    return words.every((w) => hay.includes(w));
+  });
+}
+
 export function filterMatches(
   matches: MatchItem[],
   filters: MatchFilters,

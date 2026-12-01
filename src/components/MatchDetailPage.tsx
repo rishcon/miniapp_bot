@@ -219,7 +219,7 @@ export function MatchDetailPage({
   ];
 
   return (
-    <div className="page-enter pb-4 space-y-3">
+    <div className="pb-4 space-y-3">
       {/* Верхняя навигация в стиле FotMob */}
       <div className="px-4 pt-3 flex items-center justify-between gap-2">
         {!isTelegram ? (

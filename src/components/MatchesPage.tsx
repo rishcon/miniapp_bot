@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  IoCheckmark,
-  IoOptionsOutline,
-  IoRefresh,
-} from 'react-icons/io5';
+import { IoCheckmark, IoClose, IoCloseCircle, IoOptionsOutline, IoRefresh, IoSearch } from 'react-icons/io5';
 import { triggerHaptic } from '../services/telegram';
 import { MatchFilters, MatchItem, SportId, UserSettings } from '../types/analytics';
 import {
   filterMatches,
   groupMatchesByTournament,
   isAllowedCatalogMatch,
+  searchMatches,
   shiftIsoDate,
   SPORT_LABELS,
 } from '../utils/analyticsLogic';
 import { BottomSheet } from './ui/BottomSheet';
+import { LargeTitle } from './ui/LargeTitle';
+import { Segmented } from './ui/Segmented';
 import { MatchRow } from './ui/MatchRow';
 import { CountryFlag, LeagueLogo, SportIcon } from './ui/SportPrimitives';
 
@@ -33,10 +32,19 @@ const DAY_TABS: Array<{ offset: number; label: string }> = [
   { offset: 1, label: 'Завтра' },
 ];
 
-function shortDate(iso: string): string {
-  const [, m, d] = iso.split('-');
-  return `${d}.${m}`;
+function plural(n: number, one: string, few: string, many: string): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
 }
+
+const GENDER_OPTIONS = [
+  { id: 'all', label: 'Все' },
+  { id: 'men', label: 'Мужчины' },
+  { id: 'women', label: 'Женщины' },
+] as const;
 
 const SPORT_TABS: Array<{ id: SportId | 'all'; label: string }> = [
   { id: 'all', label: 'Все' },
@@ -90,15 +98,25 @@ export function MatchesPage({
     );
   }, [allowedMatches, filters.sport, filters.date, filters.gender]);
 
-  const filteredMatches = useMemo(
-    () =>
-      filterMatches(
-        allowedMatches,
-        filters,
-        settings.selectedSports,
-        settings.selectedCompetitionIds,
-      ),
-    [allowedMatches, filters, settings.selectedSports, settings.selectedCompetitionIds],
+  const [query, setQuery] = useState('');
+  const searching = query.trim().length >= 2;
+  const dayWindow = useMemo(() => DAY_TABS.map((t) => shiftIsoDate(todayDate, t.offset)), [todayDate]);
+
+  const filteredMatches = useMemo(() => {
+    if (!searching) {
+      return filterMatches(allowedMatches, filters, settings.selectedSports, settings.selectedCompetitionIds);
+    }
+    // Поиск — по всем трём дням, с учётом вида спорта, пола и выбранного турнира
+    return searchMatches(
+      filterMatches(allowedMatches, { ...filters, date: 'all' }, settings.selectedSports, settings.selectedCompetitionIds)
+        .filter((m) => dayWindow.includes(m.date)),
+      query,
+    );
+  }, [allowedMatches, filters, settings.selectedSports, settings.selectedCompetitionIds, searching, query, dayWindow]);
+
+  const dayOptions = useMemo(
+    () => DAY_TABS.map((t) => ({ id: shiftIsoDate(todayDate, t.offset), label: t.label })),
+    [todayDate],
   );
 
   const tournamentGroups = useMemo(
@@ -110,93 +128,94 @@ export function MatchesPage({
     (filters.competitionId !== 'all' ? 1 : 0) + (filters.gender && filters.gender !== 'all' ? 1 : 0);
 
   const genderText = filters.gender === 'men' ? 'Мужчины' : filters.gender === 'women' ? 'Женщины' : null;
-  const filterSummaryText = [
-    filters.competitionId === 'all'
-      ? 'Все турниры'
-      : (tournaments.find((t) => t.id === filters.competitionId)?.name ?? 'Турнир'),
-    genderText,
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   return (
-    <div className="page-enter px-4 py-4 space-y-4">
-      {/* Заголовок и кнопки действий (без рамок) */}
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[22px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">
-          Матчи
-        </h1>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              setFilterSheetOpen(true);
-            }}
-            aria-label="Открыть фильтр турниров"
-            className={`min-h-[38px] px-1 inline-flex items-center gap-1.5 text-[13px] font-medium ios-pressable ${
-              activeFiltersCount > 0
-                ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
-                : 'text-[#111111] dark:text-[#F5F5F7]'
-            }`}
-          >
-            <IoOptionsOutline className="w-4 h-4" aria-hidden="true" />
-            <span>Фильтры{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ''}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onRefresh();
-            }}
-            aria-label="Обновить список матчей"
-            className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center text-[#007AFF] dark:text-[#0A84FF] ios-pressable"
-          >
-            <IoRefresh className="w-[18px] h-[18px]" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      {/* Игровой день: вчера (результаты), сегодня и завтра (из них строятся прогнозы) */}
-      <div
-        className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-[#E5E5EA] dark:border-[#2C2C2E]"
-        role="tablist"
-        aria-label="День"
-      >
-        {DAY_TABS.map((tab) => {
-          const day = shiftIsoDate(todayDate, tab.offset);
-          const active = filters.date === day;
-          return (
+    <div className="px-4 pt-3 pb-4 space-y-4">
+      <LargeTitle
+        title="Матчи"
+        subtitle={`${filteredMatches.length} ${plural(filteredMatches.length, 'матч', 'матча', 'матчей')}${
+          searching ? ' · поиск за 3 дня' : ''
+        }`}
+        actions={
+          <>
             <button
-              key={tab.offset}
               type="button"
-              role="tab"
-              aria-selected={active}
               onClick={() => {
-                triggerHaptic('selection');
-                setFilters((prev) => ({ ...prev, date: day, competitionId: 'all' }));
+                triggerHaptic('light');
+                setFilterSheetOpen(true);
               }}
-              className={`min-h-[38px] px-2 rounded-[7px] flex flex-col items-center justify-center leading-tight transition-colors ${
-                active
-                  ? 'bg-white dark:bg-[#2C2C2E] text-[#111111] dark:text-[#F5F5F7] font-semibold shadow-xs'
-                  : 'text-[#6E6E73] dark:text-[#8E8E93] font-medium'
-              }`}
+              aria-label="Фильтры"
+              className="relative w-9 h-9 inline-flex items-center justify-center rounded-full text-[#007AFF] dark:text-[#0A84FF] pressable"
             >
-              <span className="text-[13.5px]">{tab.label}</span>
-              <span className="text-[11px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">{shortDate(day)}</span>
+              <IoOptionsOutline className="w-[20px] h-[20px]" aria-hidden="true" />
+              {activeFiltersCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#007AFF] dark:bg-[#0A84FF] text-white text-[10px] font-semibold leading-4 text-center">
+                  {activeFiltersCount}
+                </span>
+              )}
             </button>
-          );
-        })}
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                onRefresh();
+              }}
+              aria-label="Обновить список матчей"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#007AFF] dark:text-[#0A84FF] pressable"
+            >
+              <IoRefresh className="w-[19px] h-[19px]" aria-hidden="true" />
+            </button>
+          </>
+        }
+      />
+
+      {/* Поиск в стиле iOS */}
+      <div className="flex items-center gap-2">
+        <label className="flex-1 flex items-center gap-2 h-9 px-2.5 rounded-[10px] bg-[#7676801F] dark:bg-[#7676803D]">
+          <IoSearch className="w-[17px] h-[17px] text-[#8E8E93] shrink-0" aria-hidden="true" />
+          <input
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Команда, игрок или турнир"
+            aria-label="Поиск матчей"
+            className="flex-1 min-w-0 bg-transparent outline-none text-[16px] text-[#111111] dark:text-[#F5F5F7] placeholder:text-[#8E8E93] [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Очистить поиск"
+              className="shrink-0 text-[#8E8E93] pressable"
+            >
+              <IoCloseCircle className="w-[18px] h-[18px]" aria-hidden="true" />
+            </button>
+          )}
+        </label>
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            className="shrink-0 text-[16px] text-[#007AFF] dark:text-[#0A84FF] tab-enter"
+          >
+            Отменить
+          </button>
+        )}
       </div>
 
-      {/* Горизонтальное переключение видов спорта (без рамок и фонов) */}
-      <div
-        className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-0.5"
-        role="tablist"
-        aria-label="Вид спорта"
-      >
+      {!searching && (
+        <Segmented
+          options={dayOptions}
+          value={filters.date}
+          onChange={(day) => setFilters((prev) => ({ ...prev, date: day, competitionId: 'all' }))}
+          label="День"
+        />
+      )}
+
+      {/* Виды спорта — «таблетки» с горизонтальной прокруткой */}
+      <div className="-mx-4 px-4 flex items-center gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Вид спорта">
         {SPORT_TABS.map((tab) => {
           const active = filters.sport === tab.id;
           return (
@@ -207,41 +226,46 @@ export function MatchesPage({
               aria-selected={active}
               onClick={() => {
                 triggerHaptic('selection');
-                setFilters((prev) => ({
-                  ...prev,
-                  sport: tab.id,
-                  competitionId: 'all',
-                }));
+                setFilters((prev) => ({ ...prev, sport: tab.id, competitionId: 'all' }));
               }}
-              className={`min-h-[32px] text-[13px] font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors ios-pressable ${
+              className={`h-8 px-3 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors duration-200 pressable ${
                 active
-                  ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold underline underline-offset-4'
-                  : 'text-[#6E6E73] dark:text-[#8E8E93]'
+                  ? 'bg-[#007AFF] dark:bg-[#0A84FF] text-white'
+                  : 'bg-[#7676801F] dark:bg-[#7676803D] text-[#111111] dark:text-[#F5F5F7]'
               }`}
             >
-              <SportIcon sport={tab.id} className="w-4 h-4 shrink-0" />
+              {tab.id !== 'all' && <SportIcon sport={tab.id} className="w-[15px] h-[15px] shrink-0" />}
               <span>{tab.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Компактная строка выбранных фильтров (без рамок) */}
-      <button
-        type="button"
-        onClick={() => {
-          triggerHaptic('light');
-          setFilterSheetOpen(true);
-        }}
-        className="w-full py-1.5 flex items-center justify-between gap-2 text-[13px] ios-pressable"
-      >
-        <span className="text-[#6E6E73] dark:text-[#8E8E93] truncate">
-          {filterSummaryText}
-        </span>
-        <span className="text-[#007AFF] dark:text-[#0A84FF] font-medium shrink-0">
-          Изменить
-        </span>
-      </button>
+      {/* Активные фильтры — снимаются одним нажатием */}
+      {activeFiltersCount > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {filters.competitionId !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setFilters((prev) => ({ ...prev, competitionId: 'all' }))}
+              className="h-7 pl-3 pr-2 rounded-full text-[12.5px] inline-flex items-center gap-1 bg-[#007AFF]/10 dark:bg-[#0A84FF]/20 text-[#007AFF] dark:text-[#0A84FF] pressable"
+            >
+              {tournaments.find((t) => t.id === filters.competitionId)?.name ?? 'Турнир'}
+              <IoClose className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+          {genderText && (
+            <button
+              type="button"
+              onClick={() => setFilters((prev) => ({ ...prev, gender: 'all' }))}
+              className="h-7 pl-3 pr-2 rounded-full text-[12.5px] inline-flex items-center gap-1 bg-[#007AFF]/10 dark:bg-[#0A84FF]/20 text-[#007AFF] dark:text-[#0A84FF] pressable"
+            >
+              {genderText}
+              <IoClose className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Списки матчей, сгруппированные по чемпионатам (полностью плоские без карточек) */}
       {tournamentGroups.length === 0 ? (
@@ -261,14 +285,11 @@ export function MatchesPage({
           </button>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div key={`${filters.date}-${filters.sport}`} className="space-y-5 stagger">
           {tournamentGroups.map((group) => (
-            <section
-              key={group.competitionId}
-              className="space-y-2"
-            >
-              <div className="px-1 py-1 flex items-center justify-between gap-2">
-                <h2 className="text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93] flex items-center gap-2 min-w-0">
+            <section key={group.competitionId}>
+              <div className="pb-1 flex items-center justify-between gap-2 border-b border-[#E5E5EA] dark:border-[#2C2C2E]">
+                <h2 className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7] flex items-center gap-2 min-w-0 py-1">
                   <LeagueLogo
                     logoUrl={group.leagueLogoUrl}
                     sport={group.sport}
@@ -276,8 +297,8 @@ export function MatchesPage({
                     size="xs"
                   />
                   <CountryFlag country={group.country} code={group.countryCode} />
-                  <span className="truncate">
-                    {SPORT_LABELS[group.sport]} · {group.tournament}
+                  <span className="truncate" title={SPORT_LABELS[group.sport]}>
+                    {group.tournament}
                   </span>
                 </h2>
                 <span className="text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums shrink-0">
@@ -291,7 +312,7 @@ export function MatchesPage({
                     key={match.id}
                     match={match}
                     timezone={settings.timezone}
-                    showDate={false}
+                    showDate={searching}
                     onSelect={onSelectMatch}
                   />
                 ))}
@@ -317,35 +338,12 @@ export function MatchesPage({
       >
         <div className="space-y-2 mb-5">
           <p className="px-1 text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">Пол</p>
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[#F5F5F7] dark:bg-[#2C2C2E]">
-            {(
-              [
-                ['all', 'Все'],
-                ['men', 'Мужчины'],
-                ['women', 'Женщины'],
-              ] as const
-            ).map(([id, label]) => {
-              const active = (filters.gender ?? 'all') === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    setFilters((prev) => ({ ...prev, gender: id, competitionId: 'all' }));
-                  }}
-                  className={`py-2 rounded-[8px] text-[14px] font-medium ${
-                    active
-                      ? 'bg-white dark:bg-[#48484A] text-[#111111] dark:text-[#F5F5F7]'
-                      : 'text-[#6E6E73] dark:text-[#8E8E93]'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          <Segmented
+            options={GENDER_OPTIONS}
+            value={filters.gender ?? 'all'}
+            onChange={(g) => setFilters((prev) => ({ ...prev, gender: g, competitionId: 'all' }))}
+            label="Пол"
+          />
         </div>
         <div className="space-y-2">
           <p className="px-1 text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">

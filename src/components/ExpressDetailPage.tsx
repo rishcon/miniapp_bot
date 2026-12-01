@@ -132,7 +132,7 @@ export function ExpressDetailPage({
   );
 
   return (
-    <div className="page-enter px-4 py-3 space-y-6">
+    <div className="px-4 py-3 space-y-6">
       {/* Навигационная строка */}
       <div className="flex items-center justify-between gap-2">
         {!isTelegram ? (

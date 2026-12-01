@@ -27,7 +27,10 @@ import {
   shiftIsoDate,
   SPORT_LABELS,
 } from '../utils/analyticsLogic';
+import { HistoryStats, StatItem } from './HistoryStats';
 import { BottomSheet } from './ui/BottomSheet';
+import { LargeTitle } from './ui/LargeTitle';
+import { Segmented } from './ui/Segmented';
 import {
   CountryFlag,
   getHistoryStatusColor,
@@ -51,6 +54,11 @@ interface HistoryPageProps {
   /** Период фильтра изменился — загрузить историю за него с сервера. */
   onRangeChange?: (dateFrom: string, dateTo: string) => void;
 }
+
+const SUB_TABS = [
+  { id: 'expresses', label: 'Экспрессы' },
+  { id: 'events', label: 'События' },
+] as const;
 
 type SelectedHistoryDetail =
   | { kind: 'express'; item: ExpressHistoryItem }
@@ -118,148 +126,68 @@ export function HistoryPage({
       ? 1
       : 0);
 
+  const statItems: StatItem[] =
+    subTab === 'expresses'
+      ? filteredExpresses.map((e) => ({ date: e.date, status: e.status, sports: e.legs.map((l) => l.sport) }))
+      : filteredEvents.map((e) => ({ date: e.date, status: e.status, sports: [e.sport], outcomeType: e.outcomeType }));
+  const footnotes = [
+    ...(isDemoMode ? [DEMO_RESULTS_BADGE] : []),
+    ...(isTruncated ? ['Показаны не все записи за период: статистика рассчитана по загруженной части.'] : []),
+  ];
+
   return (
-    <div className="page-enter px-4 py-4 space-y-3.5">
-      {/* Заголовок и кнопки */}
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[22px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">
-          История
-        </h1>
+    <div className="px-4 pt-3 pb-4 space-y-4">
+      <LargeTitle
+        title="История"
+        subtitle={`${formatDisplayDate(filters.dateFrom)} – ${formatDisplayDate(filters.dateTo)}`}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setFilterSheetOpen(true);
+              }}
+              aria-label="Фильтры истории"
+              className="relative w-9 h-9 inline-flex items-center justify-center rounded-full text-[#007AFF] dark:text-[#0A84FF] pressable"
+            >
+              <IoOptionsOutline className="w-[20px] h-[20px]" aria-hidden="true" />
+              {activeFiltersCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#007AFF] dark:bg-[#0A84FF] text-white text-[10px] font-semibold leading-4 text-center">
+                  {activeFiltersCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                onRefresh();
+              }}
+              aria-label="Обновить историю"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#007AFF] dark:text-[#0A84FF] pressable"
+            >
+              <IoRefresh className="w-[19px] h-[19px]" aria-hidden="true" />
+            </button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              setFilterSheetOpen(true);
-            }}
-            aria-label="Открыть фильтры истории"
-            className={`min-h-[38px] px-3 rounded-[10px] border inline-flex items-center gap-1.5 text-[13px] font-medium ios-pressable ${
-              activeFiltersCount > 0
-                ? 'bg-[#007AFF] dark:bg-[#0A84FF] text-white border-transparent'
-                : 'bg-[#F5F5F7] dark:bg-[#1C1C1E] text-[#111111] dark:text-[#F5F5F7] border-[#E5E5EA] dark:border-[#2C2C2E]'
-            }`}
-          >
-            <IoOptionsOutline className="w-4 h-4" aria-hidden="true" />
-            <span>Фильтры{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ''}</span>
-          </button>
+      <Segmented
+        options={SUB_TABS}
+        value={subTab}
+        onChange={(v) => setSubTab(v)}
+        label="Раздел истории"
+      />
 
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onRefresh();
-            }}
-            aria-label="Обновить историю"
-            className="min-h-[38px] min-w-[38px] rounded-[10px] bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-[#E5E5EA] dark:border-[#2C2C2E] inline-flex items-center justify-center text-[#007AFF] dark:text-[#0A84FF] ios-pressable"
-          >
-            <IoRefresh className="w-[18px] h-[18px]" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      {/* Переключатель: Экспрессы / События */}
-      <div
-        className="grid grid-cols-2 gap-1 p-1 rounded-[10px] bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-[#E5E5EA] dark:border-[#2C2C2E]"
-        role="tablist"
-        aria-label="Раздел истории"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'expresses'}
-          onClick={() => {
-            triggerHaptic('selection');
-            setSubTab('expresses');
-          }}
-          className={`min-h-[32px] px-2 rounded-[7px] text-[13px] font-semibold transition-colors ${
-            subTab === 'expresses'
-              ? 'bg-white dark:bg-[#2C2C2E] text-[#111111] dark:text-[#F5F5F7] shadow-xs'
-              : 'text-[#6E6E73] dark:text-[#8E8E93]'
-          }`}
-        >
-          Экспрессы
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'events'}
-          onClick={() => {
-            triggerHaptic('selection');
-            setSubTab('events');
-          }}
-          className={`min-h-[32px] px-2 rounded-[7px] text-[13px] font-semibold transition-colors ${
-            subTab === 'events'
-              ? 'bg-white dark:bg-[#2C2C2E] text-[#111111] dark:text-[#F5F5F7] shadow-xs'
-              : 'text-[#6E6E73] dark:text-[#8E8E93]'
-          }`}
-        >
-          События
-        </button>
-      </div>
-
-      {/* Компактная числовая сводка без выдуманных метрик */}
-      <section
-        aria-label="Статистика завершённых прогнозов"
-        className="py-3 border-b border-[#E5E5EA] dark:border-[#2C2C2E] space-y-2"
-      >
-        <div className="grid grid-cols-5 text-center">
-          <div className="px-1">
-            <span className="block text-[16px] font-bold tabular-nums text-[#111111] dark:text-[#F5F5F7]">
-              {stats.completedTotal}
-            </span>
-            <span className="block text-[10.5px] text-[#6E6E73] dark:text-[#8E8E93] truncate">
-              Завершено
-            </span>
-          </div>
-          <div className="px-1">
-            <span className="block text-[16px] font-bold tabular-nums text-[#1E8E3E] dark:text-[#30D158]">
-              {stats.won}
-            </span>
-            <span className="block text-[10.5px] text-[#6E6E73] dark:text-[#8E8E93] truncate">
-              Успешно
-            </span>
-          </div>
-          <div className="px-1">
-            <span className="block text-[16px] font-bold tabular-nums text-[#D93025] dark:text-[#FF453A]">
-              {stats.lost}
-            </span>
-            <span className="block text-[10.5px] text-[#6E6E73] dark:text-[#8E8E93] truncate">
-              Неусп.
-            </span>
-          </div>
-          <div className="px-1">
-            <span className="block text-[16px] font-bold tabular-nums text-[#B25000] dark:text-[#FF9F0A]">
-              {stats.refund}
-            </span>
-            <span className="block text-[10.5px] text-[#6E6E73] dark:text-[#8E8E93] truncate">
-              Возврат
-            </span>
-          </div>
-          <div className="px-1">
-            <span className="block text-[16px] font-bold tabular-nums text-[#007AFF] dark:text-[#0A84FF]">
-              {stats.accuracyPct !== null ? `${stats.accuracyPct}%` : '—'}
-            </span>
-            <span className="block text-[10.5px] text-[#6E6E73] dark:text-[#8E8E93] truncate">
-              Точность
-            </span>
-          </div>
-        </div>
-
-        <div className="space-y-0.5 text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93] px-1">
-          <p className="tabular-nums">
-            Период {formatDisplayDate(filters.dateFrom)} – {formatDisplayDate(filters.dateTo)} ·
-            выборка для процента: {stats.decidedTotal}
-          </p>
-          <p className="tabular-nums">
-            Исключены: в ожидании ({stats.pending}), отменено ({stats.cancelled}), возвраты ({stats.refund}).
-          </p>
-          {isDemoMode && <p>{DEMO_RESULTS_BADGE}</p>}
-          {isTruncated && (
-            <p>Показаны не все записи за период: статистика рассчитана по загруженной части.</p>
-          )}
-        </div>
-      </section>
+      <div key={subTab} className="tab-enter space-y-6">
+        <HistoryStats
+          items={statItems}
+          kind={subTab}
+          periodFrom={filters.dateFrom}
+          periodTo={filters.dateTo}
+          footnotes={footnotes}
+        />
 
       {/* Хронологический список */}
       {subTab === 'expresses' ? (
@@ -402,6 +330,7 @@ export function HistoryPage({
           ))}
         </div>
       )}
+      </div>
 
       {/* Подробная карточка элемента истории (предыдущий прогноз, причина изменения, итоговый результат) */}
       <BottomSheet

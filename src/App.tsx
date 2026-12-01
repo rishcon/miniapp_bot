@@ -10,6 +10,7 @@ import {
   IoTrophyOutline,
 } from 'react-icons/io5';
 import { ExpressDetailPage } from './components/ExpressDetailPage';
+import { PushPage } from './components/ui/PushPage';
 import { HistoryPage } from './components/HistoryPage';
 import { MatchDetailPage } from './components/MatchDetailPage';
 import { MatchesPage } from './components/MatchesPage';
@@ -109,6 +110,8 @@ export default function App() {
     getCurrentGameDay(loadSavedSettings().timezone),
   );
   const [selectedExpressId, setSelectedExpressId] = useState<string | null>(null);
+  const matchCloseRef = useRef<(() => void) | null>(null);
+  const expressCloseRef = useRef<(() => void) | null>(null);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
 
   const [expresses, setExpresses] = useState<ExpressPrediction[]>([]);
@@ -219,10 +222,13 @@ export default function App() {
 
     const handleBack = () => {
       triggerHaptic('light');
+      // закрытие с анимацией экрана «вглубь»; без неё (на всякий случай) — сразу
       if (selectedMatchId) {
-        setSelectedMatchId(null);
+        if (matchCloseRef.current) matchCloseRef.current();
+        else setSelectedMatchId(null);
       } else if (selectedExpressId) {
-        setSelectedExpressId(null);
+        if (expressCloseRef.current) expressCloseRef.current();
+        else setSelectedExpressId(null);
       }
     };
 
@@ -385,24 +391,40 @@ export default function App() {
 
   const handleSelectTab = (tab: AppTab) => {
     triggerHaptic('selection');
+    const overlay = Boolean(selectedMatchId || selectedExpressId);
     setSelectedMatchId(null);
     setSelectedExpressId(null);
+    if (tab === activeTab && !overlay) {
+      // повторное нажатие на активную вкладку — наверх, как в iOS
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    if (tab !== activeTab) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
 
+  // Экраны «вглубь» открываются поверх списка — список сохраняет прокрутку
   const handleSelectExpress = (expressId: string) => {
     triggerHaptic('light');
     setSelectedMatchId(null);
     setSelectedExpressId(expressId);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
 
   const handleSelectMatch = (matchId: string) => {
     triggerHaptic('light');
     setSelectedMatchId(matchId);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
+
+  // Пока открыт экран «вглубь», список под ним не прокручивается (прокрутка — внутри экрана)
+  const overlayOpen = Boolean(selectedMatchId || selectedExpressId);
+  useEffect(() => {
+    if (!overlayOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [overlayOpen]);
 
   const availableMatchIds = useMemo(
     () => new Set(matches.map((m) => m.id)),
@@ -438,7 +460,7 @@ export default function App() {
           </div>
           <nav aria-label="Разделы приложения" className="space-y-1">
             {NAV_ITEMS.map(({ id, label, ActiveIcon, InactiveIcon }) => {
-              const active = !selectedMatch && !selectedExpress && activeTab === id;
+              const active = activeTab === id;
               const Icon = active ? ActiveIcon : InactiveIcon;
               return (
                 <button
@@ -460,8 +482,12 @@ export default function App() {
           </nav>
         </aside>
 
-        {/* Основная лента приложения */}
-        <main className="flex-1 min-w-0 pb-24 md:pb-8">
+        {/* Основная лента приложения (под экранами «вглубь» остаётся на месте) */}
+        <main
+          key={activeTab}
+          className="flex-1 min-w-0 pb-24 md:pb-8 tab-enter"
+          aria-hidden={selectedMatch || selectedExpress ? true : undefined}
+        >
           {isLoading ? (
             <LoadingList />
           ) : apiError ? (
@@ -474,22 +500,6 @@ export default function App() {
                   ? () => handleUpdateSettings({ ...settings, dataMode: 'demo' })
                   : undefined
               }
-            />
-          ) : selectedMatch ? (
-            <MatchDetailPage
-              match={selectedMatch}
-              settings={settings}
-              isTelegram={isTelegram}
-              onBack={() => setSelectedMatchId(null)}
-              onRefreshMatch={handleRefreshMatch}
-            />
-          ) : selectedExpress ? (
-            <ExpressDetailPage
-              express={selectedExpress}
-              settings={settings}
-              isTelegram={isTelegram}
-              onBack={() => setSelectedExpressId(null)}
-              onSelectMatch={handleSelectMatch}
             />
           ) : activeTab === 'today' ? (
             <PullToRefresh onRefresh={refreshAll}>
@@ -549,6 +559,40 @@ export default function App() {
         </main>
       </div>
 
+      {/* Экраны «вглубь»: экспресс, поверх него — матч */}
+      {selectedExpress && (
+        <PushPage onClosed={() => setSelectedExpressId(null)} closeRef={expressCloseRef} depth={0} label="Экспресс">
+          {(close) => (
+            <ExpressDetailPage
+              express={selectedExpress}
+              settings={settings}
+              isTelegram={isTelegram}
+              onBack={close}
+              onSelectMatch={handleSelectMatch}
+            />
+          )}
+        </PushPage>
+      )}
+      {selectedMatch && (
+        <PushPage
+          key={selectedMatch.id}
+          onClosed={() => setSelectedMatchId(null)}
+          closeRef={matchCloseRef}
+          depth={1}
+          label="Матч"
+        >
+          {(close) => (
+            <MatchDetailPage
+              match={selectedMatch}
+              settings={settings}
+              isTelegram={isTelegram}
+              onBack={close}
+              onRefreshMatch={handleRefreshMatch}
+            />
+          )}
+        </PushPage>
+      )}
+
       {/* Нижняя панель навигации в стиле iOS Tab Bar (Ionicons filled/outline) */}
       <nav
         aria-label="Нижняя навигация"
@@ -556,7 +600,7 @@ export default function App() {
       >
         <div className="grid grid-cols-4 h-[54px]">
           {NAV_ITEMS.map(({ id, label, ActiveIcon, InactiveIcon }) => {
-            const active = !selectedMatch && !selectedExpress && activeTab === id;
+            const active = activeTab === id;
             const Icon = active ? ActiveIcon : InactiveIcon;
             return (
               <button
