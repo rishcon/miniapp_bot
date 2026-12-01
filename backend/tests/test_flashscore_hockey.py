@@ -279,9 +279,32 @@ def test_network_timeout_skips_one_tournament_and_cycle_continues() -> None:
     with SessionLocal() as db:
         comp = db.get(Competition, "hk-khl")
         comp.coverage = {**(comp.coverage or {}), "api-sports": {"providerName": "KHL"}}
+        link = net.page_link(db, "hk-khl")
+        if link is not None:  # страница могла быть получена в предыдущем тесте — заставить запросить снова
+            link.evidence = {k: v for k, v in (link.evidence or {}).items() if k != "pageFetchedAt"}
         db.commit()
         with net.make_client(db, s, transport=httpx.MockTransport(flaky), sleep=lambda _: None) as c:
             rep = net.run_cycle(db, s, NOW, competition_ids=["hk-khl"], history=False, client=c)
         assert len(timeouts) == 2  # запрос и один повтор
         assert rep.counts.get("soft_errors") == 1 and rep.blocked == []
         assert any("hk-khl" in line and "ReadTimeout" in line for line in rep.lines)
+
+
+def test_league_page_refresh_paced_by_upcoming_matches() -> None:
+    """Страница турнира с матчами рядом — раз в час, без матчей рядом — раз в 12 часов."""
+    from datetime import timedelta
+
+    from app.models import ExternalEntityLink
+
+    with SessionLocal() as db:
+        comp = db.get(Competition, "hk-ahl")
+        link = ExternalEntityLink(provider="flashscore", entity_type="competition_page", internal_ref="hk-ahl",
+                                  external_id="/hockey/usa/ahl/", status="confirmed", sport="hockey",
+                                  evidence={"pageFetchedAt": NOW.isoformat()})
+        assert not net.page_due(db, comp, link, NOW + timedelta(hours=2))  # матчей рядом нет — 12 ч
+        assert net.page_due(db, comp, link, NOW + timedelta(hours=13))
+        db.add(FootballMatch(source="flashscore", external_id="ahl-soon", competition_id="hk-ahl", status="upcoming",
+                             start_time=NOW + timedelta(hours=5), format_version="1", extra={}, details={}, completeness={}))
+        db.commit()
+        assert net.page_due(db, comp, link, NOW + timedelta(hours=1))  # матч через 4 ч — раз в час
+

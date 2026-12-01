@@ -16,6 +16,7 @@ import {
   ExpressPrediction,
   FootballDetails,
   MatchItem,
+  MatchOddsResponse,
   MatchRefreshResponse,
   UserSettings,
 } from '../types/analytics';
@@ -352,6 +353,19 @@ class SportiqApiService {
       );
     }
     return { available: false, matchId, reason: 'В демо-режиме подробная статистика не показывается.' };
+  }
+
+  /** Все текущие коэффициенты матча (рынки × букмекеры); в демо-режиме таблицы нет. */
+  public async fetchMatchOdds(matchId: string): Promise<MatchOddsResponse> {
+    if (this.useRemoteBackend) {
+      return this.requestJson<MatchOddsResponse>(`/api/v1/matches/${encodeURIComponent(matchId)}/odds`);
+    }
+    return {
+      matchId,
+      oddsHistory: null,
+      bettingVolume: null,
+      table: { available: false, bookmakers: [], markets: [], note: 'В демо-режиме таблица коэффициентов не показывается.' },
+    };
   }
 
   /**

@@ -8,6 +8,7 @@ import {
 } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
 import { PrecheckDetails } from './PrecheckBlock';
+import { OddsTableView, useOddsTable } from './OddsTable';
 import {
   FootballDetailsNotice,
   FootballIncidents,
@@ -156,6 +157,7 @@ export function MatchDetailPage({
   const [refreshBusy, setRefreshBusy] = useState(false);
   const [refreshNote, setRefreshNote] = useState<string | null>(null);
   const football = useFootballDetails(match, reloadKey);
+  const oddsTable = useOddsTable(match, activeTab === 'odds', reloadKey);
   const canRefresh = Boolean(onRefreshMatch) && settings.dataMode !== 'demo';
 
   const runRefresh = useCallback(
@@ -1140,6 +1142,14 @@ export function MatchDetailPage({
 
         {activeTab === 'odds' && (
           <>
+            <SectionBlock title="Все коэффициенты">
+              <OddsTableView
+                table={oddsTable.table}
+                loading={oddsTable.loading}
+                error={oddsTable.error}
+                formatTime={(iso) => formatTimeInTimezone(iso, settings.timezone)}
+              />
+            </SectionBlock>
             {football.details && <FootballOddsOpenLatest details={football.details} />}
             <SectionBlock title="Движение коэффициентов" subtitle={match.oddsHistory.source}>
               {!match.oddsHistory.available ? (

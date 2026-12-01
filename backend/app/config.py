@@ -140,7 +140,7 @@ class Settings(BaseSettings):
     flashscore_project_id: str = "46"
     flashscore_request_interval_sec: float = 3.0
     flashscore_daily_request_limit: int = 600
-    flashscore_cycle_request_limit: int = 40
+    flashscore_cycle_request_limit: int = 150  # 5 видов спорта: ~100 турниров + коэффициенты; ≤3600/сутки
     flashscore_sync_interval_min: int = 60
     flashscore_history_seasons: int = 5
     flashscore_details_days_back: int = 3

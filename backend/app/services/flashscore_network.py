@@ -280,11 +280,32 @@ def _link_template(db: Session, comp: Competition, docs: list[Document], status:
     return None
 
 
+PAGE_REFRESH_ACTIVE = timedelta(minutes=55)  # у турнира матчи сейчас/скоро — расписание и результаты меняются
+PAGE_REFRESH_IDLE = timedelta(hours=12)
+ACTIVE_WINDOW = (timedelta(hours=3), timedelta(hours=36))
+
+
+def page_due(db: Session, comp: Competition, link: ExternalEntityLink, now: datetime) -> bool:
+    """Страница турнира запрашивается раз в час, только пока у турнира есть матчи рядом (−3 ч…+36 ч);
+    иначе — раз в 12 часов (новые матчи календаря появляются заранее)."""
+    fetched = (link.evidence or {}).get("pageFetchedAt")
+    if not fetched:
+        return True
+    active = db.scalar(select(FootballMatch.id).where(
+        FootballMatch.competition_id == comp.id, FootballMatch.start_time >= now - ACTIVE_WINDOW[0],
+        FootballMatch.start_time <= now + ACTIVE_WINDOW[1]).limit(1)) is not None
+    return now - _utc(datetime.fromisoformat(fetched)) >= (PAGE_REFRESH_ACTIVE if active else PAGE_REFRESH_IDLE)
+
+
 def sync_competition(db: Session, client: FlashscoreClient, comp: Competition, report: NetReport, now: datetime) -> None:
     link = page_link(db, comp.id)
     if link is None or not link.external_id:
         return
+    if not page_due(db, comp, link, now):
+        report.inc("league_pages_fresh")
+        return
     docs = client.page_documents(link.external_id)
+    link.evidence = {**(link.evidence or {}), "pageFetchedAt": now.isoformat()}
     hdr = _link_template(db, comp, docs, "confirmed" if link.status in ("confirmed", "manual") else "probable")
     fs.import_documents(db, docs, source_file=None, kind="flashscore_net_import", refresh=False)
     report.inc("league_pages")
@@ -808,6 +829,9 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
                 last_discovery is None or now - _utc(last_discovery) > DISCOVERY_REFRESH or competition_ids):
             _soft(db, report, "Поиск турниров", discover, db, client, report, comps)
             run.details = {"discovered": True}
+        # сначала подробности и коэффициенты уже известных матчей (лимит цикла не уходит целиком на страницы),
+        # затем страницы турниров — только те, что пора обновить
+        sync_details(db, client, report, now, settings)
         for comp in comps:
             if comp.sport in LEAGUE_SPORTS:
                 _soft(db, report, f"Турнир {comp.id}", sync_competition, db, client, comp, report, now)
@@ -815,7 +839,7 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
             from app.services.flashscore_tennis import sync_tennis
 
             _soft(db, report, "Теннис", sync_tennis, db, client, report, now)
-        sync_details(db, client, report, now, settings)
+        sync_details(db, client, report, now, settings)  # матчи, впервые появившиеся на страницах этого цикла
         if history:
             for comp in comps:
                 if comp.sport in LEAGUE_SPORTS:

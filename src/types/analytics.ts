@@ -192,6 +192,40 @@ export interface OddsHistoryInfo {
   source?: string;
 }
 
+export interface OddsTableRow {
+  side: string;
+  line: number | null;
+  label: string;
+  /** букмекер → коэффициент */
+  quotes: Record<string, number>;
+  /** исход может войти в экспресс (рынок и период проверены) */
+  selectable: boolean;
+}
+
+export interface OddsTableMarket {
+  id: string;
+  market: string;
+  period: string;
+  title: string;
+  rows: OddsTableRow[];
+}
+
+export interface OddsTable {
+  available: boolean;
+  bookmakers: string[];
+  markets: OddsTableMarket[];
+  fetchedAt?: string;
+  source?: string;
+  note?: string;
+}
+
+export interface MatchOddsResponse {
+  matchId: string;
+  oddsHistory: OddsHistoryInfo | null;
+  bettingVolume: BettingVolumeInfo | null;
+  table: OddsTable;
+}
+
 export interface BettingVolumeInfo {
   available: boolean;
   totalVolumeText?: string;

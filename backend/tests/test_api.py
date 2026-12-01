@@ -101,7 +101,7 @@ def test_match_detail_reports_and_odds(client: TestClient, auth_headers: dict[st
     reports = client.get("/api/v1/matches/m-hk-ska-cska/reports", headers=auth_headers).json()
     assert "preliminary" in reports["reports"]
     odds = client.get("/api/v1/matches/m-hk-ska-cska/odds", headers=auth_headers).json()
-    assert set(odds) == {"matchId", "oddsHistory", "bettingVolume"}
+    assert set(odds) == {"matchId", "oddsHistory", "bettingVolume", "table"}
     assert client.get("/api/v1/matches/none", headers=auth_headers).status_code == 404
 
 
