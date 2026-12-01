@@ -50,14 +50,17 @@ CARD_WINDOW_AHEAD = timedelta(days=7)
 SEASONS_REFRESH = timedelta(days=1)
 DISCOVERY_REFRESH = timedelta(days=7)
 REGULAR_FINISH = "3"  # стадия Flashscore «Завершён» (без доп. времени и пенальти)
-SPORT_PREFIX = {"football": "/football/", "hockey": "/hockey/", "tennis": "/tennis/", "basketball": "/basketball/"}
+SPORT_PREFIX = {"football": "/football/", "hockey": "/hockey/", "tennis": "/tennis/", "basketball": "/basketball/",
+                "volleyball": "/volleyball/"}
 # Виды спорта, у которых каталог — турниры с постоянной страницей (теннис: категории, страницы — у каждого турнира)
-LEAGUE_SPORTS = {"football", "hockey", "basketball"}
+LEAGUE_SPORTS = {"football", "hockey", "basketball", "volleyball"}
 # Части подробностей, которые есть у вида спорта (HAR 01.12.2026: у хоккея нет вероятных составов,
 # бомбардиров и статистики игроков в открытом GraphQL)
 SPORT_PARTS = {"football": None, "hockey": {"odds", "missing", "form", "lineups", "summary_stats"},
                "tennis": {"odds", "form", "summary_stats"},
-               "basketball": {"odds", "missing", "form", "lineups", "summary_stats"}}
+               "basketball": {"odds", "missing", "form", "lineups", "summary_stats"},
+               # волейбол (HAR 01.12.2026): у завершённого матча открыты только коэффициенты, у предстоящего — форма
+               "volleyball": {"odds", "form"}}
 TENNIS_RESULT_WINDOW = timedelta(days=2)  # после матча коэффициенты запрашиваются, пока источник не рассчитает итоги
 TENNIS_RESULT_POLL = timedelta(hours=1)
 HOCKEY_PERIODS = ("1-й период", "2-й период", "3-й период")
@@ -73,6 +76,20 @@ MANUAL_PAGES = {
     "bk-eurobasket-women": "/basketball/europe/eurobasket-women/",
     "bk-aus-wnbl": "/basketball/australia/wnbl-women/",
     "bk-tur-kbsl": "/basketball/turkey/tkbl-women/",
+    # волейбол: континентальные чемпионаты в каталоге со страной «Мир», у Flashscore — в разделах континентов;
+    # PlusLiga переименована в TAURON Liga
+    "vb-continental-europe-men": "/volleyball/europe/european-championships/",
+    "vb-continental-europe-women": "/volleyball/europe/european-championships-women/",
+    "vb-continental-asia-men": "/volleyball/asia/asian-championship/",
+    "vb-continental-asia-women": "/volleyball/asia/asian-championship-women/",
+    "vb-continental-africa-men": "/volleyball/africa/african-championship/",
+    "vb-continental-africa-women": "/volleyball/africa/african-championship-women/",
+    "vb-continental-south-america-men": "/volleyball/south-america/south-american-championship/",
+    "vb-continental-south-america-women": "/volleyball/south-america/south-american-championship-women/",
+    "vb-continental-norceca-men": "/volleyball/north-central-america/norceca-championship/",
+    "vb-continental-norceca-women": "/volleyball/north-central-america/norceca-championship-women/",
+    "vb-world-championship-women": "/volleyball/world/world-championship-women/",
+    "vb-pol-top-men": "/volleyball/poland/tauron-liga/",
 }
 
 
@@ -598,6 +615,9 @@ def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: st
         periods = hockey_periods(fm)
     elif comp.sport == "basketball":
         periods = hockey_periods(fm, BASKETBALL_PERIODS)
+    elif comp.sport == "volleyball":
+        periods = [{"label": f"{i}-я партия", "home": h, "away": a}
+                   for i, (h, a) in enumerate((fm.extra or {}).get("sets") or [], 1)]
     else:
         periods = [{"label": "1-й тайм", "home": fm.ht_home, "away": fm.ht_away}] if fm.ht_home is not None else []
         if fm.status == "finished" and fm.stage_code == REGULAR_FINISH and fm.home_score is not None:
@@ -757,6 +777,8 @@ def update_source_status(db: Session, settings: Settings, report: NetReport | No
                      + ("; баскетбол: расписание, результаты по четвертям, составы, отсутствующие, броски и подборы, "
                         "форма, коэффициенты (матч с овертаймом и основное время), в т. ч. Единая лига ВТБ"
                         if "basketball" in network_sports(settings) else "")
+                     + ("; волейбол: расписание, результаты по партиям, форма, коэффициенты (победитель, тотал и фора "
+                        "по очкам)" if "volleyball" in network_sports(settings) else "")
                      + ("; теннис (матчи Tennis API ATP/WTA): коэффициенты на победителя, тотал и фору по геймам, "
                         "счёт по сетам, статистика подачи, форма, русские имена" if "tennis" in network_sports(settings) else ""))
         if report is not None:

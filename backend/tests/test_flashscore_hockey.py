@@ -133,11 +133,11 @@ def hockey_settings(**kw) -> Settings:
 def test_hockey_switches_from_api_sports_only_with_network_permission() -> None:
     s = hockey_settings()
     assert s.flashscore_for("hockey") and not s.api_sports_enabled_for("hockey")
-    assert s.api_sports_enabled_for("volleyball")
+    assert not s.api_sports_enabled_for("volleyball") and s.api_sports_enabled_for("football") is False
     assert hockey_settings(flashscore_usage_permission="").api_sports_enabled_for("hockey")  # без права — откат
     assert hockey_settings(hockey_api_sports_enabled=True).api_sports_enabled_for("hockey")
     assert not hockey_settings(flashscore_sports="football").flashscore_for("hockey")
-    assert net.network_sports(s) == ("football", "hockey", "tennis", "basketball")
+    assert net.network_sports(s) == ("football", "hockey", "tennis", "basketball", "volleyball")
 
 
 def test_event_list_keeps_hockey_period_fields() -> None:

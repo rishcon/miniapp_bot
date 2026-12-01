@@ -115,7 +115,7 @@ def competition_for_template(db: Session, template_id: str | None) -> str | None
     return link.internal_ref if link else None
 
 
-SPORTS = ("football", "hockey", "basketball")  # виды спорта с карточками/подробностями из архива Flashscore
+SPORTS = ("football", "hockey", "basketball", "volleyball")  # виды спорта с карточками/подробностями из архива Flashscore
 
 
 def match_competition(db: Session, template_id: str, country: str | None, name: str | None,
@@ -213,7 +213,8 @@ def competition_sport(db: Session, competition_id: str | None) -> str | None:
 def page_sport(path: str | None) -> str | None:
     """Вид спорта по адресу страницы Flashscore: /hockey/... → hockey."""
     head = (path or "").strip("/").split("/", 1)[0]
-    return {"football": "football", "hockey": "hockey", "tennis": "tennis", "basketball": "basketball"}.get(head)
+    return {"football": "football", "hockey": "hockey", "tennis": "tennis", "basketball": "basketball",
+            "volleyball": "volleyball"}.get(head)
 
 
 def _hockey_score(fm: FootballMatch, sc: Score) -> None:
@@ -262,7 +263,7 @@ def upsert_match(ctx: ImportContext, info: MatchInfo, fetched_at: datetime, comp
                  season_id: int | None = None, sport: str | None = None) -> FootballMatch:
     db = ctx.db
     sport = sport or competition_sport(db, competition_id)
-    if sport in ("hockey", "tennis", "basketball"):  # таймов нет: BC/BD — 2-й период/сет/четверть
+    if sport in ("hockey", "tennis", "basketball", "volleyball"):  # таймов нет: BC/BD — 2-й период/сет/четверть/партия
         info.score.ht_home = info.score.ht_away = info.score.sh_home = info.score.sh_away = None
     fm = fm_by_external(db, info.id)
     if fm is None:
@@ -304,8 +305,8 @@ def upsert_match(ctx: ImportContext, info: MatchInfo, fetched_at: datetime, comp
         fm.extra = {**(fm.extra or {}), "secondHalf": [sc.sh_home, sc.sh_away]}
     if sport == "hockey" and sc.parts and (newer or not (fm.extra or {}).get("periods")):
         _hockey_score(fm, sc)
-    if sport == "tennis" and sc.parts and (newer or not (fm.extra or {}).get("sets")):
-        _tennis_score(fm, sc)
+    if sport in ("tennis", "volleyball") and sc.parts and (newer or not (fm.extra or {}).get("sets")):
+        _tennis_score(fm, sc)  # теннис — геймы по сетам, волейбол — очки по партиям (те же поля BA…BJ)
     if sport == "basketball" and sc.parts and (newer or not (fm.extra or {}).get("periods")):
         _basketball_score(fm, sc)
     if sport and (fm.extra or {}).get("sport") != sport:

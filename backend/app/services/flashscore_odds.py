@@ -35,7 +35,7 @@ MARKETS = {"HOME_DRAW_AWAY": ("win", "1x2"), "ASIAN_HANDICAP": ("handicap", "ah"
 SCOPES = {"FULL_TIME": ("regular_time", "ft"), "FIRST_HALF": ("first_half", "1h"), "SECOND_HALF": ("second_half", "2h"),
           "FIRST_PERIOD": ("first_period", "1p")}
 SIDES = {"win": {"home", "draw", "away"}, "handicap": {"home", "away"}, "total": {"over", "under"}}
-SELECTABLE_SCOPES = {"ft", "ot"}  # ot — баскетбол «матч с овертаймом»
+SELECTABLE_SCOPES = {"ft", "ot", "pt"}  # ot — баскетбол «матч с овертаймом», pt — волейбол «по очкам»
 # Теннис (HAR 01.12.2026, сверено с итогом матча): HOME_AWAY — победитель матча, OVER_UNDER — тотал геймов,
 # ASIAN_HANDICAP — фора по геймам (линия с позиции участника); рынки только FULL_TIME.
 TENNIS_MARKETS = {"HOME_AWAY": ("win", "ml", "match"), "OVER_UNDER": ("total", "ou", "match_games"),
@@ -60,8 +60,32 @@ BASKETBALL_MARKETS = {
 }
 
 
-def _market_period(market: str, scope: str, sport: str) -> tuple[str, str, str] | None:
+# Волейбол (HAR 01.12.2026, Проект Варшава — Трефл 3:0, очки 75:59): HOME_AWAY — победитель матча;
+# OVER_UNDER FULL_TIME — тотал очков (линии 137,5–170,5; по партиям невозможно); ASIAN_HANDICAP FULL_TIME
+# смешивает два рынка: линии больше ±2,5 — фора по очкам (по партиям больше 2,5 не бывает; проверено на 3:0 — 10/10);
+# линии до ±2,5 бывают и форой по партиям, и форой по очкам (5 матчей по 5 партий: «по партиям» совпало 64/70,
+# расхождения — линии ±1,5 по ~1,83, рассчитанные по очкам) — по линии не различимы, в общие котировки не переносятся.
+VOLLEYBALL_SET_LINE_MAX = Decimal("2.5")
+
+
+def _volleyball(market: str, scope: str, line: Any) -> tuple[str, str, str] | None:
+    if scope != "FULL_TIME":
+        return None  # 1-я партия — только в сырых данных
+    if market == "HOME_AWAY":
+        return ("win", "match", "fs:ml:ft")
+    if market == "OVER_UNDER":
+        return ("total", "match_points", "fs:ou:pt")
+    if market == "ASIAN_HANDICAP" and line is not None:
+        if abs(Decimal(str(line))) <= VOLLEYBALL_SET_LINE_MAX:
+            return None  # партии или очки — не различимо
+        return ("handicap", "match_points", "fs:ahp:pt")
+    return None
+
+
+def _market_period(market: str, scope: str, sport: str, line: Any = None) -> tuple[str, str, str] | None:
     """(рынок, период SPORTIQ, provider_bet_id) или None, если рынок не переносится."""
+    if sport == "volleyball":
+        return _volleyball(market, scope, line)
     if sport == "basketball":
         return BASKETBALL_MARKETS.get((market, scope))
     if sport == "tennis":
@@ -71,8 +95,8 @@ def _market_period(market: str, scope: str, sport: str) -> tuple[str, str, str] 
     return (m[0], s[0], f"fs:{m[1]}:{s[1]}") if m and s else None
 
 
-def bet_id(market: str, scope: str, sport: str = "football") -> str | None:
-    mp = _market_period(market, scope, sport)
+def bet_id(market: str, scope: str, sport: str = "football", line: Any = None) -> str | None:
+    mp = _market_period(market, scope, sport, line)
     return mp[2] if mp else None
 
 
@@ -107,7 +131,7 @@ SWAP = {"home": "away", "away": "home"}
 
 def normalize_row(r: OddsOpenLatest, sport: str = "football", swapped: bool = False) -> NormalizedOdd | None:
     """swapped — у карточки SPORTIQ игроки в обратном порядке (теннис: Tennis API ↔ Flashscore)."""
-    mp = _market_period(r.market, r.scope, sport)
+    mp = _market_period(r.market, r.scope, sport, r.line)
     if mp is None or not r.bookmaker:
         return None
     market, period, pid = mp
