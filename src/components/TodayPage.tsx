@@ -105,10 +105,10 @@ export function DaySummary({
   }, [expresses, now]);
 
   const stats: Array<{ key: string; label: string; value: number; dot: string }> = [
-    { key: 'won', label: 'Прошло', value: counts.won, dot: 'bg-[#34C759]' },
-    { key: 'lost', label: 'Не прошло', value: counts.lost, dot: 'bg-[#FF3B30]' },
-    { key: 'live', label: 'Идёт', value: counts.live, dot: 'bg-[#FFCC00]' },
-    { key: 'pending', label: 'Ждёт', value: counts.pending, dot: 'bg-[#FFCC00]/50' },
+    { key: 'won', label: 'Прошло', value: counts.won, dot: 'bg-[#157A36] dark:bg-[#30D158]' },
+    { key: 'lost', label: 'Не прошло', value: counts.lost, dot: 'bg-[#E5352B] dark:bg-[#FF453A]' },
+    { key: 'live', label: 'Идёт', value: counts.live, dot: 'bg-[#F5B300]' },
+    { key: 'pending', label: 'Ждёт', value: counts.pending, dot: 'bg-[#C7C7CC] dark:bg-[#48484A]' },
   ];
 
   return (
@@ -149,7 +149,7 @@ export function DaySummary({
                 </span>
               </span>
               <span className="shrink-0 text-right">
-                <span className="block text-[14px] font-semibold text-[#007AFF] dark:text-[#0A84FF] tabular-nums">
+                <span className="block text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7] tabular-nums">
                   {formatCountdown(Date.parse(next.startTimeIso) - now.getTime())}
                 </span>
                 <span className="block text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">

@@ -473,20 +473,20 @@ export function SettingsPage({
                     <p className="text-[15px] text-[#111111] dark:text-[#F5F5F7] truncate">
                       {src.name}
                     </p>
-                    <p className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-                      {src.scope}
-                    </p>
+                    <p className="text-[12px] text-[#8E8E93] line-clamp-2">{src.scope}</p>
                   </div>
                   <div className="text-right shrink-0 text-[13px]">
-                    <p
-                      className={`font-medium ${
-                        src.status === 'online'
-                          ? 'text-[#1E8E3E] dark:text-[#30D158]'
-                          : src.status === 'degraded'
-                            ? 'text-[#B25000] dark:text-[#FF9F0A]'
-                            : 'text-[#D93025] dark:text-[#FF453A]'
-                      }`}
-                    >
+                    <p className="inline-flex items-center gap-1.5 text-[#8E8E93]">
+                      <span
+                        aria-hidden="true"
+                        className={`w-[7px] h-[7px] rounded-full ${
+                          src.status === 'online'
+                            ? 'bg-[#157A36] dark:bg-[#30D158]'
+                            : src.status === 'degraded'
+                              ? 'bg-[#F5B300]'
+                              : 'bg-[#E5352B] dark:bg-[#FF453A]'
+                        }`}
+                      />
                       {src.status === 'online'
                         ? 'Активен'
                         : src.status === 'degraded'

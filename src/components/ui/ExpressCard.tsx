@@ -48,7 +48,7 @@ export function legResult(leg: ExpressLeg, now: Date): LegResultStatus {
   return Date.parse(leg.startTimeIso) <= now.getTime() ? 'live' : 'pending';
 }
 
-function expressResult(express: ExpressPrediction, now: Date): LegResultStatus {
+export function expressResultStatus(express: ExpressPrediction, now: Date = new Date()): LegResultStatus {
   if (express.result?.status) return express.result.status;
   const legs = express.legs.map((l) => legResult(l, now));
   if (legs.includes('lost')) return 'lost';
@@ -63,7 +63,7 @@ function Readiness({ status, isChanged }: { status: PredictionStatus; isChanged?
   return (
     <span>
       {label}
-      {isChanged && status !== 'changed' && <span className="text-[#C93400] dark:text-[#FF9F0A]"> · изменён</span>}
+      {isChanged && status !== 'changed' && <span> · изменён</span>}
     </span>
   );
 }
@@ -71,13 +71,13 @@ function Readiness({ status, isChanged }: { status: PredictionStatus; isChanged?
 /** Источник и время коэффициента (ТЗ: показывать всегда; предупреждение — только если устарел до начала матча). */
 function OddsSource({ leg, timezone, now }: { leg: ExpressLeg; timezone: string; now: Date }) {
   const q = leg.oddsQuote;
-  if (!q) return <span className="text-[#B25000] dark:text-[#FF9F0A]">источник коэффициента не указан</span>;
+  if (!q) return <span>источник не указан</span>;
   const started = Date.parse(leg.startTimeIso) <= now.getTime();
   const stale = !started && isOddsQuoteStale(q, now);
   return (
-    <span className={stale ? 'text-[#B25000] dark:text-[#FF9F0A]' : ''}>
-      {q.bookmaker} · {formatTimeInTimezone(q.fetchedAt, timezone)}
-      {stale && ' · мог устареть'}
+    <span>
+      {q.bookmaker} {formatTimeInTimezone(q.fetchedAt, timezone)}
+      {stale && ' · устарел'}
     </span>
   );
 }
@@ -90,7 +90,7 @@ export function ExpressCard({
   now = new Date(),
 }: ExpressCardProps & { now?: Date }) {
   const nextCheck = getNextScheduledCheck(express);
-  const result = expressResult(express, now);
+  const result = expressResultStatus(express, now);
   const final = result !== 'pending' && result !== 'live';
   return (
     <section aria-label={express.title} className="space-y-1">
@@ -125,9 +125,30 @@ export function ExpressCard({
       {/* События */}
       <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-t border-[#E5E5EA] dark:border-[#2C2C2E]">
         {express.legs.map((leg) => (
-          <button
-            key={leg.id}
-            type="button"
+          <LegRow key={leg.id} leg={leg} timezone={timezone} onSelectMatch={onSelectMatch} now={now} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Строка события экспресса: турнир и время, команды, исход и коэффициент, итог и готовность. */
+export function LegRow({
+  leg,
+  timezone,
+  onSelectMatch,
+  now = new Date(),
+  index,
+}: {
+  leg: ExpressLeg;
+  timezone: string;
+  onSelectMatch: (matchId: string) => void;
+  now?: Date;
+  index?: number;
+}) {
+  return (
+    <button
+                        type="button"
             onClick={() => {
               triggerHaptic('light');
               onSelectMatch(leg.matchId);
@@ -140,6 +161,7 @@ export function ExpressCard({
                   <SportIcon sport={leg.sport} className="w-3.5 h-3.5 shrink-0" />
                   <CountryFlag country={leg.country} code={leg.countryCode} />
                   <span className="truncate" title={SPORT_LABELS[leg.sport]}>
+                    {index !== undefined ? `${index}. ` : ''}
                     {leg.tournament}
                   </span>
                 </span>
@@ -172,8 +194,5 @@ export function ExpressCard({
             </div>
             <IoChevronForward className="w-4 h-4 text-[#C7C7CC] dark:text-[#48484A] shrink-0" aria-hidden="true" />
           </button>
-        ))}
-      </div>
-    </section>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   IoChevronBack,
+  IoChevronForward,
   IoGlobeOutline,
   IoRefresh,
   IoLogoYoutube,
@@ -9,6 +10,7 @@ import {
 import { DEMO_DATA_BADGE } from '../data/mockData';
 import { PrecheckDetails } from './PrecheckBlock';
 import { OddsTableView, useOddsTable } from './OddsTable';
+import { Segmented } from './ui/Segmented';
 import {
   FootballDetailsNotice,
   FootballIncidents,
@@ -77,20 +79,69 @@ function SectionBlock({
   subtitle?: string;
   children: React.ReactNode;
 }) {
+  // источник/пояснение — сноской под разделом, а не рядом с заголовком
   return (
-    <section className="space-y-2 pb-6 border-b border-[#E5E5EA] dark:border-[#2C2C2E] last:border-b-0 last:pb-0">
-      <div className="px-1 flex items-baseline justify-between gap-2">
-        <h2 className="text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">
-          {title}
-        </h2>
-        {subtitle && (
-          <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93] truncate">
-            {subtitle}
-          </span>
-        )}
-      </div>
-      <div className="px-1">{children}</div>
+    <section className="space-y-2">
+      <h2 className="text-[13px] font-medium text-[#8E8E93]">{title}</h2>
+      <div>{children}</div>
+      {subtitle && <p className="text-[12px] text-[#8E8E93] leading-snug">{subtitle}</p>}
     </section>
+  );
+}
+
+const REPORT_OPTIONS = [
+  { id: 'preliminary', label: 'Предварительный' },
+  { id: 'recheck', label: 'Повторный' },
+] as const;
+
+/** Текст в три строки с «Ещё» — длинные обоснования не занимают экран. */
+function ClampText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 180;
+  return (
+    <div className="text-[15px] leading-relaxed text-[#111111] dark:text-[#E5E5EA]">
+      <p className={!open && long ? 'line-clamp-3' : ''}>{text}</p>
+      {long && (
+        <button type="button" onClick={() => setOpen((x) => !x)} className="mt-0.5 text-[15px] text-[#007AFF] dark:text-[#0A84FF]">
+          {open ? 'Свернуть' : 'Ещё'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Строка «название — значение». */
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="py-2.5 flex items-baseline justify-between gap-4 text-[15px]">
+      <span className="text-[#8E8E93] shrink-0">{label}</span>
+      <span className="text-[#111111] dark:text-[#F5F5F7] text-right min-w-0">{value}</span>
+    </div>
+  );
+}
+
+/** Раскрывающийся блок: заголовок со стрелкой, содержимое по нажатию. */
+function Disclosure({ title, children, flat = false }: { title: string; children: React.ReactNode; flat?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={flat ? '' : 'border-y border-[#E5E5EA] dark:border-[#2C2C2E]'}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          triggerHaptic('selection');
+          setOpen((x) => !x);
+        }}
+        className="w-full py-2.5 flex items-center justify-between gap-3 text-left text-[15px] text-[#111111] dark:text-[#F5F5F7] pressable"
+      >
+        {title}
+        <IoChevronForward
+          className={`w-4 h-4 text-[#C7C7CC] dark:text-[#48484A] transition-transform duration-300 ${open ? 'rotate-90' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+      {open && <div className="pb-3 accordion-enter">{children}</div>}
+    </div>
   );
 }
 
@@ -100,34 +151,42 @@ function NoDataMessage({ text = 'Данные недоступны.' }: { text?:
   );
 }
 
-function FactorRow({
-  title,
-  detail,
-}: {
-  title: string;
-  detail?: FactorDetail;
-}) {
+function FactorRow({ title, detail }: { title: string; detail?: FactorDetail }) {
   return (
-    <div className="py-3 first:pt-0 last:pb-0 space-y-1">
-      <p className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
-        {title}
-      </p>
+    <div className="py-3 first:pt-0 space-y-1">
+      <p className="text-[13px] text-[#8E8E93]">{title}</p>
       {detail ? (
         <>
-          <p className="text-[13.5px] text-[#111111] dark:text-[#E5E5EA]">
-            {detail.summary}
-          </p>
-          <p className="text-[13px] text-[#6E6E73] dark:text-[#AEAEB2] leading-snug">
-            {detail.explanation}
-          </p>
-          <p className="text-[11.5px] text-[#8E8E93]">
-            Источник: {detail.source}
-          </p>
+          <p className="text-[15px] text-[#111111] dark:text-[#F5F5F7] leading-snug">{detail.summary}</p>
+          {detail.explanation && <p className="text-[14px] text-[#8E8E93] leading-snug">{detail.explanation}</p>}
+          <p className="text-[12px] text-[#AEAEB2] dark:text-[#636366]">{detail.source}</p>
         </>
       ) : (
         <NoDataMessage />
       )}
     </div>
+  );
+}
+
+/** Факторы: заполненные — списком, отсутствующие — одной строкой (без пустых блоков). */
+function FactorList({ title, items }: { title: string; items: Array<[string, FactorDetail | undefined]> }) {
+  const present = items.filter(([, d]) => d);
+  const missing = items.filter(([, d]) => !d).map(([n]) => n.toLowerCase());
+  return (
+    <SectionBlock title={title}>
+      {present.length > 0 && (
+        <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
+          {present.map(([name, d]) => (
+            <FactorRow key={name} title={name} detail={d} />
+          ))}
+        </div>
+      )}
+      {missing.length > 0 && (
+        <p className={`text-[13px] text-[#8E8E93] leading-snug ${present.length ? 'pt-3' : ''}`}>
+          Нет данных: {missing.join(', ')}.
+        </p>
+      )}
+    </SectionBlock>
   );
 }
 
@@ -218,32 +277,54 @@ export function MatchDetailPage({
     'youtube',
   ];
 
-  return (
-    <div className="pb-4 space-y-3">
-      {/* Верхняя навигация в стиле FotMob */}
-      <div className="px-4 pt-3 flex items-center justify-between gap-2">
-        {!isTelegram ? (
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onBack();
-            }}
-            className="-ml-1.5 min-h-[38px] px-1.5 inline-flex items-center gap-1 text-[15px] font-medium text-[#007AFF] dark:text-[#0A84FF] ios-pressable"
-          >
-            <IoChevronBack className="w-5 h-5" aria-hidden="true" />
-            <span>Назад</span>
-          </button>
+  const sideHeader = (s: 'A' | 'B') => {
+    const name = s === 'A' ? match.participantA : match.participantB;
+    return (
+      <div className="flex flex-col items-center text-center gap-2 min-w-0">
+        {isTennis ? (
+          <PlayerAvatar
+            name={name}
+            photoUrl={s === 'A' ? match.participantAPhotoUrl : match.participantBPhotoUrl}
+            country={s === 'A' ? match.participantACountry : match.participantBCountry}
+            countryCode={s === 'A' ? match.participantACountryCode : match.participantBCountryCode}
+            size="lg"
+          />
         ) : (
-          <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-            {settings.dataMode === 'demo' ? DEMO_DATA_BADGE : match.tournament}
-          </span>
+          <TeamLogo name={name} logoUrl={s === 'A' ? match.participantALogoUrl : match.participantBLogoUrl} size="lg" />
         )}
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums truncate">
-            {match.round}
-          </span>
-          {canRefresh && (
+        <span className="text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7] leading-snug break-words">{name}</span>
+      </div>
+    );
+  };
+  const metaLine = [
+    match.analyticsAvailable ? prediction.gamePeriod : null,
+    prediction.recheckScheduledAt
+      ? `проверка ${formatTimeInTimezone(prediction.recheckScheduledAt, settings.timezone)}`
+      : null,
+  ].filter(Boolean);
+
+  return (
+    <div className="pb-6">
+      {/* Навигация: «Назад» и обновление — без лишних подписей */}
+      <div className="sticky top-0 z-20 bg-white/85 dark:bg-black/80 backdrop-blur-xl">
+        <div className="h-11 px-2 flex items-center justify-between gap-2">
+          {!isTelegram ? (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                onBack();
+              }}
+              aria-label="Назад"
+              className="h-11 pr-3 pl-1 inline-flex items-center gap-0.5 text-[17px] text-[#007AFF] dark:text-[#0A84FF] pressable"
+            >
+              <IoChevronBack className="w-[22px] h-[22px]" aria-hidden="true" />
+              Назад
+            </button>
+          ) : (
+            <span className="w-10" aria-hidden="true" />
+          )}
+          {canRefresh ? (
             <button
               type="button"
               disabled={refreshBusy}
@@ -251,115 +332,21 @@ export function MatchDetailPage({
                 triggerHaptic('light');
                 void runRefresh(false);
               }}
-              aria-label="Обновить данные матча у источника"
-              className="min-h-[38px] px-1 inline-flex items-center gap-1 text-[13px] font-medium text-[#007AFF] dark:text-[#0A84FF] ios-pressable disabled:opacity-50 shrink-0"
+              aria-label="Обновить данные матча"
+              className="w-10 h-10 inline-flex items-center justify-center text-[#007AFF] dark:text-[#0A84FF] pressable disabled:opacity-40"
             >
-              <IoRefresh className={`w-[17px] h-[17px] ${refreshBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>{refreshBusy ? 'Обновляю' : 'Обновить'}</span>
+              <IoRefresh className={`w-[20px] h-[20px] ${refreshBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
             </button>
+          ) : (
+            <span className="w-10" aria-hidden="true" />
           )}
         </div>
-      </div>
-      {refreshNote && (
-        <p className="px-4 -mt-1 text-[12px] text-[#6E6E73] dark:text-[#8E8E93]" role="status" aria-live="polite">
-          {refreshNote}
-        </p>
-      )}
 
-      {/* Симметричная шапка матча (FotMob / Sofascore) */}
-      <div className="px-4">
-        <section className="py-4 space-y-3 border-b border-[#E5E5EA] dark:border-[#2C2C2E]">
-          {/* Лига и страна */}
-          <div className="flex items-center justify-center gap-2 text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-            <LeagueLogo
-              logoUrl={match.leagueLogoUrl}
-              sport={match.sport}
-              name={match.tournament}
-              size="xs"
-            />
-            <CountryFlag country={match.country} code={match.countryCode} />
-            <span className="truncate font-medium">
-              {SPORT_LABELS[match.sport]} ({GENDER_LABELS[match.gender]}) · {match.tournament}
-            </span>
-          </div>
-
-          {/* Участники и время/счёт */}
-          <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2.5 pt-1">
-            <div className="flex flex-col items-center text-center gap-2 min-w-0">
-              {isTennis ? (
-                <PlayerAvatar
-                  name={match.participantA}
-                  photoUrl={match.participantAPhotoUrl}
-                  country={match.participantACountry}
-                  countryCode={match.participantACountryCode}
-                  size="xl"
-                  showFlagBadge
-                />
-              ) : (
-                <TeamLogo
-                  name={match.participantA}
-                  logoUrl={match.participantALogoUrl}
-                  size="xl"
-                />
-              )}
-              <span className="text-[14px] font-semibold text-[#111111] dark:text-[#F5F5F7] leading-snug break-words">
-                {match.participantA}
-              </span>
-            </div>
-
-            <div className="min-w-[82px] flex flex-col items-center justify-center text-center pt-1.5 tabular-nums">
-              {match.score ? (
-                <span className="text-[24px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7] leading-none">
-                  {match.score}
-                </span>
-              ) : (
-                <span className="text-[22px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7] leading-none">
-                  {formatTimeInTimezone(match.startTimeIso, settings.timezone)}
-                </span>
-              )}
-              <span className="text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93] mt-1">
-                {formatDisplayDate(match.date)}
-              </span>
-              <span className="text-[11.5px] font-medium text-[#6E6E73] dark:text-[#8E8E93] mt-0.5">
-                {MATCH_STATUS_LABELS[match.status]}
-              </span>
-            </div>
-
-            <div className="flex flex-col items-center text-center gap-2 min-w-0">
-              {isTennis ? (
-                <PlayerAvatar
-                  name={match.participantB}
-                  photoUrl={match.participantBPhotoUrl}
-                  country={match.participantBCountry}
-                  countryCode={match.participantBCountryCode}
-                  size="xl"
-                  showFlagBadge
-                />
-              ) : (
-                <TeamLogo
-                  name={match.participantB}
-                  logoUrl={match.participantBLogoUrl}
-                  size="xl"
-                />
-              )}
-              <span className="text-[14px] font-semibold text-[#111111] dark:text-[#F5F5F7] leading-snug break-words">
-                {match.participantB}
-              </span>
-            </div>
-          </div>
-
-          <p className="text-center text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-            {match.venue}, {match.city}
-          </p>
-        </section>
-      </div>
-
-      {/* Компактный переключатель вкладок под шапкой */}
-      <div className="border-b border-[#E5E5EA] dark:border-[#2C2C2E] bg-white dark:bg-black sticky top-0 z-20">
+        {/* Вкладки */}
         <div
           role="tablist"
           aria-label="Разделы матча"
-          className="px-3.5 sm:px-4 flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar"
+          className="px-4 flex items-center gap-5 overflow-x-auto no-scrollbar border-b border-[#E5E5EA] dark:border-[#2C2C2E]"
         >
           {MATCH_TABS.map((tab) => {
             const active = activeTab === tab.id;
@@ -373,265 +360,191 @@ export function MatchDetailPage({
                   triggerHaptic('selection');
                   setActiveTab(tab.id);
                 }}
-                className={`relative py-2.5 px-0.5 text-[12px] min-[390px]:text-[12.5px] sm:text-[14px] font-medium whitespace-nowrap shrink-0 transition-colors ${
-                  active
-                    ? 'text-[#007AFF] dark:text-[#0A84FF] font-semibold'
-                    : 'text-[#6E6E73] dark:text-[#8E8E93]'
+                className={`relative py-2.5 text-[15px] whitespace-nowrap shrink-0 transition-colors duration-200 ${
+                  active ? 'text-[#111111] dark:text-[#F5F5F7] font-semibold' : 'text-[#8E8E93]'
                 }`}
               >
                 {tab.label}
-                {active && (
-                  <span
-                    className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#007AFF] dark:bg-[#0A84FF]"
-                    aria-hidden="true"
-                  />
-                )}
+                <span
+                  aria-hidden="true"
+                  className={`absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#111111] dark:bg-[#F5F5F7] transition-opacity duration-200 ${
+                    active ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
               </button>
             );
           })}
         </div>
       </div>
 
+      {refreshNote && (
+        <p className="px-4 pt-2 text-[12px] text-[#8E8E93]" role="status" aria-live="polite">
+          {refreshNote}
+        </p>
+      )}
+
+      {/* Шапка матча */}
+      {activeTab === 'overview' && (
+        <section className="px-4 pt-4 pb-6 space-y-4 tab-enter">
+          <div className="flex items-center justify-center gap-1.5 text-[13px] text-[#8E8E93]">
+            <LeagueLogo logoUrl={match.leagueLogoUrl} sport={match.sport} name={match.tournament} size="xs" />
+            <span className="truncate">
+              {match.tournament}
+              {match.round ? ` · ${match.round}` : ''}
+            </span>
+          </div>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+            {sideHeader('A')}
+            <div className="min-w-[88px] text-center tabular-nums">
+              <div className="text-[30px] font-semibold tracking-tight leading-none text-[#111111] dark:text-[#F5F5F7]">
+                {match.score ?? formatTimeInTimezone(match.startTimeIso, settings.timezone)}
+              </div>
+              <div className="mt-1.5 text-[12px] text-[#8E8E93]">
+                {match.score ? MATCH_STATUS_LABELS[match.status] : formatDisplayDate(match.date).slice(0, 5)}
+              </div>
+            </div>
+            {sideHeader('B')}
+          </div>
+        </section>
+      )}
+
       {/* Содержимое активной вкладки */}
-      <div className="px-4 space-y-4">
+      <div key={activeTab} className={`px-4 space-y-7 tab-enter ${activeTab === 'overview' ? '' : 'pt-5'}`}>
         {activeTab === 'overview' && (
           <>
-            {/* Итоговый прогноз */}
-            <section
-              aria-label="Результат анализа"
-              className="space-y-3 pb-6 border-b border-[#E5E5EA] dark:border-[#2C2C2E]"
-            >
-              <div className="space-y-3 px-1">
-                <div className="flex items-center justify-between gap-2">
-                  <PredictionStatusLabel status={prediction.status} isChanged={prediction.isChanged} />
-                  <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
-                    {formatDateTimeInTimezone(prediction.generatedAt, settings.timezone)}
-                  </span>
-                </div>
-
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="text-[17px] font-bold text-[#111111] dark:text-[#F5F5F7]">
-                    {prediction.outcomeText}
-                  </p>
-                  <OddsValue odds={prediction.odds} size="lg" />
-                </div>
-
-                {match.analyticsAvailable && (
-                  <div className="text-[13px] text-[#6E6E73] dark:text-[#8E8E93]">
-                    {OUTCOME_TYPE_LABELS[prediction.outcomeType]} · {prediction.gamePeriod}
-                    {prediction.recheckScheduledAt
-                      ? ` · Следующая проверка в ${formatTimeInTimezone(
-                          prediction.recheckScheduledAt,
-                          settings.timezone,
-                        )}`
-                      : ''}
-                  </div>
-                )}
-
-                <p className="text-[14px] text-[#111111] dark:text-[#E5E5EA] leading-relaxed">
-                  {prediction.reasoning}
+            {/* Прогноз */}
+            <section aria-label="Результат анализа" className="space-y-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[19px] font-semibold leading-snug text-[#111111] dark:text-[#F5F5F7]">
+                  {prediction.outcomeText}
                 </p>
+                <OddsValue odds={prediction.odds} size="lg" className="shrink-0" />
+              </div>
+              <div className="flex flex-wrap items-center gap-x-1 text-[13px] text-[#8E8E93]">
+                <PredictionStatusLabel status={prediction.status} isChanged={prediction.isChanged} />
+                {metaLine.map((m) => (
+                  <span key={m as string}>· {m}</span>
+                ))}
+              </div>
+              {prediction.reasoning && <ClampText text={prediction.reasoning} />}
+            </section>
 
-                <p className="text-[13px] text-[#6E6E73] dark:text-[#8E8E93]">
-                  Ограничения: {prediction.limitations}
-                </p>
+            {prediction.precheck && (
+              <Disclosure title="Новости, составы, отдых и погода">
+                <PrecheckDetails
+                  precheck={prediction.precheck}
+                  teams={{ home: match.participantA, away: match.participantB }}
+                />
+              </Disclosure>
+            )}
 
-                {prediction.precheck && (
-                  <div className="space-y-1.5 pt-2 border-t border-[#E5E5EA] dark:border-[#2C2C2E]">
-                    <p className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
-                      Новости, составы, отдых и погода
-                    </p>
-                    <PrecheckDetails
-                      precheck={prediction.precheck}
-                      teams={{ home: match.participantA, away: match.participantB }}
-                    />
-                  </div>
-                )}
-
-                {prediction.previousVersion && (
-                  <div className="space-y-1 text-[13px] pt-2 border-t border-[#E5E5EA] dark:border-[#2C2C2E]">
-                    <p className="font-semibold text-[#111111] dark:text-[#F5F5F7]">
-                      Предыдущий прогноз
-                    </p>
-                    <p className="text-[#3A3A3C] dark:text-[#D1D1D6]">
-                      {prediction.previousVersion.outcomeText} (
-                      {OUTCOME_TYPE_LABELS[prediction.previousVersion.outcomeType]} ·{' '}
-                      {prediction.previousVersion.gamePeriod}) · кэф{' '}
-                      {prediction.previousVersion.odds !== null
-                        ? prediction.previousVersion.odds.toFixed(2)
-                        : '—'}
-                    </p>
-                    {prediction.changeReason && (
-                      <p className="text-[#6E6E73] dark:text-[#8E8E93]">
-                        Причина: {prediction.changeReason}
-                      </p>
+            {/* Отчёты */}
+            {(hasPrelim || hasRecheck) && (
+              <section className="space-y-3">
+                <Segmented
+                  options={REPORT_OPTIONS}
+                  value={reportVersion}
+                  onChange={(v) => setReportVersion(v)}
+                  label="Версия отчёта"
+                />
+                {selectedReport ? (
+                  <div key={reportVersion} className="space-y-3 tab-enter">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{selectedReport.verdict}</p>
+                      <span className="text-[12px] text-[#8E8E93] tabular-nums shrink-0">
+                        {formatDateTimeInTimezone(selectedReport.generatedAt, settings.timezone)}
+                      </span>
+                    </div>
+                    <ClampText text={selectedReport.summary} />
+                    {selectedReport.changesSincePreliminary && selectedReport.changesSincePreliminary.length > 0 && (
+                      <ul className="space-y-1 text-[14px] text-[#111111] dark:text-[#F5F5F7]">
+                        {selectedReport.changesSincePreliminary.map((c, idx) => (
+                          <li key={idx} className="flex gap-2">
+                            <span className="text-[#8E8E93]">—</span>
+                            <span>{c}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {selectedReport.factors.length > 0 && (
+                      <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-y border-[#E5E5EA] dark:border-[#2C2C2E]">
+                        {selectedReport.factors.map((factor, idx) => (
+                          <div key={idx} className="py-2.5 space-y-0.5">
+                            <p className="text-[15px] text-[#111111] dark:text-[#F5F5F7]">{factor.title}</p>
+                            <p className="text-[14px] text-[#8E8E93] leading-snug">{factor.explanation}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {selectedReport.risks.length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-[13px] text-[#8E8E93]">Риски</p>
+                        {selectedReport.risks.map((r, idx) => (
+                          <p key={idx} className="text-[14px] text-[#111111] dark:text-[#F5F5F7]">
+                            {r}
+                          </p>
+                        ))}
+                      </div>
                     )}
                   </div>
+                ) : (
+                  <NoDataMessage
+                    text={
+                      reportVersion === 'recheck'
+                        ? 'Повторный отчёт появится за 30 минут до начала.'
+                        : 'Предварительный отчёт ещё не сформирован.'
+                    }
+                  />
                 )}
-              </div>
+              </section>
+            )}
 
-              <div className="pt-3 px-1 flex items-center justify-between gap-2 text-[13px]">
-                <span className="text-[#6E6E73] dark:text-[#8E8E93]">
-                  Расчётная вероятность (backend)
-                </span>
-                <span className="font-medium tabular-nums text-[#111111] dark:text-[#F5F5F7]">
-                  {formatCalculatedProbability(prediction.calculatedProbabilityPct)}
-                </span>
-              </div>
-            </section>
-
-            {/* Переключение предварительного и повторного отчёта */}
-            <section className="space-y-3 pb-6 border-b border-[#E5E5EA] dark:border-[#2C2C2E] px-1">
-              <div
-                className="grid grid-cols-2 gap-2"
-                role="tablist"
-                aria-label="Версия отчёта"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={reportVersion === 'preliminary'}
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    setReportVersion('preliminary');
-                  }}
-                  className={`min-h-[38px] px-3 py-1 rounded-[10px] text-[13px] leading-tight transition-colors border ${
-                    reportVersion === 'preliminary'
-                      ? 'bg-[#007AFF] dark:bg-[#0A84FF] text-white border-transparent font-semibold'
-                      : 'border-[#E5E5EA] dark:border-[#2C2C2E] text-[#6E6E73] dark:text-[#8E8E93] font-medium'
-                  }`}
-                >
-                  Предварительный
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={reportVersion === 'recheck'}
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    setReportVersion('recheck');
-                  }}
-                  className={`min-h-[38px] px-3 py-1 rounded-[10px] text-[13px] leading-tight transition-colors border ${
-                    reportVersion === 'recheck'
-                      ? 'bg-[#007AFF] dark:bg-[#0A84FF] text-white border-transparent font-semibold'
-                      : 'border-[#E5E5EA] dark:border-[#2C2C2E] text-[#6E6E73] dark:text-[#8E8E93] font-medium'
-                  }`}
-                >
-                  Повторный отчёт
-                </button>
-              </div>
-
-              {selectedReport ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-                    <span>{selectedReport.windowLabel}</span>
-                    <span className="tabular-nums shrink-0">
-                      {formatDateTimeInTimezone(selectedReport.generatedAt, settings.timezone)}
-                    </span>
-                  </div>
-
-                  <p className="text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
-                    {selectedReport.verdict}
-                  </p>
-
-                  <p className="text-[13.5px] text-[#3A3A3C] dark:text-[#AEAEB2] leading-relaxed">
-                    {selectedReport.summary}
-                  </p>
-
-                  {(selectedReport.previousVersionNote ||
-                    (selectedReport.changesSincePreliminary &&
-                      selectedReport.changesSincePreliminary.length > 0)) && (
-                    <div className="p-3 rounded-[10px] bg-[#F5F5F7] dark:bg-[#2C2C2E] space-y-1.5 text-[13px]">
-                      <p className="font-semibold text-[#111111] dark:text-[#F5F5F7]">
-                        Сравнение с предварительным отчётом
-                      </p>
-                      {selectedReport.previousVersionNote && (
-                        <p className="text-[#6E6E73] dark:text-[#8E8E93]">
-                          {selectedReport.previousVersionNote}
-                        </p>
-                      )}
-                      {selectedReport.changesSincePreliminary && (
-                        <ul className="space-y-1 text-[#3A3A3C] dark:text-[#D1D1D6]">
-                          {selectedReport.changesSincePreliminary.map((change, idx) => (
-                            <li key={idx}>— {change}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-
-                  {selectedReport.factors.length > 0 && (
-                    <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-t border-[#E5E5EA] dark:border-[#2C2C2E]">
-                      {selectedReport.factors.map((factor, idx) => (
-                        <div key={idx} className="py-2.5 space-y-0.5">
-                          <p className="text-[13.5px] font-medium text-[#111111] dark:text-[#F5F5F7]">
-                            {factor.title}
-                          </p>
-                          <p className="text-[13px] text-[#3A3A3C] dark:text-[#AEAEB2]">
-                            {factor.explanation}
-                          </p>
-                          <p className="text-[11.5px] text-[#8E8E93]">
-                            Источник: {factor.source}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {selectedReport.risks.length > 0 && (
-                    <div className="pt-1 space-y-1 border-t border-[#E5E5EA] dark:border-[#2C2C2E]">
-                      <p className="text-[12.5px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">
-                        Риски
-                      </p>
-                      {selectedReport.risks.map((r, idx) => (
-                        <p key={idx} className="text-[13px] text-[#6E6E73] dark:text-[#AEAEB2]">
-                          — {r}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <NoDataMessage
-                  text={
-                    reportVersion === 'recheck'
-                      ? hasPrelim
-                        ? 'Повторный отчёт (за 30 минут до начала матча) ещё не сформирован.'
-                        : 'Данные недоступны.'
-                      : 'Предварительный отчёт ещё не сформирован.'
-                  }
-                />
+            {/* Подробнее: служебное и вторичное */}
+            <section className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-y border-[#E5E5EA] dark:border-[#2C2C2E]">
+              {(match.venue || match.city) && (
+                <InfoRow label="Место" value={[match.venue, match.city].filter(Boolean).join(', ')} />
               )}
-            </section>
-
-            {/* История изменений */}
-            <SectionBlock title="История изменений">
-              {prediction.changeHistory.length === 0 ? (
-                <NoDataMessage text="Изменений прогноза не зафиксировано." />
-              ) : (
-                <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
-                  {prediction.changeHistory.map((item) => (
-                    <div key={item.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1 text-[13px]">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="font-semibold text-[#111111] dark:text-[#F5F5F7]">
-                          {item.title}
+              <InfoRow label="Начало" value={formatDateTimeInTimezone(match.startTimeIso, settings.timezone)} />
+              <InfoRow label="Вероятность" value={formatCalculatedProbability(prediction.calculatedProbabilityPct)} />
+              {prediction.limitations && (
+                <Disclosure title="Ограничения" flat>
+                  <p className="text-[14px] text-[#8E8E93] leading-snug">{prediction.limitations}</p>
+                </Disclosure>
+              )}
+              {(prediction.previousVersion || prediction.changeHistory.length > 0) && (
+                <Disclosure title={`История изменений${prediction.changeHistory.length ? ` · ${prediction.changeHistory.length}` : ''}`} flat>
+                  <div className="space-y-3">
+                    {prediction.previousVersion && (
+                      <div className="space-y-0.5 text-[14px]">
+                        <p className="text-[#111111] dark:text-[#F5F5F7]">
+                          Было: {prediction.previousVersion.outcomeText}
+                          {prediction.previousVersion.odds !== null ? ` · ${prediction.previousVersion.odds.toFixed(2)}` : ''}
                         </p>
-                        <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums shrink-0">
-                          {formatDateTimeInTimezone(item.changedAt, settings.timezone)}
-                        </span>
+                        {prediction.changeReason && <p className="text-[#8E8E93]">{prediction.changeReason}</p>}
                       </div>
-                      <p className="text-[#3A3A3C] dark:text-[#AEAEB2]">{item.reason}</p>
-                      {(item.previousValue || item.newValue) && (
-                        <p className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
-                          {item.previousValue ? `${item.previousValue} → ` : ''}
-                          {item.newValue}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                    )}
+                    {prediction.changeHistory.map((item) => (
+                      <div key={item.id} className="space-y-0.5 text-[14px]">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="text-[#111111] dark:text-[#F5F5F7]">{item.title}</p>
+                          <span className="text-[12px] text-[#8E8E93] tabular-nums shrink-0">
+                            {formatDateTimeInTimezone(item.changedAt, settings.timezone)}
+                          </span>
+                        </div>
+                        <p className="text-[#8E8E93]">{item.reason}</p>
+                        {(item.previousValue || item.newValue) && (
+                          <p className="text-[12px] text-[#8E8E93] tabular-nums">
+                            {item.previousValue ? `${item.previousValue} → ` : ''}
+                            {item.newValue}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </Disclosure>
               )}
-            </SectionBlock>
+            </section>
+            {settings.dataMode === 'demo' && <p className="text-[12px] text-[#8E8E93]">{DEMO_DATA_BADGE}</p>}
           </>
         )}
 
@@ -693,13 +606,7 @@ export function MatchDetailPage({
                               </span>
                             </div>
                             <span
-                              className={`shrink-0 text-[12px] font-medium ${
-                                p.status === 'out'
-                                  ? 'text-[#D93025] dark:text-[#FF453A]'
-                                  : p.status === 'questionable'
-                                    ? 'text-[#B25000] dark:text-[#FF9F0A]'
-                                    : 'text-[#6E6E73] dark:text-[#8E8E93]'
-                              }`}
+                              className="shrink-0 text-[12px] text-[#8E8E93]"
                             >
                               {p.status === 'starting'
                                 ? 'В заявке'
@@ -763,11 +670,7 @@ export function MatchDetailPage({
                                 </span>
                               </div>
                               <span
-                                className={`shrink-0 text-[12px] font-medium ${
-                                  p.status === 'out'
-                                    ? 'text-[#D93025] dark:text-[#FF453A]'
-                                    : 'text-[#B25000] dark:text-[#FF9F0A]'
-                                }`}
+                                className="shrink-0 text-[12px] text-[#8E8E93]"
                               >
                                 {p.status === 'out' ? 'Отсутствует' : 'Под вопросом'}
                               </span>
@@ -817,12 +720,12 @@ export function MatchDetailPage({
                                   {item.score}
                                 </span>
                                 <span
-                                  className={`w-5 h-5 rounded-[5px] text-[11px] font-bold inline-flex items-center justify-center ${
+                                  className={`w-5 h-5 rounded-full text-[10.5px] font-semibold inline-flex items-center justify-center ${
                                     item.outcome === 'W'
-                                      ? 'bg-[#1E8E3E]/12 text-[#1E8E3E] dark:text-[#30D158]'
+                                      ? 'bg-[#111111] text-white dark:bg-[#F5F5F7] dark:text-black'
                                       : item.outcome === 'D'
-                                        ? 'bg-[#8E8E93]/15 text-[#6E6E73] dark:text-[#AEAEB2]'
-                                        : 'bg-[#D93025]/12 text-[#D93025] dark:text-[#FF453A]'
+                                        ? 'bg-[#E5E5EA] text-[#111111] dark:bg-[#3A3A3C] dark:text-[#F5F5F7]'
+                                        : 'border border-[#C7C7CC] text-[#8E8E93] dark:border-[#48484A]'
                                   }`}
                                 >
                                   {item.outcome === 'W' ? 'В' : item.outcome === 'D' ? 'Н' : 'П'}
@@ -902,7 +805,7 @@ export function MatchDetailPage({
                           key={(row.group ?? '') + row.position + row.participant}
                           className={
                             row.isHighlighted
-                              ? 'font-semibold text-[#007AFF] dark:text-[#0A84FF]'
+                              ? 'font-semibold text-[#111111] dark:text-[#F5F5F7] bg-[#7676801F] dark:bg-[#7676803D]'
                               : 'text-[#111111] dark:text-[#F5F5F7]'
                           }
                         >
@@ -955,7 +858,7 @@ export function MatchDetailPage({
                             className={
                               'py-1.5 flex items-center justify-between gap-2 text-[13px] ' +
                               (pl.highlighted
-                                ? 'text-[#007AFF] dark:text-[#0A84FF] font-medium'
+                                ? 'text-[#111111] dark:text-[#F5F5F7] font-semibold'
                                 : 'text-[#111111] dark:text-[#F5F5F7]')
                             }
                           >
@@ -1000,17 +903,18 @@ export function MatchDetailPage({
 
         {activeTab === 'analytics' && (
           <>
-            <SectionBlock title="Условия и контекст">
-              <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
-                <FactorRow title="Мотивация и турнирная задача" detail={match.motivation} />
-                <FactorRow title="Усталость и перелёты" detail={match.fatigueAndTravel} />
-                <FactorRow title="Принципиальность встречи" detail={match.rivalryContext} />
-                <FactorRow title="Смена тренера" detail={match.coachingChange} />
-                <FactorRow title="Атмосфера внутри команды" detail={match.teamAtmosphere} />
-                <FactorRow title="Значимые даты клуба и игроков" detail={match.significantDates} />
-                <FactorRow title="Адаптация к климату и покрытию" detail={match.climateAdaptation} />
-              </div>
-            </SectionBlock>
+            <FactorList
+              title="Условия и контекст"
+              items={[
+                ['Мотивация и турнирная задача', match.motivation],
+                ['Усталость и перелёты', match.fatigueAndTravel],
+                ['Принципиальность встречи', match.rivalryContext],
+                ['Смена тренера', match.coachingChange],
+                ['Атмосфера в команде', match.teamAtmosphere],
+                ['Значимые даты', match.significantDates],
+                ['Адаптация к климату и покрытию', match.climateAdaptation],
+              ]}
+            />
 
             <SectionBlock title="Погодные условия">
               {match.weather.applicable ? (
@@ -1314,13 +1218,7 @@ export function MatchDetailPage({
                                     </span>
                                   )}
                                   <span
-                                    className={`text-[12px] font-medium shrink-0 ${
-                                      op.alignment === 'aligned'
-                                        ? 'text-[#1E8E3E] dark:text-[#30D158]'
-                                        : op.alignment === 'opposing'
-                                          ? 'text-[#D93025] dark:text-[#FF453A]'
-                                          : 'text-[#6E6E73] dark:text-[#8E8E93]'
-                                    }`}
+                                    className="text-[12px] shrink-0 text-[#8E8E93]"
                                   >
                                     {op.alignment === 'aligned'
                                       ? 'Совпадает'

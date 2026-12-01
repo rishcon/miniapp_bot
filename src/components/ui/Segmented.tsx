@@ -29,7 +29,7 @@ export function Segmented<T extends string>({
         style={{
           left: 2,
           width: `calc(${width}% - ${4 / options.length}px)`,
-          transform: `translateX(calc(${Math.max(index, 0) * 100}% + ${Math.max(index, 0) * (4 / options.length)}px))`,
+          transform: `translateX(${Math.max(index, 0) * 100}%)`,
           opacity: index < 0 ? 0 : 1,
           transitionTimingFunction: 'var(--ios-ease)',
         }}

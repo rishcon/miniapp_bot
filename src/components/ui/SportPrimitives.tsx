@@ -221,22 +221,9 @@ export function PlayerAvatar({
   );
 }
 
-export function getPredictionStatusColor(status: PredictionStatus): string {
-  switch (status) {
-    case 'confirmed':
-      return 'text-[#1E8E3E] dark:text-[#30D158]';
-    case 'changed':
-      return 'text-[#B25000] dark:text-[#FF9F0A]';
-    case 'cancelled':
-    case 'insufficient_data':
-      return 'text-[#D93025] dark:text-[#FF453A]';
-    case 'awaiting_recheck':
-      return 'text-[#007AFF] dark:text-[#0A84FF]';
-    case 'preliminary':
-      return 'text-[#3A3A3C] dark:text-[#AEAEB2]';
-    case 'pending_analysis':
-      return 'text-[#6E6E73] dark:text-[#8E8E93]';
-  }
+/** Строгий минимализм: готовность — серым текстом (цвет только у итога и интерактивных элементов). */
+export function getPredictionStatusColor(_status: PredictionStatus): string {
+  return 'text-[#8E8E93]';
 }
 
 export function getPredictionStatusDotClass(status: PredictionStatus): string {
@@ -274,9 +261,9 @@ export function PredictionStatusLabel({
 }) {
   if (isChanged && status !== 'changed') {
     return (
-      <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 ${className}`}>
+      <span className={`inline-flex flex-wrap items-center gap-x-1 ${className}`}>
         <PredictionStatusLabel status={status} compact={compact} />
-        <PredictionStatusLabel status="changed" compact={compact} />
+        <span className="text-[12px] text-[#8E8E93]">· изменён</span>
       </span>
     );
   }
@@ -290,12 +277,8 @@ export function PredictionStatusLabel({
           : PREDICTION_STATUS_LABELS[status];
 
   return (
-    <span className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${getPredictionStatusColor(status)} ${className}`}>
-      <span
-        className={`w-1.5 h-1.5 rounded-full shrink-0 ${getPredictionStatusDotClass(status)}`}
-        aria-hidden="true"
-      />
-      <span>{shortLabel}</span>
+    <span className={`inline-flex items-center text-[12px] ${getPredictionStatusColor(status)} ${className}`}>
+      {shortLabel}
     </span>
   );
 }
@@ -343,14 +326,13 @@ export function OddsValue({
 }) {
   const sizeClass =
     size === 'lg'
-      ? 'text-[22px] font-bold leading-none'
+      ? 'text-[22px] font-semibold leading-none'
       : size === 'sm'
-        ? 'text-[13px] font-semibold'
-        : 'text-[15px] font-bold';
+        ? 'text-[14px] font-semibold'
+        : 'text-[16px] font-semibold';
 
-  const colorClass = muted
-    ? 'text-[#6E6E73] dark:text-[#8E8E93]'
-    : 'text-[#007AFF] dark:text-[#0A84FF]';
+  // коэффициент — обычный текст (синий только у того, что нажимается)
+  const colorClass = muted ? 'text-[#8E8E93]' : 'text-[#111111] dark:text-[#F5F5F7]';
 
   return (
     <span className={`tabular-nums tracking-tight ${sizeClass} ${colorClass} ${className}`}>
@@ -359,19 +341,8 @@ export function OddsValue({
   );
 }
 
-export function getHistoryStatusColor(status: HistoryStatus): string {
-  switch (status) {
-    case 'won':
-      return 'text-[#1E8E3E] dark:text-[#30D158]';
-    case 'lost':
-      return 'text-[#D93025] dark:text-[#FF453A]';
-    case 'refund':
-      return 'text-[#B25000] dark:text-[#FF9F0A]';
-    case 'cancelled':
-      return 'text-[#6E6E73] dark:text-[#8E8E93]';
-    case 'pending':
-      return 'text-[#B7791F] dark:text-[#FFD60A]';
-  }
+export function getHistoryStatusColor(_status: HistoryStatus): string {
+  return 'text-[#8E8E93]';
 }
 
 export function getHistoryStatusDotClass(status: HistoryStatus): string {
@@ -389,16 +360,16 @@ export function getHistoryStatusDotClass(status: HistoryStatus): string {
   }
 }
 
-const RESULT_STYLE: Record<string, { label: string; text: string; bg: string; dot: string }> = {
-  pending: { label: 'Ожидает окончания', text: 'text-[#8A5A00] dark:text-[#FFD60A]', bg: 'bg-[#FFF4CC] dark:bg-[#3A3000]', dot: 'bg-[#F5B300] dark:bg-[#FFD60A]' },
-  live: { label: 'Идёт', text: 'text-[#8A5A00] dark:text-[#FFD60A]', bg: 'bg-[#FFF4CC] dark:bg-[#3A3000]', dot: 'bg-[#F5B300] dark:bg-[#FFD60A] animate-pulse' },
-  won: { label: 'Прошло', text: 'text-[#1E7A34] dark:text-[#30D158]', bg: 'bg-[#E3F6E8] dark:bg-[#0F2E18]', dot: 'bg-[#1E8E3E] dark:bg-[#30D158]' },
-  lost: { label: 'Не прошло', text: 'text-[#C0261C] dark:text-[#FF453A]', bg: 'bg-[#FDE7E5] dark:bg-[#3A1412]', dot: 'bg-[#D93025] dark:bg-[#FF453A]' },
-  refund: { label: 'Возврат', text: 'text-[#6E6E73] dark:text-[#AEAEB2]', bg: 'bg-[#F2F2F7] dark:bg-[#2C2C2E]', dot: 'bg-[#8E8E93]' },
-  cancelled: { label: 'Отменено', text: 'text-[#6E6E73] dark:text-[#AEAEB2]', bg: 'bg-[#F2F2F7] dark:bg-[#2C2C2E]', dot: 'bg-[#8E8E93]' },
+const RESULT_STYLE: Record<string, { label: string; dot: string }> = {
+  pending: { label: 'Ожидает', dot: 'bg-[#F5B300]' },
+  live: { label: 'Идёт', dot: 'bg-[#F5B300] animate-pulse' },
+  won: { label: 'Прошло', dot: 'bg-[#157A36] dark:bg-[#30D158]' },
+  lost: { label: 'Не прошло', dot: 'bg-[#E5352B] dark:bg-[#FF453A]' },
+  refund: { label: 'Возврат', dot: 'bg-[#C7C7CC] dark:bg-[#48484A]' },
+  cancelled: { label: 'Отменено', dot: 'bg-[#C7C7CC] dark:bg-[#48484A]' },
 };
 
-/** Цветная метка итога: жёлтая — ждёт/идёт, зелёная — прошло, красная — не прошло. */
+/** Итог: одна цветная точка и серая подпись (жёлтая — ждёт/идёт, зелёная — прошло, красная — нет). */
 export function ResultBadge({
   status,
   score,
@@ -413,10 +384,10 @@ export function ResultBadge({
   const s = RESULT_STYLE[status] ?? RESULT_STYLE.pending;
   const label = status === 'won' && wonLabel ? wonLabel : status === 'lost' && lostLabel ? lostLabel : s.label;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${s.bg} ${s.text}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
+    <span className="inline-flex items-center gap-1.5 text-[12px] text-[#8E8E93] tabular-nums">
+      <span className={`w-[7px] h-[7px] rounded-full shrink-0 ${s.dot}`} aria-hidden="true" />
       {label}
-      {score ? <span className="tabular-nums font-medium">· {score}</span> : null}
+      {score ? <span className="text-[#111111] dark:text-[#F5F5F7] font-medium">{score}</span> : null}
     </span>
   );
 }
