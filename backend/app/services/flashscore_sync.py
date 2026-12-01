@@ -874,6 +874,9 @@ def _confirm_pair(db: Session, fm: FootballMatch, m: Match, home: Team | None, a
                                 {"fixture": {"flashscore": fm.external_id, "sportiq": m.id}})
 
 
+WIDE_TIME_TOLERANCE = timedelta(hours=3)
+
+
 def merge_api_cards(db: Session, sports: tuple[str, ...] = ("football",)) -> dict[str, int]:
     """Старые футбольные карточки API-Sports без связи с Flashscore: тот же турнир, время ±15 мин и хотя бы
     одна совместимая команда при единственном таком кандидате → связь. Если у матча Flashscore уже есть
@@ -888,13 +891,16 @@ def merge_api_cards(db: Session, sports: tuple[str, ...] = ("football",)) -> dic
         start = _utc(m.start_time)
         cands = list(db.scalars(select(FootballMatch).where(
             FootballMatch.source == PROVIDER, FootballMatch.competition_id == m.competition_id,
-            FootballMatch.start_time >= start - em.MATCH_TIME_TOLERANCE, FootballMatch.start_time <= start + em.MATCH_TIME_TOLERANCE)))
+            FootballMatch.start_time >= start - WIDE_TIME_TOLERANCE, FootballMatch.start_time <= start + WIDE_TIME_TOLERANCE)))
         api = (m.payload.get("provider") or {}).get("apiNames") or [m.payload.get("participantA"), m.payload.get("participantB")]
         scored = []
         for fm in cands:
             h = em.any_compatible(_fs_names(db.get(Team, fm.home_team_id) if fm.home_team_id else None), [api[0]])
             a = em.any_compatible(_fs_names(db.get(Team, fm.away_team_id) if fm.away_team_id else None), [api[1]])
-            if h or a:
+            close = abs(_utc(fm.start_time) - start) <= em.MATCH_TIME_TOLERANCE
+            # время у поставщиков может расходиться (перенос, ошибка часового пояса): дальше ±15 мин — только
+            # при совпадении обеих команд (01.12.2026: «Маккаби Ашдод — Руселаре» 18:00 у API-Sports, 19:00 у Flashscore)
+            if (h and a) or (close and (h or a)):
                 scored.append((h and a, h, a, fm))
         full = [x for x in scored if x[0]]
         pick = full if full else scored

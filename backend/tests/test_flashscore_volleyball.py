@@ -128,3 +128,22 @@ def test_volleyball_handicap_split_by_line() -> None:
     assert bet_id("ASIAN_HANDICAP", "FULL_TIME", "volleyball", "-1.5") is None
     assert bet_id("ASIAN_HANDICAP", "FULL_TIME", "volleyball", "11.5") == "fs:ahp:pt"
     assert bet_id("OVER_UNDER", "FIRST_SET", "volleyball", "45.5") is None
+
+
+def test_api_card_merged_when_start_differs_by_an_hour_but_both_teams_match() -> None:
+    """API-Sports 18:00, Flashscore 19:00 (реальный случай 01.12.2026): обе команды совпали — одна карточка."""
+    from datetime import timedelta
+
+    s = fs_settings()
+    start = datetime.fromtimestamp(T + DAY, timezone.utc) - timedelta(hours=1)
+    with SessionLocal() as db:
+        db.add(Match(id="as-volleyball-999", sport="volleyball", competition_id="vb-pol-top-men", date=start.date().isoformat(),
+                     start_time=start, status="upcoming", is_demo=False,
+                     payload={"id": "as-volleyball-999", "sport": "volleyball", "participantA": "Zaksa", "participantB": "Resovia",
+                              "provider": {"name": "api-sports", "homeId": 1, "awayId": 2}}))
+        db.commit()
+        with net.make_client(db, s, transport=httpx.MockTransport(Fake()), sleep=lambda _: None) as c:
+            net.run_cycle(db, s, NOW, competition_ids=["vb-pol-top-men"], history=False, client=c)
+        fm = db.scalar(select(FootballMatch).where(FootballMatch.external_id == "vb000002"))
+        assert fm.match_id == "as-volleyball-999"
+        assert db.get(Match, "fs-volleyball-vb000002") is None  # дубль не остался
