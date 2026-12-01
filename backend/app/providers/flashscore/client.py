@@ -107,7 +107,11 @@ class FlashscoreClient:
         else:
             self.requests += 1
         try:
-            r = self._http.get(url, params=params, headers=headers)
+            try:
+                r = self._http.get(url, params=params, headers=headers)
+            except httpx.TransportError:  # тайм-аут/обрыв — один повтор после паузы (запрос учтён один раз)
+                self._sleep(self.interval)
+                r = self._http.get(url, params=params, headers=headers)
         finally:
             self._last = self._clock()
         text_head = "" if media else r.text[:20000].lower()

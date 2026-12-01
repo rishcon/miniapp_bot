@@ -262,3 +262,26 @@ def test_recheck_of_api_sports_leg_uses_api_sports(monkeypatch) -> None:  # noqa
         monkeypatch.setattr(lifecycle, "_active_reports", lambda db: [R()])
         lifecycle.run_rechecks(db, {}, s, NOW)
     assert used == ["api:hockey", "flashscore", "closed"]
+
+
+def test_network_timeout_skips_one_tournament_and_cycle_continues() -> None:
+    """Тайм-аут страницы турнира (после одного повтора) не обрывает цикл: остальное обрабатывается."""
+    s = hockey_settings()
+    fake = Fake()
+    timeouts: list[str] = []
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/hockey/russia/khl/":
+            timeouts.append(request.url.path)
+            raise httpx.ReadTimeout("timed out", request=request)
+        return fake(request)
+
+    with SessionLocal() as db:
+        comp = db.get(Competition, "hk-khl")
+        comp.coverage = {**(comp.coverage or {}), "api-sports": {"providerName": "KHL"}}
+        db.commit()
+        with net.make_client(db, s, transport=httpx.MockTransport(flaky), sleep=lambda _: None) as c:
+            rep = net.run_cycle(db, s, NOW, competition_ids=["hk-khl"], history=False, client=c)
+        assert len(timeouts) == 2  # запрос и один повтор
+        assert rep.counts.get("soft_errors") == 1 and rep.blocked == []
+        assert any("hk-khl" in line and "ReadTimeout" in line for line in rep.lines)

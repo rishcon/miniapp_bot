@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -459,9 +460,27 @@ def run_prematch_cycle(db: Session, settings: Settings, now: datetime | None = N
     return done
 
 
+SOFT_ERRORS = (httpx.TransportError, httpx.HTTPStatusError)  # сеть/5xx/404 — пропуск элемента, цикл продолжается
+
+
+def _soft(db: Session, report: NetReport, label: str, fn: Any, *args: Any) -> None:
+    """Сбой одного турнира/матча не останавливает цикл; отказ доступа и лимит — останавливают (пробрасываются)."""
+    try:
+        fn(*args)
+    except SOFT_ERRORS as exc:
+        db.rollback()
+        report.inc("soft_errors")
+        report.add(f"{label}: {type(exc).__name__} — пропущено, повтор в следующем цикле")
+
+
 def sync_details(db: Session, client: FlashscoreClient, report: NetReport, now: datetime, settings: Settings) -> None:
     for fm, parts in detail_plan(db, now, settings):
-        docs = client.match_documents(fm.external_id, parts)
+        try:
+            docs = client.match_documents(fm.external_id, parts)
+        except SOFT_ERRORS as exc:
+            report.inc("soft_errors")
+            report.add(f"Матч {fm.external_id}: {type(exc).__name__} — пропущено")
+            continue
         fs.import_documents(db, docs, source_file=None, kind="flashscore_net_import", refresh=False)
         fresh = db.get(FootballMatch, fm.id)
         fetched = dict((fresh.details or {}).get("netFetched") or {})
@@ -765,20 +784,21 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
                                                                              SyncRun.details["discovered"].as_boolean()))
         if any(page_link(db, c.id) is None for c in comps) and (
                 last_discovery is None or now - _utc(last_discovery) > DISCOVERY_REFRESH or competition_ids):
-            discover(db, client, report, comps)
+            _soft(db, report, "Поиск турниров", discover, db, client, report, comps)
             run.details = {"discovered": True}
         for comp in comps:
             if comp.sport in LEAGUE_SPORTS:
-                sync_competition(db, client, comp, report, now)
+                _soft(db, report, f"Турнир {comp.id}", sync_competition, db, client, comp, report, now)
         if "tennis" in sports and any(c.sport == "tennis" for c in comps):
             from app.services.flashscore_tennis import sync_tennis
 
-            sync_tennis(db, client, report, now)
+            _soft(db, report, "Теннис", sync_tennis, db, client, report, now)
         sync_details(db, client, report, now, settings)
         if history:
             for comp in comps:
                 if comp.sport in LEAGUE_SPORTS:
-                    sync_history(db, client, comp, report, settings.flashscore_history_seasons)
+                    _soft(db, report, f"История {comp.id}", sync_history, db, client, comp, report,
+                          settings.flashscore_history_seasons)
     except FlashscoreAccessDenied as exc:
         record_denied(db, exc, report)
     except FlashscoreBudgetExhausted as exc:
