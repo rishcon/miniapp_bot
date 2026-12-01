@@ -1,0 +1,19 @@
+[Unit]
+Description=SPORTIQ Telegram bot (single instance!)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=boljam-ai
+Group=boljam-ai
+WorkingDirectory=/home/boljam-ai/miniapp_bot/backend
+Environment=PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+# Новая версия в адресе кнопки меню при каждом старте — клиенты Telegram не берут старую страницу из кеша
+ExecStart=/bin/sh -c 'WEBAPP_VERSION=$(date +%%Y%%m%%d%%H%%M%%S) exec /home/boljam-ai/miniapp_bot/backend/.venv/bin/python -m app.bot.main'
+
+[Install]
+WantedBy=multi-user.target

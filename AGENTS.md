@@ -34,11 +34,11 @@
 - **Репозиторий:** `github.com/rishcon/miniapp_bot` (публичный), ветка `main`. Бот: `@miniappppp_bot`.
 - **Главный принцип ТЗ:** не выдумывать данные. Нет источника — «Данные недоступны» с причиной. Демо не смешивать с реальными данными. Точность не обещать.
 
-## 2. Текущее состояние (на 29.11.2026, вечер)
+## 2. Текущее состояние (на 01.12.2026)
 
 **Работает:**
 - Frontend (React 19 + Vite + Tailwind) опубликован на GitHub Pages: `https://rishcon.github.io/miniapp_bot/`, подключён к боту через BotFather → Menu Button.
-- Backend (FastAPI + SQLite + Alembic) с реальными данными API-Sports, работает **только на компьютере пользователя** и открыт для Telegram через временный Cloudflare Quick Tunnel (`npm run tunnel`). Адрес туннеля меняется при каждом запуске; опубликованная сборка frontend «зашивает» адрес туннеля → после перезапуска туннеля нужна пересборка (скрипт делает это сам).
+- **Backend круглосуточно на сервере (с 01.12.2026; временно, до VPS заказчика):** Ubuntu 24.04, белый IP сервера, постоянный HTTPS-адрес — имя через sslip.io (`<IP-через-дефисы>.sslip.io`), сертификат Let's Encrypt выдаёт Caddy автоматически. systemd-сервисы `sportiq-api` (uvicorn на `127.0.0.1:8010` — порт 8000 на этом сервере занят другим проектом), `sportiq-worker`, `sportiq-bot`; Caddy (`/etc/caddy/Caddyfile`, шаблон `deploy/Caddyfile`) → `127.0.0.1:8010`. Подробности — раздел 4 «Сервер». `npm run tunnel` больше не используется (на домашнем компьютере НЕ запускать — второй бот).
 - Telegram-авторизация: проверка подписи `initData` на сервере, доступ только `ALLOWED_TELEGRAM_IDS` (проверено вживую — входы из Telegram проходят).
 - Реальные экспрессы по коэффициентам 1xBet (методика **market-v1**), повторная проверка за 30 минут, расчёт результата в историю, уведомления через бота.
 - ИИ (OpenAI, `gpt-5-mini`): объяснение экспрессов строго по фактам; извлечение сведений из новостей.
@@ -50,12 +50,12 @@
 - **Лестница обновлений Flashscore** по времени до начала + быстрый цикл worker раз в 5 минут (ближайшие 2,5 ч: состав каждые 10 мин до официального). Кнопка «Обновить» в карточке матча: `POST /api/v1/matches/{id}/refresh` (антиспам 60 с; auto при открытии — если данным >10 мин). Суточный обход коэффициентов API-Sports для всех матчей сегодня/завтра (запас 25 запросов на сборку).
 - **Футбол — единственный источник Flashscore (с 30.11.2026):** API-Sports и SerpApi для футбола выключены (`FOOTBALL_API_SPORTS_ENABLED=false`, `FOOTBALL_SERPAPI_ENABLED=false`, код сохранён для отката). Сетевой сбор `services/flashscore_network.py` готов и проверен на 6 лигах, но **выключен**: нет права на автоматизированное использование данных (`FLASHSCORE_NETWORK_ENABLED`, `FLASHSCORE_USAGE_PERMISSION`). Пока права нет, карточки футбола не обновляются, источник показан как offline. Экспрессы по футболу не формируются (нет коэффициентов).
 - **Flashscore (футбол, импорт HAR):** архив матчей, таблицы с зонами/формой, статистика по таймам, составы с расстановкой, 4160 записей статистики игроков на матч, события, H2H, начальные/последние коэффициенты; карточка матча и `GET /api/v1/matches/{id}/football`. Сетевой доступ к Flashscore не используется (нет разрешения поставщика).
-- Тесты: frontend 18 (`npm test`), backend 147 (`pytest`) на 30.11.2026 (второй компьютер пользователя) — всё зелёное.
+- Тесты: frontend 18 (`npm test`), backend 148 (`pytest`) на 01.12.2026 (сервер) — всё зелёное.
 
-**Запущено у пользователя (фоновые процессы, если компьютер включён):** 29.11.2026 в 17:11 перезапущен единый контур `npm run tunnel`: backend в `ENV=prod` на `127.0.0.1:8000`, `cloudflared` туннель, `python -m app.worker`, бот `python -m app.bot.main`. Локальный и внешний `/api/v1/health`, а также защищённый `/api/v1/sources` отвечают 200; worker загрузил теннисный код, бот вошёл в polling без конфликта. **Второй экземпляр бота запускать нельзя** — Telegram отдаёт `TelegramConflictError`.
+**Запущено на сервере (с 01.12.2026):** `sportiq-api`, `sportiq-worker`, `sportiq-bot`, `caddy`, таймер `sportiq-backup.timer` — все с автозапуском и перезапуском при падении, от пользователя без root. Бот в polling без конфликта. **Второй экземпляр бота запускать нельзя** (нигде: ни `npm run tunnel` дома, ни второй сервер) — Telegram отдаёт `TelegramConflictError`.
 
 **Не сделано / ограничено:**
-- Нет VPS: без включённого компьютера приложение в боте показывает ошибку подключения. Вернуть демо-сборку без сервера: `npm run deploy`.
+- Сервер временный: переезд на VPS заказчика (с доменом) впереди. Вернуть демо-сборку без сервера: `npm run deploy`.
 - Турнирные таблицы теперь берутся из **Google Sports (SerpApi)** для футбола/хоккея/баскетбола (проверено: Ла Лига, КХЛ); у API-Sports Free таблица текущего сезона закрыта. Остальные турниры подключаются постепенно в пределах квоты 250/мес. Полная форма за сезон и календарь дальше завтра на API-Sports Free недоступны — частично дополняются матчами Google Sports.
 - Единая лига ВТБ и коэффициенты Olimpbet/Winline — нет источника. Теннисные экспрессы market-v1 ещё не реализованы: Tennis API пока даёт данные и контекст матчей.
 - Новости и погода **на выбор исхода не влияют** (только показываются и объясняются ИИ). Своя прогнозная модель — этап 3 ТЗ.
@@ -116,7 +116,7 @@ frontend (корень репо)          backend/ (Python 3.12)
 
 **Таблицы:** `users`, `user_settings`, `competitions`, `matches` (ключевые поля + `payload` JSON в формате `MatchItem` фронта), `provider_match_links`, `express_reports` + `express_report_versions` (неизменяемые версии) + `express_items`, `history_expresses`, `history_events`, `odds_snapshots`, `sync_runs` (журнал всех запусков и остатка квоты), `notification_outbox` (идемпотентные ключи), `ai_explanations`, `publications`, `team_aliases`, `news_extractions`, `geo_cache`, `weather_snapshots`, `head_to_head_cache`, `data_sources`, `tennis_player_cache`, `tennis_ranking_cache`, `serpapi_requests` (журнал и кеш SerpApi), `external_entity_links` (kgmid ↔ внутренние ID), `standings_snapshots`, `external_games`, `competition_stats`; у `data_sources` флаг `is_demo`. Футбольный архив (`models/football.py`): `source_documents` (тела ответов, хеш), `seasons`, `teams`, `players`, `football_matches`, `match_team_stats`, `match_lineups` (версии), `match_player_stats`, `match_incidents`, `odds_open_latest`. Миграции: `backend/migrations/versions/` (12 шт., последняя `b7e2c4d1f9a0` — pick_checks).
 
-**Скрипты:** [scripts/deploy-pages.sh](scripts/deploy-pages.sh) (`npm run deploy`), [scripts/tunnel.sh](scripts/tunnel.sh) (`npm run tunnel`), [scripts/export-demo-data.ts](scripts/export-demo-data.ts). Docker: `backend/Dockerfile`, `deploy/docker-compose.yml` (не проверялись).
+**Скрипты:** [scripts/deploy-pages.sh](scripts/deploy-pages.sh) (`npm run deploy`), [scripts/tunnel.sh](scripts/tunnel.sh) (`npm run tunnel`), [scripts/export-demo-data.ts](scripts/export-demo-data.ts). Docker: `backend/Dockerfile`, `deploy/docker-compose.yml` (не проверялись). Сервер: [scripts/server-update.sh](scripts/server-update.sh), [scripts/server-backup.sh](scripts/server-backup.sh), [deploy/systemd/](deploy/systemd/), [deploy/Caddyfile](deploy/Caddyfile).
 
 ## 4. Как запустить и проверить
 
@@ -146,6 +146,17 @@ python -m app.cli flashscore-review | flashscore-link --type match --ref <matchI
 npm run deploy        # демо-сборка без сервера на GitHub Pages
 npm run tunnel        # backend(ENV=prod)+туннель+worker+бот+сборка на адрес туннеля; окно держать открытым
 ```
+
+### Сервер (Linux, systemd) — основной режим с 01.12.2026
+
+- Код: `~/miniapp_bot`, venv `backend/.venv` (Python 3.12), секреты `backend/.env` (`ENV=prod`, права 600), БД `backend/sportiq.db`, эмблемы `backend/media/`.
+- Юниты (копии в `deploy/systemd/`, установлены в `/etc/systemd/system/`): `sportiq-api` (uvicorn `127.0.0.1:8010`, `--proxy-headers`), `sportiq-worker`, `sportiq-bot` (при старте ставит `WEBAPP_VERSION=<время>` → кнопка меню с `?v=`), `sportiq-backup.service` + `.timer` (04:30). Все `User=boljam-ai`, `Restart=always`, `WorkingDirectory=backend/`.
+- HTTPS: Caddy из apt (2.6), `/etc/caddy/Caddyfile` (шаблон `deploy/Caddyfile`, имя `<IP-через-дефисы>.sslip.io`, `cert_issuer acme` — только Let's Encrypt). Наружу открыты только 80/443; 8010 слушает только localhost.
+- **Обновить код:** `bash scripts/server-update.sh` (git pull --ff-only → pip install → копия БД при новых миграциях → alembic upgrade head → restart трёх сервисов → health). Нужен sudo.
+- **Логи:** `journalctl -u sportiq-api -f`, `journalctl -u sportiq-worker -f`, `journalctl -u sportiq-bot -f`, `journalctl -u caddy`; циклы worker — таблица `sync_runs` (`sqlite3 backend/sportiq.db "select kind,status,started_at from sync_runs order by id desc limit 20"`). Статус: `systemctl status sportiq-api sportiq-worker sportiq-bot caddy`.
+- **Резервные копии:** `~/sportiq-backups/sportiq-YYYYMMDD-HHMMSS.db` (вне репозитория, права 700), последние 7, `scripts/server-backup.sh` (sqlite3 `.backup` + `quick_check`). Вручную: `systemctl start sportiq-backup` или `bash scripts/server-backup.sh`. Копия перед переездом: `backend/sportiq-before-server.db`.
+- **Frontend** остаётся на GitHub Pages; публикация — с компьютера с правами push (на сервере их нет): Git Bash `VITE_DATA_MODE=fastapi VITE_API_BASE_URL=https://<имя>.sslip.io npm run deploy` (кладёт и `api.json` с адресом).
+- Время: systemd-timesyncd, синхронизировано.
 
 GitHub Actions на аккаунте **заблокированы по биллингу** → workflow `.github/workflows/deploy-pages.yml` падает при каждом push (ожидаемо). Pages публикуются из ветки `gh-pages` скриптом.
 
@@ -225,7 +236,16 @@ GitHub Actions на аккаунте **заблокированы по билл�
 - **Квота API-Sports бережётся:** коэффициенты только для кандидатов (бюджет на вид спорта), сборка не тратит квоту, если места на день заняты; резерв 10 запросов.
 - **Теннис пока не включён в market-v1.** Снимки коэффициентов Tennis API сохраняются, но `latest_quotes` и повторная проверка работают через определения и клиент API-Sports; не объявлять теннисные экспрессы реализованными.
 
-## 8. Подводные камни среды (Windows + Git Bash)
+## 8. Подводные камни среды
+
+**Сервер (Linux):**
+- Порт 8000 занят другим проектом владельца сервера → API SPORTIQ на `127.0.0.1:8010`.
+- На сервере действует политика «только через VPN» для ряда портов: кроме ufw, `/usr/local/sbin/riskmap-vpn-firewall.sh` (таймер `riskmap-vpn-firewall.timer`, раз в 5 мин) добавляет DROP в таблицу `raw` для внешнего интерфейса. 01.12.2026 с согласия пользователя из скрипта убраны только 80/443 (копия `*.bak-before-sportiq`); 3000/5000 по-прежнему только VPN. Если HTTPS снова перестанет открываться снаружи — проверить `sudo iptables -t raw -S PREROUTING` и этот скрипт.
+- Caddy 2.6 из apt: резервный выпуск через ZeroSSL ломается (`caddy_legacy_user_removed`) → в Caddyfile `cert_issuer acme`.
+- Push в GitHub с сервера не настроен (нет `gh`/учётных данных); `git pull` публичного репо работает.
+- `pytest.ini` уже содержит `-q`; с дополнительным `-q` итоговая строка не печатается → `pytest -o addopts="" -q`.
+
+**Windows + Git Bash:**
 
 - **`bash` в PowerShell/cmd на Windows — это WSL-лаунчер** (`C:\Windows\System32\bash.exe`), без настроенного WSL падает с «execvpe(/bin/bash) failed». Все npm-скрипты с `.sh` идут через `scripts/run-bash.mjs` (находит Git Bash). Не возвращать `bash scripts/...` в `package.json`.
 - Git Bash переписывает `/путь/` в аргументах в Windows-пути → `MSYS_NO_PATHCONV=1` (уже в `deploy-pages.sh`).
@@ -260,12 +280,14 @@ GitHub Actions на аккаунте **заблокированы по билл�
 
 ## 10. Следующие шаги (приоритет)
 
-00. Flashscore: перезапустить `npm run tunnel` (backend/worker загрузят новый код, frontend опубликуется с новыми экранами); сохранять HAR новых матчей/турниров в `research/flashscore/` — worker импортирует их сам. Покрытие — только АПЛ; другие турниры подтвердятся при импорте их страниц. Выяснить у Livesport условия лицензии для автоматического доступа.
+000. Пользователю: опубликовать frontend с постоянным адресом сервера (раздел 4 «Сервер»), проверить вход в Telegram и браузере; сменить пароль sudo на сервере (он был передан в чат). Перезагрузку сервера для проверки автозапуска — с согласия пользователя.
+
+00. Flashscore: сохранять HAR новых матчей/турниров в `research/flashscore/` — worker импортирует их сам. Покрытие — только АПЛ; другие турниры подтвердятся при импорте их страниц. Выяснить у Livesport условия лицензии для автоматического доступа.
 
 0. Google Sports: пользователю — сменить ключ SerpApi (утёк в вывод 29.11) и перезапустить `npm run tunnel`, чтобы worker и backend загрузили новый код; проверить хоккейные матчи (gm) и НХЛ/НБА на реальном запросе; вручную подтвердить 14 команд КХЛ через `serp-review`/`serp-link`.
 
 1. В день с ATP/WTA/Grand Slam проверить сохранение первого реального матча, обогащение профилей/H2H и последующий официальный результат. Следить за остатком `python -m app.cli quota`.
-2. VPS: Docker Compose + Caddy (HTTPS), перенос SQLite, постоянный `WEBAPP_URL`, бот и worker как сервисы; убрать зависимость от туннеля.
+2. VPS заказчика: повторить схему сервера (systemd-юниты из `deploy/systemd/`, Caddy с доменом, перенос `.env`/БД/media), остановив сервисы на текущем сервере (один бот!).
 3. Проверить вживую первую повторную проверку (за 30 мин до матча) и расчёт результатов → история; посмотреть логи worker и `sync_runs`.
 4. Оценка market-v1 на прошлых сезонах (бесплатно доступны 2022–2024) — этап 3 ТЗ.
 5. YouTube Data API (метаданные видео-прогнозов; субтитры чужих видео недоступны).
@@ -521,3 +543,12 @@ GitHub Actions на аккаунте **заблокированы по билл�
 **Находки и решения:** тесты использовали настоящий ключ OpenAI из `.env` (~5–6 платных запросов) — исправлено в conftest. ИИ путает дату ежедневной сводки травм с датой травмы → поле `first_reported`.
 **Не сделано / открыто:** правила проверки не проверены на истории (нет архива новостей) — пороги экспертные; суточный лимит ИИ пользователя (40) может не хватить: 2 сборки × до 8 проверок + объяснения + новости — рекомендуется 80; перезапуск `npm run tunnel` для нового кода; VPS.
 **Коммиты:** см. `git log` («AI precheck of express candidates»).
+
+### 2026-12-01 — Claude Opus 5.5 (Claude Code) — постоянная работа на сервере (systemd + Caddy + sslip.io)
+**Запрос пользователя:** развернуть SPORTIQ на сервере для круглосуточной работы (временно, до VPS заказчика): backend, worker, бот как сервисы, HTTPS без домена, бэкапы, синхронизация времени, скрипт обновления.
+**Сделано:** Ubuntu 24.04, 12 ядер, 78 ГБ RAM; перенесены `.env`, `sportiq.db` (508 МБ), `media/` (336 эмблем). Копия `backend/sportiq-before-server.db`; venv Python 3.12 + `requirements.lock`; миграция `69e94715fba5 → b7e2c4d1f9a0`. В `.env` изменён только `ENV` (dev→prod); `CORS_ORIGINS` и `WEBAPP_URL` уже были верны. systemd-юниты `sportiq-api` (8010: порт 8000 занят другим проектом), `sportiq-worker`, `sportiq-bot`, `sportiq-backup.timer`; Caddy из apt с Let's Encrypt на имя `<IP>.sslip.io`. ufw: правила DENY 80/443 заменены на ALLOW (с согласия пользователя), из `riskmap-vpn-firewall.sh` убраны raw-DROP только для 80/443 (копия скрипта сохранена). Время — systemd-timesyncd, уже синхронизировано. Скрипты `server-update.sh`, `server-backup.sh`.
+**Файлы:** `scripts/server-update.sh`, `scripts/server-backup.sh`, `deploy/systemd/*.service|*.timer`, `deploy/Caddyfile`, `AGENTS.md`.
+**Проверки:** pytest 148/148; `/api/v1/health` по HTTPS — 200 `env=prod`, в том числе с внешнего адреса; `/sources`, `/matches`, `/settings` без сессии — 401; эмблема `/media/logos/…png` — 200 image/png; CORS для `https://rishcon.github.io` — есть; HTTP→HTTPS 308; порт 8010 снаружи недоступен; три сервиса active; бот — `Start polling` без `TelegramConflictError`; worker — 161 запись `sync_runs` ok за 30 мин, ошибок в журналах нет; бэкап создан, `integrity_check` ok, схема на head.
+**Находки и решения:** первая выдача сертификата падала по таймауту — помимо ufw порты резал raw-DROP из VPN-скрипта на таймере (см. раздел 8). ZeroSSL в Caddy 2.6 не работает → `cert_issuer acme`.
+**Не сделано / открыто:** публикация frontend с адресом сервера (на сервере нет прав push — команду запускает пользователь); проверка входа в Telegram/браузере после публикации; перезагрузка сервера для проверки автозапуска (не выполнялась, нужно согласие); push коммита.
+**Коммиты:** см. `git log` («Server deployment: systemd units, Caddy, backup and update scripts»).

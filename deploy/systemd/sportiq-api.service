@@ -1,0 +1,18 @@
+[Unit]
+Description=SPORTIQ API (uvicorn, 127.0.0.1:8010)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=boljam-ai
+Group=boljam-ai
+WorkingDirectory=/home/boljam-ai/miniapp_bot/backend
+Environment=PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ExecStart=/home/boljam-ai/miniapp_bot/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8010 --proxy-headers --forwarded-allow-ips 127.0.0.1
+
+[Install]
+WantedBy=multi-user.target

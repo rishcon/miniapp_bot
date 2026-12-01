@@ -1,0 +1,11 @@
+[Unit]
+Description=SPORTIQ daily SQLite backup
+
+[Service]
+Type=oneshot
+User=boljam-ai
+Group=boljam-ai
+Environment=SPORTIQ_BACKUP_DIR=/home/boljam-ai/sportiq-backups KEEP=7
+ExecStart=/home/boljam-ai/miniapp_bot/scripts/server-backup.sh
+Nice=10
+IOSchedulingClass=idle

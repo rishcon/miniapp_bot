@@ -1,0 +1,11 @@
+# SPORTIQ: HTTPS reverse proxy к API (127.0.0.1:8010). Сертификат Let's Encrypt — автоматически.
+# Имя <белый-IP-через-дефисы>.sslip.io; на сервере файл лежит в /etc/caddy/Caddyfile с реальным именем.
+{
+	# Только Let's Encrypt (резерв ZeroSSL в Caddy 2.6 не работает без EAB)
+	cert_issuer acme
+}
+
+{$SPORTIQ_HOST:example.sslip.io} {
+	encode gzip
+	reverse_proxy 127.0.0.1:8010
+}
