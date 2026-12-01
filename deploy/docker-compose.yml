@@ -1,25 +1,60 @@
-# Запуск: docker compose -f deploy/docker-compose.yml --env-file backend/.env up -d --build
-# web — API (миграции и каталог применяются при старте), bot — Telegram-бот.
-# HTTPS (Caddy/Nginx) добавляется на этапе развёртывания на VPS с доменом.
+# SPORTIQ в Docker: api (FastAPI, миграции при старте), worker (фон), bot (Telegram — ОДИН экземпляр во всём мире).
+#
+# Запуск и обновление (из корня репозитория): bash scripts/server-update.sh
+#   или вручную: docker compose -f deploy/docker-compose.yml up -d --build
+# Первая установка на чистом сервере: положить backend/.env, затем
+#   docker compose -f deploy/docker-compose.yml run --rm api python -m app.cli seed-catalog
+#
+# Данные — вне контейнеров, в каталоге SPORTIQ_DATA (по умолчанию ~/sportiq-data): sportiq.db, media/.
+# HTTPS — Caddy на хосте → 127.0.0.1:${SPORTIQ_PORT:-8010} (deploy/Caddyfile).
+name: sportiq
+
+x-common: &common
+  build: ../backend
+  image: sportiq-backend:latest
+  env_file: ../backend/.env
+  environment:
+    # перекрывают значения из .env: пути внутри контейнера
+    DATABASE_URL: sqlite:////data/sportiq.db
+    MEDIA_DIR: /data/media
+    FLASHSCORE_HAR_DIR: /research/flashscore
+  volumes:
+    - ${SPORTIQ_DATA:-${HOME}/sportiq-data}:/data
+    - ../research:/research:ro
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
 services:
-  web:
-    build: ../backend
-    env_file: ../backend/.env
-    volumes:
-      - sportiq-data:/data
+  api:
+    <<: *common
     ports:
-      - "127.0.0.1:8000:8000" # наружу только через reverse proxy
-    restart: unless-stopped
+      - "127.0.0.1:${SPORTIQ_PORT:-8010}:8000" # наружу только через Caddy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  worker:
+    <<: *common
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      api:
+        condition: service_healthy # миграции уже применены
 
   bot:
-    build: ../backend
-    env_file: ../backend/.env
+    <<: *common
     command: ["python", "-m", "app.bot.main"]
-    volumes:
-      - sportiq-data:/data
+    environment:
+      DATABASE_URL: sqlite:////data/sportiq.db
+      MEDIA_DIR: /data/media
+      FLASHSCORE_HAR_DIR: /research/flashscore
+      WEBAPP_VERSION: auto # версия в адресе кнопки меню — Telegram не держит старую страницу в кеше
     depends_on:
-      - web
-    restart: unless-stopped
-
-volumes:
-  sportiq-data:
+      api:
+        condition: service_healthy

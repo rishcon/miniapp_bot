@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import time
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from aiogram import Bot, Dispatcher, F
@@ -35,10 +36,15 @@ def is_allowed(settings: Settings, telegram_id: int | None) -> bool:
     return telegram_id is not None and telegram_id in settings.allowed_telegram_ids
 
 
+STARTED_AT = time.strftime("%Y%m%d%H%M%S")
+
+
 def app_url(settings: Settings) -> str:
     """Адрес Mini App с версией запуска: новый адрес заставляет клиенты (Unigram/WebView2)
     загрузить свежую страницу, а не закешированную сборку со старым адресом туннеля."""
     version = os.environ.get("WEBAPP_VERSION", "").strip()
+    if version == "auto":  # Docker: версия = время запуска процесса бота
+        version = STARTED_AT
     if not version:
         return settings.webapp_url
     parts = urlsplit(settings.webapp_url)

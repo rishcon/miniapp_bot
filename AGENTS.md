@@ -38,7 +38,7 @@
 
 **Работает:**
 - Frontend (React 19 + Vite + Tailwind) опубликован на GitHub Pages: `https://rishcon.github.io/miniapp_bot/`, подключён к боту через BotFather → Menu Button.
-- **Backend круглосуточно на сервере (с 01.12.2026; временно, до VPS заказчика):** Ubuntu 24.04, белый IP сервера, постоянный HTTPS-адрес — имя через sslip.io (`<IP-через-дефисы>.sslip.io`), сертификат Let's Encrypt выдаёт Caddy автоматически. systemd-сервисы `sportiq-api` (uvicorn на `127.0.0.1:8010` — порт 8000 на этом сервере занят другим проектом), `sportiq-worker`, `sportiq-bot`; Caddy (`/etc/caddy/Caddyfile`, шаблон `deploy/Caddyfile`) → `127.0.0.1:8010`. Подробности — раздел 4 «Сервер». `npm run tunnel` больше не используется (на домашнем компьютере НЕ запускать — второй бот).
+- **Backend круглосуточно на сервере (с 01.12.2026; временно, до VPS заказчика) — в Docker (с 01.12.2026 16:01):** Ubuntu 24.04, постоянный HTTPS-адрес через sslip.io (`<IP-через-дефисы>.sslip.io`), сертификат Let's Encrypt выдаёт Caddy на хосте. Docker Compose `deploy/docker-compose.yml` (проект `sportiq`): контейнеры `api` (`127.0.0.1:8010` — порт 8000 на сервере занят другим проектом), `worker`, `bot`; данные — `~/sportiq-data` (`sportiq.db`, `media/`). systemd-сервисы `sportiq-api/worker/bot` остановлены и выключены (не включать — второй бот!). Подробности — раздел 4 «Сервер». `npm run tunnel` не используется.
 - Telegram-авторизация: проверка подписи `initData` на сервере, доступ только `ALLOWED_TELEGRAM_IDS` (проверено вживую — входы из Telegram проходят).
 - Реальные экспрессы по коэффициентам 1xBet (методика **market-v1**), повторная проверка за 30 минут, расчёт результата в историю, уведомления через бота.
 - ИИ (OpenAI, `gpt-5-mini`): объяснение экспрессов строго по фактам; извлечение сведений из новостей.
@@ -53,14 +53,13 @@
 - **Flashscore (футбол, импорт HAR):** архив матчей, таблицы с зонами/формой, статистика по таймам, составы с расстановкой, 4160 записей статистики игроков на матч, события, H2H, начальные/последние коэффициенты; карточка матча и `GET /api/v1/matches/{id}/football`. Сетевой доступ к Flashscore не используется (нет разрешения поставщика).
 - Тесты: frontend 18 (`npm test`), backend 148 (`pytest`) на 01.12.2026 (сервер) — всё зелёное.
 
-**Запущено на сервере (с 01.12.2026):** `sportiq-api`, `sportiq-worker`, `sportiq-bot`, `caddy`, таймер `sportiq-backup.timer` — все с автозапуском и перезапуском при падении, от пользователя без root. Бот в polling без конфликта. **Второй экземпляр бота запускать нельзя** (нигде: ни `npm run tunnel` дома, ни второй сервер) — Telegram отдаёт `TelegramConflictError`.
+**Запущено на сервере (с 01.12.2026):** Docker-контейнеры `sportiq-api-1`, `sportiq-worker-1`, `sportiq-bot-1` (restart unless-stopped, Docker в автозапуске), на хосте — `caddy` и таймер `sportiq-backup.timer`. Бот в polling без конфликта. **Второй экземпляр бота запускать нельзя** (нигде: ни systemd `sportiq-bot`, ни `npm run tunnel` дома, ни второй сервер) — Telegram отдаёт `TelegramConflictError`.
 
 **Не сделано / ограничено:**
 - Сервер временный: переезд на VPS заказчика (с доменом) впереди. Вернуть демо-сборку без сервера: `npm run deploy`.
 - Турнирные таблицы теперь берутся из **Google Sports (SerpApi)** для футбола/хоккея/баскетбола (проверено: Ла Лига, КХЛ); у API-Sports Free таблица текущего сезона закрыта. Остальные турниры подключаются постепенно в пределах квоты 250/мес. Полная форма за сезон и календарь дальше завтра на API-Sports Free недоступны — частично дополняются матчами Google Sports.
 - Единая лига ВТБ и коэффициенты Olimpbet/Winline — нет источника. Теннисные экспрессы market-v1 ещё не реализованы: Tennis API пока даёт данные и контекст матчей.
 - Новости и погода **на выбор исхода не влияют** (только показываются и объясняются ИИ). Своя прогнозная модель — этап 3 ТЗ.
-- Docker-образ ни разу не собирался (Docker Desktop у пользователя был не запущен).
 - YouTube, мнения сторонних аналитиков, денежные объёмы ставок — не подключены.
 
 ## 3. Архитектура и карта файлов
@@ -148,14 +147,14 @@ npm run deploy        # демо-сборка без сервера на GitHub 
 npm run tunnel        # backend(ENV=prod)+туннель+worker+бот+сборка на адрес туннеля; окно держать открытым
 ```
 
-### Сервер (Linux, systemd) — основной режим с 01.12.2026
+### Сервер (Linux, Docker) — основной режим с 01.12.2026
 
-- Код: `~/miniapp_bot`, venv `backend/.venv` (Python 3.12), секреты `backend/.env` (`ENV=prod`, права 600), БД `backend/sportiq.db`, эмблемы `backend/media/`.
-- Юниты (копии в `deploy/systemd/`, установлены в `/etc/systemd/system/`): `sportiq-api` (uvicorn `127.0.0.1:8010`, `--proxy-headers`), `sportiq-worker`, `sportiq-bot` (при старте ставит `WEBAPP_VERSION=<время>` → кнопка меню с `?v=`), `sportiq-backup.service` + `.timer` (04:30). Все `User=boljam-ai`, `Restart=always`, `WorkingDirectory=backend/`.
+- Код: `~/miniapp_bot` (образ `sportiq-backend:latest` собирается из `backend/`), секреты `backend/.env` (`ENV=prod`, права 600; передаётся контейнерам через env_file, пути DATABASE_URL/MEDIA_DIR/FLASHSCORE_HAR_DIR перекрывает compose), данные `~/sportiq-data/sportiq.db` и `~/sportiq-data/media/` (права 700, владелец uid 1000 = пользователь контейнера). `research/` смонтирован только для чтения. venv `backend/.venv` остаётся для тестов и разовых команд.
+- Контейнеры: `api` (миграции `alembic upgrade head` при старте, healthcheck), `worker` и `bot` стартуют после healthy api; `bot` — `WEBAPP_VERSION=auto` (версия = время запуска → кнопка меню с `?v=`). Логи json-file 10 МБ × 5. systemd-юниты в `deploy/systemd/` — только для отката (сейчас disabled); `sportiq-backup.service` + `.timer` (04:30) работают на хосте.
 - HTTPS: Caddy из apt (2.6), `/etc/caddy/Caddyfile` (шаблон `deploy/Caddyfile`, имя `<IP-через-дефисы>.sslip.io`, `cert_issuer acme` — только Let's Encrypt). Наружу открыты только 80/443; 8010 слушает только localhost.
-- **Обновить код:** `bash scripts/server-update.sh` (git pull --ff-only → pip install → копия БД при новых миграциях → alembic upgrade head → restart трёх сервисов → health). Нужен sudo.
-- **Логи:** `journalctl -u sportiq-api -f`, `journalctl -u sportiq-worker -f`, `journalctl -u sportiq-bot -f`, `journalctl -u caddy`; циклы worker — таблица `sync_runs` (`sqlite3 backend/sportiq.db "select kind,status,started_at from sync_runs order by id desc limit 20"`). Статус: `systemctl status sportiq-api sportiq-worker sportiq-bot caddy`.
-- **Резервные копии:** `~/sportiq-backups/sportiq-YYYYMMDD-HHMMSS.db` (вне репозитория, права 700), последние 7, `scripts/server-backup.sh` (sqlite3 `.backup` + `quick_check`). Вручную: `systemctl start sportiq-backup` или `bash scripts/server-backup.sh`. Копия перед переездом: `backend/sportiq-before-server.db`.
+- **Обновить код:** `bash scripts/server-update.sh` (git pull → build → копия БД при новых миграциях → `up -d` → health); `--no-pull` — пересобрать локальный код. **sudo не нужен** (пользователь в группе docker) — агент обновляет сам. Каталог на чистой установке: `docker compose -f deploy/docker-compose.yml run --rm api python -m app.cli seed-catalog`.
+- **Логи:** `docker compose -f deploy/docker-compose.yml logs -f api|worker|bot`, `journalctl -u caddy`; статус — `docker compose -f deploy/docker-compose.yml ps`; CLI — `docker compose -f deploy/docker-compose.yml exec api python -m app.cli <команда>`; циклы worker — `sqlite3 ~/sportiq-data/sportiq.db "select kind,status,started_at from sync_runs order by id desc limit 20"`.
+- **Резервные копии:** `~/sportiq-backups/sportiq-YYYYMMDD-HHMMSS.db` (права 700), последние 7, `scripts/server-backup.sh` (по умолчанию `~/sportiq-data/sportiq.db`; sqlite3 `.backup` + `quick_check`). Вручную: `bash scripts/server-backup.sh`. Копия перед Docker: `sportiq-20261201-160057.db`; перед переездом на сервер: `backend/sportiq-before-server.db`.
 - **Node.js:** системный v18 (Vite 8 не поддерживает) → Node 22 установлен в `~/.local/node22` (официальный архив, SHA-256 сверен); для npm-команд на сервере: `export PATH=$HOME/.local/node22/bin:$PATH`. `~/.bashrc` не менялся.
 - **Frontend** остаётся на GitHub Pages; публикация — с компьютера с правами push (на сервере — после `gh auth login && gh auth setup-git`, плюс PATH с Node 22): Git Bash `VITE_DATA_MODE=fastapi VITE_API_BASE_URL=https://<имя>.sslip.io npm run deploy` (кладёт и `api.json` с адресом).
 - Время: systemd-timesyncd, синхронизировано.
@@ -297,7 +296,7 @@ GitHub Actions на аккаунте **заблокированы по билл�
 0. Google Sports: пользователю — сменить ключ SerpApi (утёк в вывод 29.11) и перезапустить `npm run tunnel`, чтобы worker и backend загрузили новый код; проверить хоккейные матчи (gm) и НХЛ/НБА на реальном запросе; вручную подтвердить 14 команд КХЛ через `serp-review`/`serp-link`.
 
 1. В день с ATP/WTA/Grand Slam проверить сохранение первого реального матча, обогащение профилей/H2H и последующий официальный результат. Следить за остатком `python -m app.cli quota`.
-2. VPS заказчика: повторить схему сервера (systemd-юниты из `deploy/systemd/`, Caddy с доменом, перенос `.env`/БД/media), остановив сервисы на текущем сервере (один бот!).
+2. VPS заказчика: `git clone`, `backend/.env`, перенести `~/sportiq-data` (БД + media), Caddy с доменом (`deploy/Caddyfile`), `docker compose -f deploy/docker-compose.yml up -d --build`; перед этим остановить контейнеры на текущем сервере (`docker compose ... down`) — один бот!
 3. Проверить вживую первую повторную проверку (за 30 мин до матча) и расчёт результатов → история; посмотреть логи worker и `sync_runs`.
 4. Оценка market-v1 на прошлых сезонах (бесплатно доступны 2022–2024) — этап 3 ТЗ.
 5. YouTube Data API (метаданные видео-прогнозов; субтитры чужих видео недоступны).
@@ -580,4 +579,12 @@ GitHub Actions на аккаунте **заблокированы по билл�
 **Находки и решения:** сводка dsos2 сохранялась по белому списку футбольных показателей — добавлены броски. В тестовом цикле котировки хоккея ещё от API-Sports (Flashscore не успел за лимит цикла) — в рабочем режиме заменятся.
 **Не сделано / открыто:** перезапуск `sportiq-api` и `sportiq-worker` (нужен sudo — у пользователя), публикация frontend, push. Статистика по периодам, события, H2H поставщика — закрытые фиды. Расчётная таблица для хоккея не делается (очки за ОТ иные) — таблица КХЛ из Google Sports.
 **Коммиты:** `5d80b9d`, AGENTS.md.
+
+### 2026-12-01 — Claude Opus 5.5 (Claude Code) — перевод сервера на Docker
+**Запрос пользователя:** «сделай докер», чтобы не перезапускать вручную через sudo.
+**Сделано:** Dockerfile (слой зависимостей отдельно, uid 1000, миграции при старте, без seed-catalog при каждом запуске), `deploy/docker-compose.yml` (api/worker/bot, данные `~/sportiq-data`, `research` только чтение, healthcheck, ротация логов, порт 127.0.0.1:8010), бот понимает `WEBAPP_VERSION=auto`, `.dockerignore` (без БД, .env, media, HAR), `scripts/server-update.sh` на Docker (без sudo), `server-backup.sh` — новый путь БД. Переключение: systemd `sportiq-api/worker/bot` остановлены и disabled (sudo, пароль дал пользователь), копия БД, БД и media перенесены в `~/sportiq-data`, `up -d`.
+**Проверки:** образ проверен на копии БД (health 200, 401 без сессии, владелец файлов uid 1000); после переключения — 3 контейнера up (api healthy), HTTPS health 200, эмблема 200, бот «Start polling» без конфликта, worker пишет в `sync_runs`, ошибок в логах нет, restart unless-stopped, docker enabled; pytest 154/154.
+**Находки и решения:** подстановка команды `date` прямо в compose блокируется проверкой безопасности оболочки агента — версия кнопки меню через `WEBAPP_VERSION=auto` в коде бота.
+**Не сделано / открыто:** пользователю — сменить пароль sudo (передавался в чат повторно); push коммитов (с сервера нет прав на запись). Перезагрузка сервера в режиме Docker не проверялась.
+**Коммиты:** см. `git log` («Run SPORTIQ in Docker on the server»).
 

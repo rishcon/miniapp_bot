@@ -3,7 +3,7 @@
 # Хранятся последние KEEP копий. Запускается таймером sportiq-backup.timer.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DB="$ROOT/backend/sportiq.db"
+DB="${SPORTIQ_DB:-${SPORTIQ_DATA:-$HOME/sportiq-data}/sportiq.db}"  # Docker: данные в ~/sportiq-data
 DEST="${SPORTIQ_BACKUP_DIR:-$HOME/sportiq-backups}"
 KEEP="${KEEP:-7}"
 mkdir -p "$DEST"
