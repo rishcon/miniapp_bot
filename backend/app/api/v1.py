@@ -348,10 +348,15 @@ def match_football_details(match_id: str, _: UserDep, db: DbDep, settings: Setti
 
 @router.get("/matches/{match_id}/odds")
 def match_odds(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
-    payload = _get_match(db, settings, match_id).payload
+    from app.services.odds import odds_table
+
+    match = _get_match(db, settings, match_id)
+    payload = match.payload
     return {
         "matchId": match_id,
         "oddsHistory": payload.get("oddsHistory"),
+        # все текущие котировки: рынки × букмекеры (по последнему ответу источника)
+        "table": odds_table(db, match),
         # Объёмы денег — отдельно от коэффициентов (раздел 3 ТЗ)
         "bettingVolume": payload.get("bettingVolume"),
     }

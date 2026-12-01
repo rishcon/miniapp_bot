@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import statistics
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from typing import Any
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -228,3 +229,64 @@ def is_fresh(fetched_at: datetime | None, now: datetime, max_age: timedelta) -> 
 
         fetched_at = fetched_at.replace(tzinfo=timezone.utc)
     return now - fetched_at <= max_age
+
+
+# --- таблица текущих коэффициентов (вкладка «Коэффициенты») -----------------------------------
+
+MARKET_TITLES = {"win": "Исход", "total": "Тотал", "handicap": "Фора", "individual_total": "Индивидуальный тотал"}
+PERIOD_ORDER = ["regular_time", "match", "match_games", "match_points", "match_sets", "first_half", "second_half",
+                "first_period", "first_quarter"]
+MARKET_ORDER = ["win", "handicap", "total", "individual_total"]
+
+
+def _row_label(market: str, side: str, line: Decimal | None, home: str, away: str) -> str:
+    def fmt(x: Decimal, signed: bool = False) -> str:
+        s = format(x.normalize(), "f")
+        return f"+{s}" if signed and x > 0 else s
+
+    if market == "win":
+        return {"home": f"П1 · {home}", "draw": "Ничья", "away": f"П2 · {away}"}.get(side, side)
+    if market == "total" and line is not None:
+        return f"{'Больше' if side == 'over' else 'Меньше'} {fmt(line)}"
+    if market == "handicap" and line is not None:
+        return f"{home if side == 'home' else away} ({fmt(line, signed=True)})"
+    return f"{side} {fmt(line) if line is not None else ''}".strip()
+
+
+def odds_table(db: Session, match: Match) -> dict[str, Any]:
+    """Все текущие котировки последнего ответа источника: рынок × период → строки исходов × букмекеры.
+    Только данные источника; линии без пары и неактивные котировки уже отброшены latest_quotes."""
+    from app.providers.api_sports_odds import PERIOD_LABELS
+
+    quotes = latest_quotes(db, match.id)
+    if not quotes:
+        return {"available": False, "markets": [], "bookmakers": [],
+                "note": "Коэффициенты по матчу ещё не получены."}
+    p = match.payload
+    home, away = p.get("participantA") or "Хозяева", p.get("participantB") or "Гости"
+    books = sorted({q.bookmaker for q in quotes}, key=lambda b: (not b.lower().startswith("1xbet"), b))
+    groups: dict[tuple[str, str], dict[tuple[str, Any], dict[str, Any]]] = {}
+    for q in quotes:
+        rows = groups.setdefault((q.market, q.period), {})
+        key = (q.side, q.line)
+        row = rows.setdefault(key, {"side": q.side, "line": float(q.line) if q.line is not None else None,
+                                    "label": _row_label(q.market, q.side, q.line, home, away), "quotes": {},
+                                    "selectable": False})
+        row["quotes"][q.bookmaker] = float(q.value)
+        row["selectable"] = row["selectable"] or q.selectable
+    side_order = {"home": 0, "draw": 1, "away": 2, "over": 0, "under": 1}
+    markets = []
+    for (market, period), rows in groups.items():
+        items = sorted(rows.values(), key=lambda r: ((r["line"] if r["line"] is not None else 0)
+                                                     * (-1 if market == "handicap" and r["side"] == "away" else 1),
+                                                     side_order.get(r["side"], 9)))
+        markets.append({"id": f"{market}:{period}", "market": market, "period": period,
+                        "title": f"{MARKET_TITLES.get(market, market)} · {PERIOD_LABELS.get(period, period)}",
+                        "rows": items})
+    markets.sort(key=lambda m: (PERIOD_ORDER.index(m["period"]) if m["period"] in PERIOD_ORDER else 99,
+                                MARKET_ORDER.index(m["market"]) if m["market"] in MARKET_ORDER else 99))
+    fetched = max(q.fetched_at for q in quotes)
+    providers = sorted({SOURCE_LABELS.get(q.provider, q.provider) for q in quotes})
+    return {"available": True, "bookmakers": books, "markets": markets,
+            "fetchedAt": (fetched if fetched.tzinfo else fetched.replace(tzinfo=timezone.utc)).isoformat(),
+            "source": ", ".join(providers)}

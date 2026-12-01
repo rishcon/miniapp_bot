@@ -170,3 +170,20 @@ def test_manual_pages_override_wrong_auto_link() -> None:
         link = net.page_link(db, "bk-eurobasket-women")
         assert link.external_id == "/basketball/europe/eurobasket-women/" and link.status == "manual"
         assert net.page_link(db, "bk-americup-men").external_id == "/basketball/world/americup/"
+
+
+def test_odds_table_lists_all_markets_and_bookmakers() -> None:
+    from app.services.odds import odds_table
+
+    s = fs_settings()
+    with SessionLocal() as db:
+        with net.make_client(db, s, transport=httpx.MockTransport(Fake()), sleep=lambda _: None) as c:
+            net.run_cycle(db, s, NOW, competition_ids=["bk-vtb-united-league"], history=False, client=c)
+        t = odds_table(db, db.get(Match, "fs-basketball-bk000002"))
+    assert t["available"] and t["bookmakers"][0] == "1xBet.kz" and set(t["bookmakers"]) == {"1xBet.kz", "Fonbet.kz", "Oinabet"}
+    titles = [m["title"] for m in t["markets"]]
+    assert titles[0].startswith("Тотал · Основное время") or titles[0].startswith("Исход")
+    win = next(m for m in t["markets"] if m["id"] == "win:match")
+    assert [r["label"] for r in win["rows"]] == ["П1 · УНИКС", "П2 · Локомотив Кубань"]
+    assert win["rows"][0]["quotes"] == {"1xBet.kz": 1.55, "Fonbet.kz": 1.55, "Oinabet": 1.55}
+    assert any(m["id"] == "total:first_quarter" for m in t["markets"])  # четверти показываются, хоть и не в экспресс
