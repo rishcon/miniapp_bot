@@ -1,3 +1,18 @@
+# Сборка из корня репозитория: docker build -f backend/Dockerfile .
+# 1) Mini App (React/Vite) → статические файлы; 2) backend (FastAPI) отдаёт их с корня того же адреса.
+
+FROM node:22-slim AS frontend
+WORKDIR /fe
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY index.html vite.config.ts tsconfig.json ./
+COPY src ./src
+COPY public ./public
+# Пустой адрес API — запросы на тот же сервер, что отдал страницу
+ARG VITE_API_BASE_URL=""
+ENV VITE_DATA_MODE=fastapi VITE_BASE=/ VITE_API_BASE_URL=${VITE_API_BASE_URL}
+RUN npm run lint && npm test && npm run build
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 \
@@ -5,18 +20,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 \
 WORKDIR /app
 
 # Зависимости — отдельным слоем: при изменении только кода пересборка занимает секунды
-COPY requirements.lock ./
+COPY backend/requirements.lock ./
 RUN pip install -r requirements.lock
 
-COPY alembic.ini ./
-COPY migrations ./migrations
-COPY app ./app
+COPY backend/alembic.ini ./
+COPY backend/migrations ./migrations
+COPY backend/app ./app
+COPY --from=frontend /fe/dist ./frontend
 
 # Непривилегированный пользователь (uid 1000 — владелец данных на сервере); состояние — в томе /data
 RUN useradd --create-home --uid 1000 sportiq && mkdir -p /data && chown sportiq /data
 USER sportiq
 
-ENV DATABASE_URL=sqlite:////data/sportiq.db MEDIA_DIR=/data/media
+ENV DATABASE_URL=sqlite:////data/sportiq.db MEDIA_DIR=/data/media FRONTEND_DIR=/app/frontend
 EXPOSE 8000
 # Миграции — при старте API; каталог (seed-catalog) — вручную при первой установке,
 # иначе он перезаписывал бы настройки турниров при каждом запуске

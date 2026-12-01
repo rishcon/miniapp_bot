@@ -77,6 +77,18 @@ def create_app() -> FastAPI:
     media = Path(settings.media_dir)
     media.mkdir(parents=True, exist_ok=True)
     app.mount("/media", StaticFiles(directory=media), name="media")
+    # Mini App (собранный фронтенд) — с корня; монтируется последним, чтобы не перекрывать /api и /media
+    if settings.frontend_dir and (Path(settings.frontend_dir) / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=settings.frontend_dir, html=True), name="frontend")
+
+        @app.middleware("http")
+        async def no_cache_index(request: Request, call_next):  # noqa: ANN001, ANN202
+            # страница — всегда свежая (сборки с хешем в имени кешируются как обычно)
+            response = await call_next(request)
+            path = request.url.path
+            if path == "/" or path.endswith(".html") or path.endswith("api.json"):
+                response.headers["Cache-Control"] = "no-cache"
+            return response
     return app
 
 

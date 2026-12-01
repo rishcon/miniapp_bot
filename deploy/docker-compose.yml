@@ -1,4 +1,5 @@
-# SPORTIQ в Docker: api (FastAPI, миграции при старте), worker (фон), bot (Telegram — ОДИН экземпляр во всём мире).
+# SPORTIQ в Docker: api (FastAPI + Mini App с корня, миграции при старте), worker (фон),
+# bot (Telegram — ОДИН экземпляр во всём мире).
 #
 # Запуск и обновление (из корня репозитория): bash scripts/server-update.sh
 #   или вручную: docker compose -f deploy/docker-compose.yml up -d --build
@@ -10,7 +11,9 @@
 name: sportiq
 
 x-common: &common
-  build: ../backend
+  build:
+    context: .. # корень репозитория: frontend + backend в одном образе
+    dockerfile: backend/Dockerfile
   image: sportiq-backend:latest
   env_file: ../backend/.env
   environment:

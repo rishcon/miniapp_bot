@@ -37,7 +37,7 @@
 ## 2. Текущее состояние (на 01.12.2026)
 
 **Работает:**
-- Frontend (React 19 + Vite + Tailwind) опубликован на GitHub Pages: `https://rishcon.github.io/miniapp_bot/`, подключён к боту через BotFather → Menu Button.
+- Frontend (React 19 + Vite + Tailwind) **с 01.12.2026 собирается в Docker-образе и отдаётся сервером с корня** того же адреса, что и API (`https://<IP-через-дефисы>.sslip.io/`); бот сам ставит кнопку меню на `WEBAPP_URL` (в `.env` — адрес сервера). API в сборке — тот же адрес (пустой `VITE_API_BASE_URL`). Старая страница GitHub Pages (`https://rishcon.github.io/miniapp_bot/`) больше не обновляется, но работает с сервером через `api.json` (CORS для github.io оставлен).
 - **Backend круглосуточно на сервере (с 01.12.2026; временно, до VPS заказчика) — в Docker (с 01.12.2026 16:01):** Ubuntu 24.04, постоянный HTTPS-адрес через sslip.io (`<IP-через-дефисы>.sslip.io`), сертификат Let's Encrypt выдаёт Caddy на хосте. Docker Compose `deploy/docker-compose.yml` (проект `sportiq`): контейнеры `api` (`127.0.0.1:8010` — порт 8000 на сервере занят другим проектом), `worker`, `bot`; данные — `~/sportiq-data` (`sportiq.db`, `media/`). systemd-сервисы `sportiq-api/worker/bot` остановлены и выключены (не включать — второй бот!). Подробности — раздел 4 «Сервер». `npm run tunnel` не используется.
 - Telegram-авторизация: проверка подписи `initData` на сервере, доступ только `ALLOWED_TELEGRAM_IDS` (проверено вживую — входы из Telegram проходят).
 - Реальные экспрессы по коэффициентам 1xBet (методика **market-v1**), повторная проверка за 30 минут, расчёт результата в историю, уведомления через бота.
@@ -156,7 +156,7 @@ npm run tunnel        # backend(ENV=prod)+туннель+worker+бот+сбор�
 - **Логи:** `docker compose -f deploy/docker-compose.yml logs -f api|worker|bot`, `journalctl -u caddy`; статус — `docker compose -f deploy/docker-compose.yml ps`; CLI — `docker compose -f deploy/docker-compose.yml exec api python -m app.cli <команда>`; циклы worker — `sqlite3 ~/sportiq-data/sportiq.db "select kind,status,started_at from sync_runs order by id desc limit 20"`.
 - **Резервные копии:** `~/sportiq-backups/sportiq-YYYYMMDD-HHMMSS.db` (права 700), последние 7, `scripts/server-backup.sh` (по умолчанию `~/sportiq-data/sportiq.db`; sqlite3 `.backup` + `quick_check`). Вручную: `bash scripts/server-backup.sh`. Копия перед Docker: `sportiq-20261201-160057.db`; перед переездом на сервер: `backend/sportiq-before-server.db`.
 - **Node.js:** системный v18 (Vite 8 не поддерживает) → Node 22 установлен в `~/.local/node22` (официальный архив, SHA-256 сверен); для npm-команд на сервере: `export PATH=$HOME/.local/node22/bin:$PATH`. `~/.bashrc` не менялся.
-- **Frontend** остаётся на GitHub Pages; публикация — с компьютера с правами push (на сервере — после `gh auth login && gh auth setup-git`, плюс PATH с Node 22): Git Bash `VITE_DATA_MODE=fastapi VITE_API_BASE_URL=https://<имя>.sslip.io npm run deploy` (кладёт и `api.json` с адресом).
+- **Frontend** — в образе (этап `node:22-slim` в `backend/Dockerfile`: lint + тесты + build), FastAPI отдаёт `/app/frontend` с корня (`FRONTEND_DIR`; `index.html` с `Cache-Control: no-cache`). Обновляется вместе с backend через `scripts/server-update.sh`. Контекст сборки — корень репозитория (`.dockerignore` в корне). Прежний способ (GitHub Pages) — только для демо: публикация с компьютера с правами push (на сервере — после `gh auth login && gh auth setup-git`, плюс PATH с Node 22): Git Bash `VITE_DATA_MODE=fastapi VITE_API_BASE_URL=https://<имя>.sslip.io npm run deploy` (кладёт и `api.json` с адресом).
 - Время: systemd-timesyncd, синхронизировано.
 
 GitHub Actions на аккаунте **заблокированы по биллингу** → workflow `.github/workflows/deploy-pages.yml` падает при каждом push (ожидаемо). Pages публикуются из ветки `gh-pages` скриптом.
@@ -587,4 +587,11 @@ GitHub Actions на аккаунте **заблокированы по билл�
 **Находки и решения:** подстановка команды `date` прямо в compose блокируется проверкой безопасности оболочки агента — версия кнопки меню через `WEBAPP_VERSION=auto` в коде бота.
 **Не сделано / открыто:** пользователю — сменить пароль sudo (передавался в чат повторно); push коммитов (с сервера нет прав на запись). Перезагрузка сервера в режиме Docker не проверялась.
 **Коммиты:** см. `git log` («Run SPORTIQ in Docker on the server»).
+
+### 2026-12-01 — Claude Opus 5.5 (Claude Code) — Mini App с сервера (без GitHub Pages)
+**Запрос пользователя:** публиковать frontend без ручных команд (вариант «отдавать с сервера»).
+**Сделано:** двухэтапный `backend/Dockerfile` (Node 22: lint, тесты, build → Python: backend + `/app/frontend`), контекст сборки — корень репозитория, корневой `.dockerignore`; FastAPI монтирует фронтенд с `/` (после `/api` и `/media`), `index.html`/`api.json` — `no-cache`; frontend в production без `VITE_API_BASE_URL` обращается к своему же адресу; `WEBAPP_URL` в `backend/.env` → адрес сервера (копия `.env.bak-before-server-frontend`, права 600, в git не входит).
+**Проверки:** образ: 18/18 тестов frontend при сборке; на копии БД — `/` 200 text/html no-cache, ассеты 200, `/api/v1/matches` 401; после переключения по HTTPS — то же, бот «Кнопка меню: https://<адрес сервера>/?v=…», polling без конфликта; pytest 154/154.
+**Не сделано / открыто:** вход из Telegram через новый адрес — проверить пользователю; push.
+**Коммиты:** см. `git log` («Serve Mini App from the server container»).
 

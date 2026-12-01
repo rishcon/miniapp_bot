@@ -1,0 +1,20 @@
+# Контекст сборки — корень репозитория (frontend + backend). Секреты, данные и тяжёлые каталоги не передаются.
+.git
+node_modules
+dist
+research
+docs
+*.har
+*.rar
+*.zip
+*.7z
+*.docx
+backend/.venv
+backend/.pytest_cache
+backend/tests
+backend/media
+backend/*.db*
+**/__pycache__
+**/.env
+**/.env.*
+!backend/.env.example

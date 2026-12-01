@@ -146,6 +146,8 @@ class Settings(BaseSettings):
     flashscore_media_per_cycle: int = 60
     # Локальное хранилище медиа (эмблемы клубов), раздаётся backend по /media/
     media_dir: str = "media"
+    # Собранный фронтенд (Docker: /app/frontend) — отдаётся с корня того же адреса, что и API. Пусто — не отдаётся.
+    frontend_dir: str = ""
 
     # --- Flashscore: импорт сохранённых HAR (исследование форматов) ---
     flashscore_enabled: bool = True

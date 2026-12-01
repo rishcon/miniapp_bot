@@ -83,10 +83,12 @@ const REQUEST_TIMEOUT_MS = 8000;
 /** Обновление матча — несколько запросов к источнику с паузами. */
 const REFRESH_TIMEOUT_MS = 40000;
 
-/** Адрес API в production берётся только из сборки, а не из настроек пользователя. */
+/** Адрес API в production берётся только из сборки, а не из настроек пользователя.
+ *  Пустой VITE_API_BASE_URL в production-сборке — тот же сервер, что отдал страницу (Docker: фронтенд и API
+ *  на одном адресе); localhost:8000 — только для локальной разработки. */
 const BUILD_API_BASE_URL: string =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
-  'http://localhost:8000';
+  (import.meta.env?.DEV ? 'http://localhost:8000' : '');
 
 /** Режим данных сборки: demo | fastapi. В production пользователь его не меняет. */
 export const BUILD_DATA_MODE: DataMode =
