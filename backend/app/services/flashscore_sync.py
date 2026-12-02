@@ -1250,11 +1250,16 @@ def apply_card_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dic
     return payload
 
 
+CONFERENCE_LEAGUES = {"fb-usa-mls"}
+
+
 def computed_standings(db: Session, match: Match, fm: FootballMatch | None, home: Team, away: Team
                        ) -> tuple[list[dict[str, Any]], str] | None:
     """Расчётная таблица по результатам; полная — показывается с пометкой «расчёт SPORTIQ», неполная — только причина."""
     from app.services.football_metrics import compute_table
 
+    if match.competition_id in CONFERENCE_LEAGUES:
+        return None  # две конференции и плей-офф — одна общая таблица неверна; показываются места команд
     season_id = fm.season_id if fm else None
     if season_id is None:
         season = db.scalar(select(Season).where(Season.competition_id == match.competition_id, Season.is_current.is_(True)))
