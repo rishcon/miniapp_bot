@@ -9,7 +9,7 @@ import {
   shiftIsoDate,
 } from '../utils/analyticsLogic';
 import { CustomExpressSheet } from './CustomExpressSheet';
-import { CARD, ExpressCard, ResultDot } from './ui/ExpressCard';
+import { CARD, CARD_DIVIDE, ExpressCard, ResultDot } from './ui/ExpressCard';
 import { LargeTitle } from './ui/LargeTitle';
 import { Segmented } from './ui/Segmented';
 
@@ -111,10 +111,11 @@ export function DaySummary({
   if (counts.live) parts.push({ key: 'live', text: `${counts.live} ${counts.live > 1 ? 'идут' : 'идёт'}` });
   if (counts.pending) parts.push({ key: 'pending', text: `${counts.pending} ${counts.pending > 1 ? 'ждут' : 'ждёт'}` });
 
+  if (parts.length === 0 && !next) return null;
   return (
-    <section aria-label="Сводка дня" className="space-y-3">
+    <section aria-label="Сводка дня" className={`${CARD} ${CARD_DIVIDE}`}>
       {parts.length > 0 && (
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-[#111111] dark:text-[#F5F5F7] tabular-nums">
+        <p className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] font-medium text-[#111111] dark:text-[#F5F5F7] tabular-nums">
           {parts.map((p) => (
             <span key={p.key} className="inline-flex items-center gap-1.5">
               <ResultDot status={p.key} size={8} />
@@ -130,7 +131,7 @@ export function DaySummary({
             triggerHaptic('light');
             onSelectMatch(next.matchId);
           }}
-          className={`${CARD} w-full text-left px-4 py-3 flex items-center justify-between gap-3 pressable`}
+          className="w-full text-left px-4 py-3 flex items-center justify-between gap-3 pressable"
         >
           <span className="min-w-0">
             <span className="block text-[13px] text-[#8E8E93]">
@@ -140,7 +141,7 @@ export function DaySummary({
               {next.participantA} — {next.participantB}
             </span>
           </span>
-          <span className="shrink-0 text-[16px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7]">
+          <span className="shrink-0 text-[15px] font-semibold tabular-nums text-[#007AFF] dark:text-[#0A84FF]">
             {formatCountdown(Date.parse(next.startTimeIso) - now.getTime())}
           </span>
         </button>
@@ -267,14 +268,32 @@ export function TodayPage({
   return (
     <div className="px-4 pt-3 pb-4 space-y-5">
       <LargeTitle
-        title={dayTitle(selectedDate, todayDate)}
+        title="Экспрессы"
         subtitle={
           <>
-            {dayLine(selectedDate)}
+            {dayTitle(selectedDate, todayDate)}
+            {dayTitle(selectedDate, todayDate) !== dayLine(selectedDate) && <span> · {dayLine(selectedDate).toLowerCase()}</span>}
             {isDemo && <span> · {DEMO_DATA_BADGE}</span>}
           </>
         }
-        actions={refreshButton}
+        actions={
+          <>
+            {canBuild && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setSheetOpen(true);
+                }}
+                aria-label="Собрать свой экспресс"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#007AFF] dark:text-[#0A84FF] pressable"
+              >
+                <IoAdd className="w-[24px] h-[24px]" aria-hidden="true" />
+              </button>
+            )}
+            {refreshButton}
+          </>
+        }
       />
 
       <div className="flex items-center gap-1.5">

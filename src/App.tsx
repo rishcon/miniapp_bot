@@ -4,8 +4,8 @@ import {
   IoSettingsOutline,
   IoTime,
   IoTimeOutline,
-  IoToday,
-  IoTodayOutline,
+  IoLayers,
+  IoLayersOutline,
   IoTrophy,
   IoTrophyOutline,
 } from 'react-icons/io5';
@@ -67,10 +67,10 @@ function toLoadError(error: unknown, fallback: string): LoadError {
 const NAV_ITEMS: Array<{
   id: AppTab;
   label: string;
-  ActiveIcon: typeof IoToday;
-  InactiveIcon: typeof IoTodayOutline;
+  ActiveIcon: typeof IoLayers;
+  InactiveIcon: typeof IoLayersOutline;
 }> = [
-  { id: 'today', label: 'Сегодня', ActiveIcon: IoToday, InactiveIcon: IoTodayOutline },
+  { id: 'today', label: 'Экспрессы', ActiveIcon: IoLayers, InactiveIcon: IoLayersOutline },
   { id: 'matches', label: 'Матчи', ActiveIcon: IoTrophy, InactiveIcon: IoTrophyOutline },
   { id: 'history', label: 'История', ActiveIcon: IoTime, InactiveIcon: IoTimeOutline },
   { id: 'settings', label: 'Настройки', ActiveIcon: IoSettings, InactiveIcon: IoSettingsOutline },

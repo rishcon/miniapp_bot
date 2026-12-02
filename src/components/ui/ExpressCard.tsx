@@ -1,5 +1,6 @@
 import { triggerHaptic } from '../../services/telegram';
 import { BookmakerIcon } from './BookmakerIcon';
+import { SportIcon } from './SportPrimitives';
 import { ExpressLeg, ExpressPrediction, LegResultStatus } from '../../types/analytics';
 import { formatTimeInTimezone, getNextScheduledCheck, isOddsQuoteStale } from '../../utils/analyticsLogic';
 
@@ -76,6 +77,11 @@ function sourceLine(legs: ExpressLeg[], timezone: string, now: Date): string {
   return `Коэффициенты обновлены в ${formatTimeInTimezone(latest.fetchedAt, timezone)}${stale ? ' · устарели' : ''}`;
 }
 
+function eventsLabel(n: number): string {
+  const word = n % 10 === 1 && n % 100 !== 11 ? 'событие' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'события' : 'событий';
+  return `${n} ${word}`;
+}
+
 export function ExpressCard({
   express,
   timezone,
@@ -101,14 +107,20 @@ export function ExpressCard({
         className="w-full text-left px-4 pt-3.5 pb-3 flex items-center justify-between gap-3 pressable"
       >
         <div className="min-w-0">
-          <h2 className="text-[17px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{express.title}</h2>
+          <h2 className="text-[18px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">
+            {express.title}
+            <span className="ml-2 text-[14px] font-medium text-[#8E8E93]">{eventsLabel(express.legs.length)}</span>
+          </h2>
           <p className={`mt-0.5 flex items-baseline gap-2 text-[15px] leading-snug ${MUTED}`}>
             <span className="self-center"><ResultDot status={result} size={8} /></span>
             <span>{[EXPRESS_LABEL[result], ...extra].join(' · ')}</span>
           </p>
         </div>
-        <span className="text-[24px] font-bold tabular-nums tracking-tight text-[#111111] dark:text-[#F5F5F7] shrink-0">
-          {express.totalOdds.toFixed(2)}
+        <span className="shrink-0 text-right">
+          <span className="block text-[26px] leading-none font-bold tabular-nums tracking-tight text-[#111111] dark:text-[#F5F5F7]">
+            {express.totalOdds.toFixed(2)}
+          </span>
+          <span className="block mt-1 text-[12px] font-medium text-[#8E8E93]">общий кэф</span>
         </span>
       </button>
 
@@ -152,8 +164,11 @@ export function LegRow({
       <ResultDot status={status} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7] truncate">
-            {leg.participantA} — {leg.participantB}
+          <span className="min-w-0 flex items-center gap-1.5">
+            <SportIcon sport={leg.sport} className="w-[14px] h-[14px] shrink-0 text-[#8E8E93]" />
+            <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7] truncate">
+              {leg.participantA} — {leg.participantB}
+            </span>
           </span>
           <span className="inline-flex items-center gap-1.5 text-[17px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7] shrink-0">
             {leg.oddsQuote?.bookmaker && <BookmakerIcon name={leg.oddsQuote.bookmaker} size={18} />}
