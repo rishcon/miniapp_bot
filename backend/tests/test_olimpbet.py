@@ -186,3 +186,18 @@ def test_refresh_uses_same_name_rules_as_loose_linking() -> None:
         assert run.status == "ok" and run.items_received == 2
         client.close()
         db.rollback()
+
+
+def test_near_equal_odds_are_not_flipped(monkeypatch) -> None:
+    from app.providers.api_sports_odds import NormalizedOdd
+    from app.services.odds import Quote
+
+    def nq(side, v):
+        return NormalizedOdd(bookmaker="Olimpbet", provider_bet_id="ol:1001", provider_label=side, market="win",
+                             period="match", side=side, line=None, value=Decimal(v), selectable=True, source_updated_at=None)
+
+    ref = [Quote(bookmaker="1xBet.kz", market="win", period="match", side=s, line=None, value=Decimal(v), selectable=True,
+                 fetched_at=datetime.now(timezone.utc), source_updated_at=None, provider_label=s, provider="flashscore")
+           for s, v in (("home", "2.10"), ("away", "1.67"))]
+    monkeypatch.setattr("app.services.odds.latest_quotes", lambda db, mid: ref)
+    assert ol.mirrored(None, "m", [nq("home", "1.86"), nq("away", "1.92")]) is False

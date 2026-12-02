@@ -229,6 +229,9 @@ def link_for(db: Session, match_id: str) -> ProviderMatchLink | None:
                                                      ProviderMatchLink.match_id == match_id))
 
 
+MIRROR_MARGIN = 0.6  # разница сумм |ln| (перевёрнутые 5.87/1.44 против 1.48/6.01 дают ~2.7)
+
+
 def mirrored(db: Session, match_id: str, odds: list[Any]) -> bool:
     """Победа хозяев у Olimpbet ближе к победе гостей у остальных контор, чем к победе хозяев (по логарифму)."""
     import math
@@ -249,7 +252,8 @@ def mirrored(db: Session, match_id: str, odds: list[Any]) -> bool:
         rh_m, ra_m = sorted(rh)[len(rh) // 2], sorted(ra)[len(ra) // 2]
         same = abs(math.log(h / rh_m)) + abs(math.log(a / ra_m))
         cross = abs(math.log(h / ra_m)) + abs(math.log(a / rh_m))
-        votes += 1 if cross < same else -1
+        # только явное зеркало: в равных матчах (1.86/1.92 против 2.10/1.67) небольшое расхождение — не ошибка сторон
+        votes += 1 if same - cross > MIRROR_MARGIN else -1
     return votes > 0
 
 
