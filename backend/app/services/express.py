@@ -5,7 +5,10 @@ market-v1 НЕ является прогнозной моделью. Он выб
 в рамках правил заказчика:
   • 1–2 экспресса в день, 2–3 события, общий коэффициент ≥ 3.00;
   • один исход на матч, матч не повторяется между экспрессами;
-  • коэффициент события — самый высокий среди предпочтительных контор (ODDS_BOOKMAKERS: 1xBet, Winline);
+  • общий коэффициент считается отдельно у каждой предпочтительной конторы (ODDS_BOOKMAKERS: 1xBet, Winline,
+    Olimpbet) — только из её собственных коэффициентов на тот же исход, рынок, период и линию; кэфы разных
+    контор не перемножаются. Контора без хотя бы одного события — комбинация у неё недоступна.
+    Экспресс оформляется у конторы с наибольшим общим кэфом (свежие котировки важнее устаревших);
   • исход котируют не менее N букмекеров; линии только с половиной (x.5),
     чтобы не было возвратов и спорных расчётов;
   • событие начинается не раньше чем через express_min_lead_hours.
@@ -17,7 +20,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -81,6 +84,18 @@ def outcome_text(market: str, period: str, side: str, line: Decimal | None, home
     return f"Индивидуальный тотал {team} {'больше' if direction == 'over' else 'меньше'} ({_fmt_line(line)}{unit})"
 
 
+ODDS_STALE_AFTER = timedelta(minutes=60)  # как ODDS_STALE_AFTER_MINUTES во frontend
+
+
+def book_key(name: str) -> str:
+    """«1xBet.kz» → «1xBet», «Winline.ru» → «Winline» — одна контора независимо от региона."""
+    return name.split(".")[0]
+
+
+def _in_range(q: Quote, settings: Settings) -> bool:
+    return settings.express_leg_min_odds <= float(q.value) <= settings.express_leg_max_odds
+
+
 def _half_line(line: Decimal | None) -> bool:
     return line is None or (abs(line) % 1) == Decimal("0.5")
 
@@ -91,6 +106,10 @@ class Candidate:
     quote: Quote  # лучшая котировка исхода среди предпочтительных контор (ODDS_BOOKMAKERS)
     view: MarketView  # рыночная картина исхода
     compare: tuple[Quote, ...] = ()  # котировки того же исхода у всех предпочтительных контор, по убыванию
+
+    def offer(self, bookmaker: str) -> Quote | None:
+        """Котировка того же исхода (рынок, период, сторона, линия) у конкретной конторы."""
+        return next((q for q in self.compare if book_key(q.bookmaker) == book_key(bookmaker)), None)
 
     @property
     def odds(self) -> Decimal:
@@ -116,9 +135,10 @@ def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Can
     best: Candidate | None = None
     for key, qs in offers.items():
         qs = sorted(qs, key=lambda x: x.value, reverse=True)
-        q = qs[0]
-        if not (settings.express_leg_min_odds <= float(q.value) <= settings.express_leg_max_odds):
+        fitting = [x for x in qs if _in_range(x, settings)]
+        if not fitting:
             continue
+        q = fitting[0]
         if not _half_line(q.line) or q.side == "draw":
             continue
         view = views.get(key)
@@ -139,9 +159,53 @@ def total_odds(legs: list[Candidate] | list[Decimal]) -> Decimal:
     return product.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int = 12) -> list[list[Candidate]]:
-    """До express_max_per_day непересекающихся комбинаций с максимальной совместной
-    рыночной вероятностью при общем коэффициенте ≥ минимума."""
+@dataclass(frozen=True)
+class BookTotal:
+    """Общий коэффициент комбинации у одной конторы — произведение только её коэффициентов."""
+    bookmaker: str
+    total: Decimal | None  # None — у конторы нет хотя бы одного события
+    quotes: tuple[Quote, ...] = ()
+    fetched_at: datetime | None = None  # самое раннее обновление среди событий
+    stale: bool = False
+    eligible: bool = False  # все кэфы в диапазоне и общий кэф не ниже минимума
+
+    @property
+    def available(self) -> bool:
+        return self.total is not None
+
+
+def combo_book_totals(combo: list[Candidate], settings: Settings, now: datetime | None = None) -> list[BookTotal]:
+    """Общий кэф комбинации отдельно у каждой предпочтительной конторы (порядок ODDS_BOOKMAKERS)."""
+    out = []
+    min_total = Decimal(str(settings.express_min_total_odds))
+    for bm in settings.odds_bookmakers:
+        qs = [c.offer(bm) for c in combo]
+        if not combo or any(q is None for q in qs):
+            out.append(BookTotal(bm, None))
+            continue
+        total = total_odds([q.value for q in qs])
+        fetched = min(_utc(q.fetched_at) for q in qs)
+        stale = now is not None and now - fetched > ODDS_STALE_AFTER
+        eligible = all(_in_range(q, settings) for q in qs) and total >= min_total
+        out.append(BookTotal(bm, total, tuple(qs), fetched, stale, eligible))
+    return out
+
+
+def best_book(totals: list[BookTotal]) -> BookTotal | None:
+    """Контора с наибольшим общим кэфом среди подходящих; свежие котировки важнее устаревших."""
+    return max((t for t in totals if t.eligible), key=lambda t: (not t.stale, t.total), default=None)
+
+
+def pin(combo: list[Candidate], book: BookTotal) -> list[Candidate]:
+    """События комбинации с котировками одной конторы."""
+    return [replace(c, quote=q) for c, q in zip(combo, book.quotes)]
+
+
+def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int = 12,
+                     now: datetime | None = None) -> list[list[Candidate]]:
+    """До express_max_per_day непересекающихся комбинаций с максимальной совместной рыночной вероятностью,
+    которые целиком есть хотя бы у одной конторы с общим кэфом ≥ минимума. События возвращаются с котировками
+    конторы, у которой общий кэф комбинации наибольший."""
     pool = sorted(candidates, key=lambda c: (c.probability, c.expected_value), reverse=True)[:top_k]
     chosen: list[list[Candidate]] = []
     used: set[str] = set()
@@ -150,18 +214,62 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
         available = [c for c in pool if c.match.id not in used]
         for size in (2, 3):
             for combo in itertools.combinations(available, size):
-                if total_odds(list(combo)) < Decimal(str(settings.express_min_total_odds)):
+                book = best_book(combo_book_totals(list(combo), settings, now))
+                if book is None:
                     continue
                 joint = math.prod(c.probability for c in combo)
                 key = (joint, -size)
                 if best is None or key > (best[0], best[1]):
-                    best = (joint, -size, list(combo))
+                    best = (joint, -size, pin(list(combo), book))
         if best is None:
             break
         legs = sorted(best[2], key=lambda c: c.match.start_time)
         chosen.append(legs)
         used.update(c.match.id for c in legs)
     return chosen
+
+
+def _leg_offers(leg: dict[str, Any]) -> dict[str, tuple[float, str | None, str]]:
+    """Коэффициенты события по конторам: book_key → (кэф, время обновления, название)."""
+    if leg.get("oddsCompare") is None:  # старые отчёты
+        q = leg.get("oddsQuote") or {}
+        return {book_key(q.get("bookmaker", "")): (leg["odds"], q.get("fetchedAt"), q.get("bookmaker", ""))}
+    fallback = (leg.get("oddsQuote") or {}).get("fetchedAt")
+    return {book_key(e["bookmaker"]): (e["odds"], e.get("fetchedAt") or fallback, e["bookmaker"])
+            for e in leg["oddsCompare"]}
+
+
+def _parse(iso: str | None) -> datetime | None:
+    return datetime.fromisoformat(iso.replace("Z", "+00:00")) if iso else None
+
+
+def bookmaker_totals(legs: list[dict[str, Any]], bookmakers: list[str], now: datetime | None = None) -> list[dict[str, Any]]:
+    """Общий кэф экспресса у каждой конторы по сохранённым событиям (отменённые не входят).
+    Контора без хотя бы одного события — available=False; stale — котировки старше ODDS_STALE_AFTER."""
+    active = [leg for leg in legs if leg.get("status") != "cancelled"]
+    offers = [_leg_offers(leg) for leg in active]
+    rows = []
+    for bm in bookmakers:
+        got = [o.get(book_key(bm)) for o in offers]
+        missing = [leg["matchId"] for leg, g in zip(active, got) if g is None]
+        if not active or missing:
+            rows.append({"bookmaker": bm, "available": False, "total": None, "missing": missing,
+                         "fetchedAt": None, "stale": False})
+            continue
+        times = [t for t in (_parse(g[1]) for g in got) if t is not None]
+        fetched = min(times) if times else None
+        rows.append({
+            "bookmaker": bm, "available": True,
+            "total": float(total_odds([Decimal(str(g[0])) for g in got])),
+            "legOdds": [g[0] for g in got], "missing": [],
+            "fetchedAt": _iso(fetched) if fetched else None,
+            "stale": bool(now and fetched and now - fetched > ODDS_STALE_AFTER),
+        })
+    return rows
+
+
+def best_total(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    return max((r for r in rows if r["available"]), key=lambda r: (not r["stale"], r["total"]), default=None)
 
 
 # --- payload ---------------------------------------------------------------
@@ -189,7 +297,8 @@ def leg_payload(c: Candidate, competition: Competition, status: str, is_changed:
         "odds": float(c.odds),
         "oddsQuote": {"bookmaker": c.quote.bookmaker, "source": source_label(c.quote.provider),
                       "fetchedAt": _iso(_utc(c.quote.fetched_at))},
-        "oddsCompare": [{"bookmaker": q.bookmaker, "odds": float(q.value)} for q in c.compare],
+        "oddsCompare": [{"bookmaker": q.bookmaker, "odds": float(q.value), "fetchedAt": _iso(_utc(q.fetched_at))}
+                        for q in c.compare],
         "calculatedProbabilityPct": None,
         "status": status,
         "isChanged": is_changed,
@@ -215,7 +324,7 @@ def _compare_text(leg: dict[str, Any]) -> str:
 def leg_reasoning(leg: dict[str, Any]) -> str:
     m = leg["market"]
     return (
-        f"Лучший коэффициент — {leg['oddsQuote']['bookmaker']}: {leg['odds']:.2f}{_compare_text(leg)}. "
+        f"Коэффициент {leg['oddsQuote']['bookmaker']}: {leg['odds']:.2f}{_compare_text(leg)}. "
         f"Исход котируют {m['bookmakers']} букмекеров; "
         f"вероятность, заложенная в их коэффициенты без маржи, — около {m['probabilityPct']}% "
         f"(разброс {m['minPct']}–{m['maxPct']}%). Это оценка рынка, а не собственный прогноз."
@@ -246,8 +355,15 @@ def express_payload(
 ) -> dict[str, Any]:
     from app.services.lifecycle import express_status  # циклический импорт
 
+    from app.config import get_settings
+
     status, is_changed = express_status(legs)
+    # события экспресса — котировки одной конторы, поэтому общий кэф — её собственное произведение
     total = float(total_odds([Decimal(str(leg["odds"])) for leg in legs]))
+    active = [leg for leg in legs if leg.get("status") != "cancelled"] or legs
+    bookmaker = book_key(active[0]["oddsQuote"]["bookmaker"]) if active else None
+    totals = bookmaker_totals(legs, get_settings().odds_bookmakers, generated_at)
+    top = best_total(totals)
     starts = sorted(leg["startTimeIso"] for leg in legs)
     recheck = min(
         datetime.fromisoformat(s.replace("Z", "+00:00")) for s in starts
@@ -260,13 +376,17 @@ def express_payload(
         "title": title,
         "date": local_date,
         "totalOdds": total,
+        "bookmaker": bookmaker,
+        "bookmakerTotals": totals,
+        "bestBookmaker": top["bookmaker"] if top else None,
         "calculatedProbabilityPct": None,
         "status": status,
         "isChanged": is_changed,
         "isDemo": False,
         "lastUpdatedIso": _iso(generated_at),
         "recheckScheduledIso": _iso(recheck),
-        "summaryNote": f"{len(legs)} события из разных матчей; общий коэффициент {total:.2f}.",
+        "summaryNote": f"{len(legs)} события из разных матчей; общий коэффициент {total:.2f}"
+                       + (f" у {bookmaker}" if bookmaker else "") + ".",
         "analyticalConclusion": " ".join(
             f"{leg['participantA']} — {leg['participantB']}: {leg['outcomeText']}. {leg_reasoning(leg)}" for leg in legs
         ) + " " + METHOD_NOTE,
@@ -386,7 +506,7 @@ def precheck_candidates(db: Session, settings: Settings, candidates: list[Candid
         return checks, rejected
     ai_left = settings.ai_precheck_max_per_build
     while True:
-        pending = [c for combo in choose_expresses(candidates, settings)[:slots] for c in combo if c.match.id not in checks]
+        pending = [c for combo in choose_expresses(candidates, settings, now=now)[:slots] for c in combo if c.match.id not in checks]
         if not pending:
             return checks, rejected
         for c in pending:
@@ -433,7 +553,7 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     ]
     candidates = [c for m in matches if (c := best_candidate(m, latest_quotes(db, m.id), settings))]
     checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client)
-    combos = choose_expresses(candidates, settings)[:slots]
+    combos = choose_expresses(candidates, settings, now=now)[:slots]
     try:
         model_preds = model_v1.predictions_for(db, [c.match for combo in combos for c in combo])
     except Exception:  # noqa: BLE001 — модель в режиме наблюдения не должна мешать сборке
@@ -457,7 +577,7 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         payload = express_payload(
             report_id, report.title, local_date, legs, now, initial_stages(legs, now, settings.recheck_minutes),
             [{"id": f"{report_id}-v1", "changedAt": _iso(now), "title": "Сформирован предварительный экспресс",
-              "reason": METHOD_NOTE, "newValue": f"Общий кэф {float(total_odds(combo)):.2f} · Предварительный"}],
+              "reason": METHOD_NOTE, "newValue": f"Общий кэф {float(total_odds(combo)):.2f} у {book_key(combo[0].quote.bookmaker)} · Предварительный"}],
         )
         if checks:
             payload["verificationStages"].insert(1, precheck_stage(legs, rejected, now))

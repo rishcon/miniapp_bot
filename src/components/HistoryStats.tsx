@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { triggerHaptic } from '../services/telegram';
+import { BookmakerIcon } from './ui/BookmakerIcon';
 import { HistoryStatus, PredictionOutcomeType, SportId } from '../types/analytics';
-import { computeHistorySummaryStats, formatDisplayDate, OUTCOME_TYPE_LABELS, SPORT_LABELS } from '../utils/analyticsLogic';
+import { BookmakerStat, computeHistorySummaryStats, formatDisplayDate, OUTCOME_TYPE_LABELS, SPORT_LABELS } from '../utils/analyticsLogic';
 
 /**
  * Статистика «Истории»: проходимость, столбцы по дням (прошло/не прошло), разбивки по видам спорта
@@ -60,7 +61,9 @@ export function HistoryStats({
   periodFrom,
   periodTo,
   footnotes,
+  books = [],
 }: {
+  books?: BookmakerStat[];
   items: StatItem[];
   kind: 'expresses' | 'events';
   periodFrom: string;
@@ -191,6 +194,31 @@ export function HistoryStats({
                 </button>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {books.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-[15px] font-semibold">По конторам</h3>
+            <span className={`text-[12px] ${MUTED}`}>итог при ставке 1 на каждый</span>
+          </div>
+          <div className="space-y-2">
+            {books.map((b) => (
+              <div key={b.bookmaker} className="flex items-baseline justify-between gap-2 text-[16px] tabular-nums">
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <BookmakerIcon name={b.bookmaker} size={18} withName className="text-[#111111] dark:text-[#F5F5F7]" />
+                  <span className={`text-[14px] ${MUTED}`}>
+                    {b.won} из {b.settled}
+                  </span>
+                </span>
+                <span className="font-semibold text-[#111111] dark:text-[#F5F5F7]">
+                  {b.profit > 0 ? '+' : b.profit < 0 ? '−' : ''}
+                  {Math.abs(b.profit).toFixed(2)}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       )}

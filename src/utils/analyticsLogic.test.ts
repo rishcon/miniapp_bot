@@ -286,3 +286,19 @@ test('getCurrentGameDay: night before 06:00 belongs to the previous day', () => 
   // 06:00 по Алматы = 01:00 UTC — уже новый игровой день
   assert.equal(getCurrentGameDay('Asia/Almaty', new Date('2026-12-01T01:00:00Z')), '2026-12-01');
 });
+
+test('computeBookmakerStats: итог отдельно по каждой конторе, без смешивания', async () => {
+  const { computeBookmakerStats } = await import('./analyticsLogic');
+  const row = (bookmaker: string, total: number | null) => ({ bookmaker, available: total != null, total });
+  const stats = computeBookmakerStats([
+    { status: 'won', bookmakerTotals: [row('1xBet', 3.06), row('Winline', 3.08), row('Olimpbet', 3.1)] },
+    { status: 'lost', bookmakerTotals: [row('1xBet', 3.2), row('Winline', 3.25), row('Olimpbet', null)] },
+    { status: 'pending', bookmakerTotals: [row('1xBet', 5)] },
+    { status: 'won' },
+  ]);
+  const by = Object.fromEntries(stats.map((s) => [s.bookmaker, s]));
+  assert.deepEqual(by['1xBet'], { bookmaker: '1xBet', settled: 2, won: 1, profit: 1.06 });
+  assert.deepEqual(by['Winline'], { bookmaker: 'Winline', settled: 2, won: 1, profit: 1.08 });
+  // у Olimpbet проигранного экспресса не было целиком — в итог не входит
+  assert.deepEqual(by['Olimpbet'], { bookmaker: 'Olimpbet', settled: 1, won: 1, profit: 2.1 });
+});

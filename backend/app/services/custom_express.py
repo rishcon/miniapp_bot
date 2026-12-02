@@ -1,6 +1,6 @@
 """«Собрать свой экспресс»: пользователь выбирает день, виды спорта, число событий, общий кэф, типы исходов
-и профиль риска; отбор — тот же market-v1 (вероятность — медиана контор без маржи, кэф — лучший среди 1xBet,
-Winline, Olimpbet). Сохраняется как обычный отчёт с ID «my-…»: повторная проверка, расчёт, «История» и
+и профиль риска; отбор — тот же market-v1 (вероятность — медиана контор без маржи; общий кэф считается отдельно
+у 1xBet, Winline и Olimpbet, экспресс оформляется у конторы с наибольшим общим кэфом). Сохраняется как обычный отчёт с ID «my-…»: повторная проверка, расчёт, «История» и
 уведомления работают так же. ИИ-проверка новостей для своего экспресса не выполняется (суточный лимит ИИ).
 """
 
@@ -10,7 +10,6 @@ import itertools
 import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
@@ -22,10 +21,14 @@ from app.services import model_v1
 from app.services.express import (
     METHOD_NOTE,
     Candidate,
+    best_book,
     best_candidate,
+    book_key,
+    combo_book_totals,
     express_payload,
     initial_stages,
     leg_payload,
+    pin,
     save_version,
     total_odds,
 )
@@ -80,16 +83,20 @@ def candidates(db: Session, settings: Settings, p: CustomParams, now: datetime) 
     return out
 
 
-def choose(cands: list[Candidate], p: CustomParams) -> list[Candidate] | None:
-    """Комбинация ровно из p.legs событий с общим кэфом ≥ минимума и наибольшей совместной вероятностью рынка."""
+def choose(cands: list[Candidate], p: CustomParams, settings: Settings,
+           now: datetime | None = None) -> list[Candidate] | None:
+    """Комбинация ровно из p.legs событий с наибольшей совместной вероятностью рынка, которая целиком есть хотя бы
+    у одной конторы с общим кэфом ≥ минимума; события — с котировками конторы с наибольшим общим кэфом."""
+    cs = _settings_for(settings, p)
     pool = sorted(cands, key=lambda c: (c.probability, c.expected_value), reverse=True)[:POOL]
     best: tuple[float, list[Candidate]] | None = None
     for combo in itertools.combinations(pool, p.legs):
-        if total_odds(list(combo)) < Decimal(str(p.min_total)):
-            continue
         joint = math.prod(c.probability for c in combo)
-        if best is None or joint > best[0]:
-            best = (joint, list(combo))
+        if best is not None and joint <= best[0]:
+            continue
+        book = best_book(combo_book_totals(list(combo), cs, now))
+        if book is not None:
+            best = (joint, pin(list(combo), book))
     return sorted(best[1], key=lambda c: c.match.start_time) if best else None
 
 
@@ -106,7 +113,7 @@ def build_custom(db: Session, settings: Settings, p: CustomParams, owner_telegra
     if len(existing) >= MAX_PER_DAY:
         raise CustomExpressError(f"На этот день уже собрано {MAX_PER_DAY} своих экспрессов — удалите лишний.")
     cands = candidates(db, settings, p, now)
-    combo = choose(cands, p)
+    combo = choose(cands, p, settings, now)
     if combo is None:
         raise CustomExpressError(
             f"Не нашлось {p.legs} подходящих событий (кандидатов: {len(cands)}). "
@@ -131,7 +138,7 @@ def build_custom(db: Session, settings: Settings, p: CustomParams, owner_telegra
     payload = express_payload(
         report_id, report.title, p.date, legs, now, initial_stages(legs, now, settings.recheck_minutes),
         [{"id": f"{report_id}-v1", "changedAt": now.isoformat(), "title": "Собран по вашим параметрам",
-          "reason": METHOD_NOTE, "newValue": f"Общий кэф {float(total_odds(combo)):.2f} · {RISK_LABEL[p.risk]}"}],
+          "reason": METHOD_NOTE, "newValue": f"Общий кэф {float(total_odds(combo)):.2f} у {book_key(combo[0].quote.bookmaker)} · {RISK_LABEL[p.risk]}"}],
     )
     payload["custom"] = {"params": params, "ownerTelegramId": owner_telegram_id,
                          "note": "Собран по вашим параметрам. ИИ-проверка новостей для своего экспресса не выполнялась."}

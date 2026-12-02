@@ -536,8 +536,8 @@ export interface ExpressLeg {
   gamePeriod: string;
   odds: number;
   oddsQuote?: OddsQuote;
-  /** Коэффициент того же исхода у предпочтительных контор (1xBet, Winline), по убыванию. */
-  oddsCompare?: Array<{ bookmaker: string; odds: number }>;
+  /** Коэффициент того же исхода у предпочтительных контор (1xBet, Winline, Olimpbet), по убыванию. */
+  oddsCompare?: Array<{ bookmaker: string; odds: number; fetchedAt?: string }>;
   modelCheck?: ModelLegCheck;
   calculatedProbabilityPct?: number | null;
   status: ReadinessStatus;
@@ -573,13 +573,32 @@ export interface CustomExpressParams {
   exclude?: string[];
 }
 
+/**
+ * Общий кэф экспресса у одной конторы — произведение только её коэффициентов на те же исходы, рынки, периоды
+ * и линии. available=false — у конторы нет хотя бы одного события (missing — их matchId).
+ */
+export interface BookmakerTotal {
+  bookmaker: string;
+  available: boolean;
+  total: number | null;
+  missing?: string[];
+  /** Самое раннее обновление котировок среди событий. */
+  fetchedAt: string | null;
+  stale?: boolean;
+}
+
 export interface ExpressPrediction {
   id: string;
   /** Свой экспресс пользователя («Мой экспресс №N»): параметры сборки. */
   custom?: { params: CustomExpressParams; note?: string } | null;
   title: string; // Экспресс №1 / Экспресс №2
   date: string; // YYYY-MM-DD
+  /** Общий кэф у конторы экспресса (bookmaker) — все события по её коэффициентам. */
   totalOdds: number;
+  bookmaker?: string | null;
+  /** Общий кэф той же комбинации у каждой из контор. */
+  bookmakerTotals?: BookmakerTotal[];
+  bestBookmaker?: string | null;
   calculatedProbabilityPct?: number | null;
   status: ReadinessStatus;
   isChanged: boolean;
@@ -629,6 +648,8 @@ export interface ExpressHistoryItem {
   title: string;
   date: string; // YYYY-MM-DD
   totalOdds: number;
+  bookmaker?: string | null;
+  bookmakerTotals?: BookmakerTotal[] | null;
   status: HistoryStatus;
   note?: string;
   legs: ExpressHistoryLeg[];

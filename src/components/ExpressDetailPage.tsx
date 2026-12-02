@@ -10,7 +10,8 @@ import {
 } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
 import { PrecheckDetails, precheckSummaryLine } from './PrecheckBlock';
-import { CARD, CARD_DIVIDE, expressResultStatus, LegRow } from './ui/ExpressCard';
+import { BookTotals } from './ui/BookTotals';
+import { CARD, CARD_DIVIDE, expressResultStatus, expressStarted, LegRow } from './ui/ExpressCard';
 import { triggerHaptic } from '../services/telegram';
 import { ExpressPrediction, UserSettings } from '../types/analytics';
 import {
@@ -162,6 +163,7 @@ export function ExpressDetailPage({
             </div>
             <OddsValue odds={express.totalOdds} size="lg" className="text-[28px] shrink-0" />
           </div>
+          <BookTotals rows={express.bookmakerTotals} now={new Date()} started={expressStarted(express, new Date())} />
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <ResultBadge status={result} wonLabel="Прошёл" lostLabel="Не прошёл" />
             {result === 'pending' || result === 'live' ? (

@@ -18,6 +18,7 @@ import {
   SportId,
 } from '../types/analytics';
 import {
+  computeBookmakerStats,
   computeHistorySummaryStats,
   filterEventHistory,
   filterExpressHistory,
@@ -29,6 +30,8 @@ import {
   SPORT_LABELS,
 } from '../utils/analyticsLogic';
 import { HistoryStats, StatItem } from './HistoryStats';
+import { BookmakerIcon } from './ui/BookmakerIcon';
+import { BookTotals } from './ui/BookTotals';
 import { BottomSheet } from './ui/BottomSheet';
 import { CARD, CARD_DIVIDE, ResultDot } from './ui/ExpressCard';
 import { LargeTitle } from './ui/LargeTitle';
@@ -213,6 +216,7 @@ export function HistoryPage({
           periodFrom={filters.dateFrom}
           periodTo={filters.dateTo}
           footnotes={footnotes}
+          books={subTab === 'expresses' ? computeBookmakerStats(filteredExpresses) : []}
         />
 
       {/* Хронологический список по дням */}
@@ -253,7 +257,8 @@ export function HistoryPage({
                           {exp.title}
                           {exp.custom && <span className="ml-1.5 text-[13px] font-normal text-[#8E8E93]">мой</span>}
                         </span>
-                        <span className="text-[17px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7]">
+                        <span className="inline-flex items-center gap-1.5 text-[17px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7]">
+                          {exp.bookmaker && <BookmakerIcon name={exp.bookmaker} size={16} />}
                           {exp.totalOdds.toFixed(2)}
                         </span>
                       </div>
@@ -333,6 +338,8 @@ export function HistoryPage({
                 Общий кэф <OddsValue odds={selectedDetail.item.totalOdds} size="md" />
               </span>
             </div>
+
+            <BookTotals rows={selectedDetail.item.bookmakerTotals} now={new Date()} started />
 
             {selectedDetail.item.note && (
               <p className="text-[13px] text-[#3A3A3C] dark:text-[#AEAEB2]">

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
@@ -126,6 +126,7 @@ def run_variant(db: Session, settings: Settings, matches: list[tuple[FootballMat
     names = names or {}
     by_day: dict[str, list[tuple[ex.Candidate, Leg]]] = defaultdict(list)
     pool: list[Leg] = []  # лучший исход каждого матча — для калибровки
+    leg_results: dict[str, dict[tuple, str]] = {}
     for fm, comp in matches:
         start = _utc(fm.start_time)
         quotes, results = _quotes(rows.get(fm.id, []), comp.sport, variant, start)
@@ -141,6 +142,7 @@ def run_variant(db: Session, settings: Settings, matches: list[tuple[FootballMat
                   results.get((q.bookmaker, q.market, q.period, q.side, q.line)))
         pool.append(leg)
         by_day[leg.day].append((cand, leg))
+        leg_results[str(fm.id)] = results
 
     expresses: list[dict[str, Any]] = []
     chosen_legs: list[Leg] = []
@@ -157,12 +159,17 @@ def run_variant(db: Session, settings: Settings, matches: list[tuple[FootballMat
             legmap = {c.match.id: lg for c, lg in cands}
             sub = SimpleNamespace(**{**settings.model_dump(), "express_max_per_day": settings.express_max_per_day - made})
             for combo in ex.choose_expresses([c for c, _ in cands], sub):  # type: ignore[arg-type]
-                legs = [legmap[c.match.id] for c in combo]
+                # котировки одной конторы — той, у которой общий кэф комбинации наибольший
+                legs = [replace(legmap[c.match.id], odds=float(c.quote.value),
+                                result=leg_results[c.match.id].get((c.quote.bookmaker, c.quote.market, c.quote.period,
+                                                                    c.quote.side, c.quote.line)))
+                        for c in combo]
                 used.update(c.match.id for c in combo)
                 made += 1
                 res, real_odds = _express_result(legs)
                 expresses.append({
                     "day": day, "build": build.strftime("%H:%M"), "result": res,
+                    "bookmaker": combo[0].quote.bookmaker,
                     "totalOdds": round(math.prod(lg.odds for lg in legs), 2), "paidOdds": round(real_odds, 2),
                     "jointProb": round(math.prod(lg.prob for lg in legs), 4),
                     "legs": [{"sport": lg.sport, "competition": lg.competition, "teams": lg.teams,

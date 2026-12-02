@@ -140,6 +140,41 @@ export function computeTotalOdds(legs: Pick<ExpressLeg, 'odds'>[]): number {
 
 export const ODDS_STALE_AFTER_MINUTES = 60;
 
+export interface BookmakerStat {
+  bookmaker: string;
+  /** Рассчитанных экспрессов, комбинация которых была у конторы целиком. */
+  settled: number;
+  won: number;
+  /** Итог при ставке 1 на каждый: выигрыш — её общий кэф − 1, проигрыш — −1. */
+  profit: number;
+}
+
+/**
+ * Итог по каждой конторе отдельно: общий кэф экспресса у конторы — только её коэффициенты (bookmakerTotals).
+ * Экспрессы, недоступные у конторы, в её итог не входят; кэфы разных контор не смешиваются.
+ */
+export function computeBookmakerStats(
+  items: Array<{ status: string; bookmakerTotals?: Array<{ bookmaker: string; available: boolean; total: number | null }> | null }>,
+): BookmakerStat[] {
+  const by = new Map<string, BookmakerStat>();
+  for (const item of items) {
+    if (item.status !== 'won' && item.status !== 'lost') continue;
+    for (const row of item.bookmakerTotals ?? []) {
+      if (!row.available || row.total == null) continue;
+      const s = by.get(row.bookmaker) ?? { bookmaker: row.bookmaker, settled: 0, won: 0, profit: 0 };
+      s.settled += 1;
+      if (item.status === 'won') {
+        s.won += 1;
+        s.profit += row.total - 1;
+      } else {
+        s.profit -= 1;
+      }
+      by.set(row.bookmaker, s);
+    }
+  }
+  return [...by.values()].map((s) => ({ ...s, profit: Math.round(s.profit * 100) / 100 }));
+}
+
 /** Котировка без источника или старше порога считается неактуальной. */
 export function isOddsQuoteStale(
   quote: OddsQuote | undefined,

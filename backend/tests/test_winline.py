@@ -117,10 +117,14 @@ def test_recheck_moves_to_better_bookmaker_instead_of_cancelling(monkeypatch) ->
     monkeypatch.setattr(lifecycle, "latest_quotes", lambda db, mid: [q("1xBet.kz", "home", "1.82"), q("Fonbet.kz", "home", "2.1")])
     s = settings(odds_bookmakers=["1xBet", "Winline"])
     out, notes = lifecycle._check_quote(None, SimpleNamespace(id="m1"), dict(leg), s, T + timedelta(minutes=1))
-    assert out.get("status") != "cancelled"
+    assert out.get("status") != "cancelled" and out["bookmakerMissing"] is True
+    assert [(e["bookmaker"], e["odds"]) for e in out["oddsCompare"]] == [("1xBet.kz", 1.82)]
+    # контора выбирается для всего экспресса: у Winline комбинация недоступна → весь экспресс у 1xBet
+    out.update(matchId="m1", status="preliminary", participantA="A", participantB="B",
+               startTimeIso=(T + timedelta(minutes=30)).isoformat())
+    notes = lifecycle.rebalance_bookmaker([out], s, T + timedelta(minutes=1))
     assert out["selection"]["bookmaker"] == "1xBet.kz" and out["odds"] == 1.82
-    assert out["oddsCompare"] == [{"bookmaker": "1xBet.kz", "odds": 1.82}]
-    assert "1xBet.kz" in notes[0]
+    assert "у 1xBet: 1.82" in notes[0] and "недоступна" in notes[0]
 
 
 def test_winline_inactive_flag_is_ignored() -> None:

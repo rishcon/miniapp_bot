@@ -1,5 +1,6 @@
 import { triggerHaptic } from '../../services/telegram';
 import { BookmakerIcon } from './BookmakerIcon';
+import { BookTotals, staleBooksNote } from './BookTotals';
 import { SportIcon } from './SportPrimitives';
 import { ExpressLeg, ExpressPrediction, LegResultStatus } from '../../types/analytics';
 import { formatTimeInTimezone, getNextScheduledCheck, isOddsQuoteStale } from '../../utils/analyticsLogic';
@@ -68,13 +69,20 @@ export function bookName(name?: string | null): string {
   return (name ?? '').replace(/\.(ru|kz|com)$/i, '');
 }
 
-/** Один раз на экспресс: когда обновлены коэффициенты (контора — у каждого события). */
-function sourceLine(legs: ExpressLeg[], timezone: string, now: Date): string {
+export function expressStarted(express: ExpressPrediction, now: Date): boolean {
+  return express.legs.some((l) => Date.parse(l.startTimeIso) <= now.getTime());
+}
+
+/** Один раз на экспресс: когда обновлены коэффициенты и у каких контор они устарели. */
+export function sourceLine(express: ExpressPrediction, timezone: string, now: Date): string {
+  const legs = express.legs;
   const quotes = legs.map((l) => l.oddsQuote).filter((q): q is NonNullable<typeof q> => Boolean(q));
   if (!quotes.length) return '';
   const latest = quotes.reduce((a, b) => (Date.parse(b.fetchedAt) > Date.parse(a.fetchedAt) ? b : a));
-  const stale = legs.some((l) => l.oddsQuote && Date.parse(l.startTimeIso) > now.getTime() && isOddsQuoteStale(l.oddsQuote, now));
-  return `Коэффициенты обновлены в ${formatTimeInTimezone(latest.fetchedAt, timezone)}${stale ? ' · устарели' : ''}`;
+  const started = expressStarted(express, now);
+  const byBook = staleBooksNote(express.bookmakerTotals, now, started);
+  const stale = !byBook && legs.some((l) => l.oddsQuote && Date.parse(l.startTimeIso) > now.getTime() && isOddsQuoteStale(l.oddsQuote, now));
+  return `Коэффициенты обновлены в ${formatTimeInTimezone(latest.fetchedAt, timezone)}${byBook ? ` · ${byBook}` : stale ? ' · устарели' : ''}`;
 }
 
 function eventsLabel(n: number): string {
@@ -124,14 +132,16 @@ export function ExpressCard({
         </span>
       </button>
 
+      <BookTotals rows={express.bookmakerTotals} now={now} started={expressStarted(express, now)} className="px-4 pb-3" />
+
       <div className={`${CARD_DIVIDE} border-y ${LINE}`}>
         {express.legs.map((leg) => (
           <LegRow key={leg.id} leg={leg} timezone={timezone} onSelectMatch={onSelectMatch} now={now} />
         ))}
       </div>
 
-      {sourceLine(express.legs, timezone, now) && (
-        <p className={`px-4 py-2.5 text-[13px] tabular-nums ${MUTED}`}>{sourceLine(express.legs, timezone, now)}</p>
+      {sourceLine(express, timezone, now) && (
+        <p className={`px-4 py-2.5 text-[13px] tabular-nums ${MUTED}`}>{sourceLine(express, timezone, now)}</p>
       )}
     </section>
   );
