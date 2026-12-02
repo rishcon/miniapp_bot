@@ -33,7 +33,7 @@ import { HistoryStats, StatItem } from './HistoryStats';
 import { BookmakerIcon } from './ui/BookmakerIcon';
 import { BookTotals } from './ui/BookTotals';
 import { BottomSheet } from './ui/BottomSheet';
-import { CARD, CARD_DIVIDE, ResultIcon, TINT, TintBar } from './ui/ExpressCard';
+import { CARD, CARD_DIVIDE, TINT } from './ui/ExpressCard';
 import { LargeTitle } from './ui/LargeTitle';
 import { Segmented } from './ui/Segmented';
 import {
@@ -248,10 +248,8 @@ export function HistoryPage({
                       triggerHaptic('light');
                       setSelectedDetail({ kind: 'express', item: exp });
                     }}
-                    className={`relative overflow-hidden w-full text-left pl-5 pr-4 py-3 flex items-center gap-3 pressable ${TINT[HISTORY_DOT[exp.status]].bg}`}
+                    className={`relative overflow-hidden w-full text-left px-4 py-3 flex items-center gap-3 pressable result-tint ${TINT[HISTORY_DOT[exp.status]].bg}`}
                   >
-                    <TintBar status={HISTORY_DOT[exp.status]} />
-                    <ResultIcon status={HISTORY_DOT[exp.status]} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
@@ -288,10 +286,8 @@ export function HistoryPage({
                       triggerHaptic('light');
                       setSelectedDetail({ kind: 'event', item });
                     }}
-                    className={`relative overflow-hidden w-full text-left pl-5 pr-4 py-3 flex items-center gap-3 pressable ${TINT[HISTORY_DOT[item.status]].bg}`}
+                    className={`relative overflow-hidden w-full text-left px-4 py-3 flex items-center gap-3 pressable result-tint ${TINT[HISTORY_DOT[item.status]].bg}`}
                   >
-                    <TintBar status={HISTORY_DOT[item.status]} />
-                    <ResultIcon status={HISTORY_DOT[item.status]} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7] truncate">
@@ -356,8 +352,7 @@ export function HistoryPage({
                   availableMatchIds.has(leg.matchId) &&
                   Boolean(onSelectMatch);
                 return (
-                  <div key={idx} className={`relative overflow-hidden pl-5 pr-3.5 py-3.5 space-y-2 ${TINT[HISTORY_DOT[leg.status]].bg}`}>
-                    <TintBar status={HISTORY_DOT[leg.status]} />
+                  <div key={idx} className={`relative overflow-hidden px-3.5 py-3.5 space-y-2 ${TINT[HISTORY_DOT[leg.status]].bg}`}>
                     <div className="flex items-center justify-between gap-2 text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <LeagueLogo

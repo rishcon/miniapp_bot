@@ -9,7 +9,7 @@ import {
   shiftIsoDate,
 } from '../utils/analyticsLogic';
 import { CustomExpressSheet } from './CustomExpressSheet';
-import { CARD, CARD_DIVIDE, ExpressCard, ResultDot } from './ui/ExpressCard';
+import { CARD, CARD_DIVIDE, ExpressCard } from './ui/ExpressCard';
 import { LargeTitle } from './ui/LargeTitle';
 import { Segmented } from './ui/Segmented';
 
@@ -117,13 +117,15 @@ export function DaySummary({
   return (
     <section aria-label="Сводка дня" className={`${CARD} ${CARD_DIVIDE}`}>
       {parts.length > 0 && (
-        <p className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] font-medium text-[#111111] dark:text-[#F5F5F7] tabular-nums">
-          {parts.map((p) => (
-            <span key={p.key} className="inline-flex items-center gap-1.5">
-              <ResultDot status={p.key} size={8} />
-              {p.text}
-            </span>
-          ))}
+        <p className="px-4 py-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[15px] tabular-nums text-[#8E8E93]">
+          {parts.map((p) => {
+            const [n, ...rest] = p.text.split(' ');
+            return (
+              <span key={p.key}>
+                <span className="text-[17px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{n}</span> {rest.join(' ')}
+              </span>
+            );
+          })}
         </p>
       )}
       {next && (

@@ -1,4 +1,3 @@
-import { IoCheckmarkCircle, IoCloseCircle, IoRemoveCircle, IoTimeOutline } from 'react-icons/io5';
 import { triggerHaptic } from '../../services/telegram';
 import { BookmakerIcon } from './BookmakerIcon';
 import { BookTotals, staleBooksNote } from './BookTotals';
@@ -54,45 +53,20 @@ const EXPRESS_LABEL: Record<LegResultStatus, string> = {
   cancelled: 'Отменён',
 };
 
-/**
- * Подсветка строки по итогу: мягкий фон и полоса слева. Цвет всегда идёт вместе со значком и текстом
- * (галочка/крестик/часы/«Идёт»), поэтому итог читается и без различения цветов.
- */
-export const TINT: Record<LegResultStatus, { bg: string; bar: string }> = {
-  pending: { bg: 'bg-[#FFCC00]/[0.13] dark:bg-[#FFD60A]/[0.11]', bar: 'bg-[#FFCC00] dark:bg-[#FFD60A]' },
-  live: { bg: 'bg-[#FF9500]/[0.14] dark:bg-[#FF9F0A]/[0.15]', bar: 'bg-[#FF9500] dark:bg-[#FF9F0A]' },
-  won: { bg: 'bg-[#34C759]/[0.15] dark:bg-[#30D158]/[0.16]', bar: 'bg-[#34C759] dark:bg-[#30D158]' },
-  lost: { bg: 'bg-[#FF3B30]/[0.12] dark:bg-[#FF453A]/[0.17]', bar: 'bg-[#FF3B30] dark:bg-[#FF453A]' },
-  refund: { bg: 'bg-[#8E8E93]/[0.12]', bar: 'bg-[#AEAEB2] dark:bg-[#636366]' },
-  cancelled: { bg: 'bg-[#8E8E93]/[0.12]', bar: 'bg-[#AEAEB2] dark:bg-[#636366]' },
+/** Подсветка блока по итогу — только мягкая заливка, без значков и полос. */
+export const TINT: Record<LegResultStatus, { bg: string }> = {
+  pending: { bg: 'bg-[#FFCC00]/[0.08] dark:bg-[#FFD60A]/[0.06]' },
+  live: { bg: 'bg-[#FF9500]/[0.16] dark:bg-[#FF9F0A]/[0.15]' },
+  won: { bg: 'bg-[#34C759]/[0.13] dark:bg-[#30D158]/[0.13]' },
+  lost: { bg: 'bg-[#FF3B30]/[0.10] dark:bg-[#FF453A]/[0.14]' },
+  refund: { bg: '' },
+  cancelled: { bg: '' },
 };
 
-/** Полоса итога у левого края строки (родитель — relative). */
-export function TintBar({ status }: { status: LegResultStatus }) {
-  return <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-[4px] ${TINT[status].bar}`} />;
-}
-
-/** Значок итога: галочка, крестик, часы, пульсирующая точка — форма различает итог без цвета. */
-export function ResultIcon({ status, size = 20 }: { status: LegResultStatus; size?: number }) {
-  const cls = 'shrink-0';
-  const style = { width: size, height: size };
-  if (status === 'won') return <IoCheckmarkCircle aria-hidden="true" className={`${cls} text-[#248A3D] dark:text-[#30D158]`} style={style} />;
-  if (status === 'lost') return <IoCloseCircle aria-hidden="true" className={`${cls} text-[#D70015] dark:text-[#FF453A]`} style={style} />;
-  if (status === 'refund' || status === 'cancelled')
-    return <IoRemoveCircle aria-hidden="true" className={`${cls} text-[#8E8E93]`} style={style} />;
-  if (status === 'live')
-    return (
-      <span aria-hidden="true" className={`${cls} inline-flex items-center justify-center`} style={style}>
-        <span className="live-dot w-2.5 h-2.5 rounded-full bg-[#FF3B30] dark:bg-[#FF453A]" />
-      </span>
-    );
-  return <IoTimeOutline aria-hidden="true" className={`${cls} text-[#A05A00] dark:text-[#FFD60A]`} style={style} />;
-}
-
-/** «Идёт · 35 мин» — сколько прошло с начала (живой минуты у источника нет). */
+/** Сколько прошло с начала: «35′», «1:12» (живой минуты у источника нет). */
 export function liveLabel(startIso: string, now: Date): string {
   const min = Math.max(0, Math.floor((now.getTime() - Date.parse(startIso)) / 60_000));
-  return min < 1 ? 'Идёт' : min < 60 ? `Идёт · ${min} мин` : `Идёт · ${Math.floor(min / 60)} ч ${min % 60} мин`;
+  return min < 60 ? `${min}′` : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 }
 
 /** Цветная точка итога: жёлтая — ждёт/идёт, зелёная — прошло, красная — нет, серая — возврат/отмена. */
@@ -148,25 +122,23 @@ export function ExpressCard({
   ].filter(Boolean);
   return (
     <section aria-label={`${express.title}: ${EXPRESS_LABEL[result]}`} className={CARD}>
-      <div className={`relative ${TINT[result].bg}`}>
-      <TintBar status={result} />
+      <div className={`relative overflow-hidden result-tint ${TINT[result].bg}`}>
       <button
         type="button"
         onClick={() => {
           triggerHaptic('light');
           onSelectExpress(express.id);
         }}
-        className="w-full text-left pl-5 pr-4 pt-3.5 pb-3 flex items-center justify-between gap-3 pressable"
+        className="w-full text-left px-4 pt-3.5 pb-3 flex items-center justify-between gap-3 pressable"
       >
         <div className="min-w-0">
           <h2 className="text-[18px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">
             {express.title}
             <span className="ml-2 text-[14px] font-medium text-[#8E8E93]">{eventsLabel(express.legs.length)}</span>
           </h2>
-          <p className="mt-1 flex items-center gap-1.5 text-[15px] leading-snug">
-            <ResultIcon status={result} size={18} />
-            <span className="font-semibold text-[#111111] dark:text-[#F5F5F7]">{EXPRESS_LABEL[result]}</span>
-            {extra.length > 0 && <span className={MUTED}>· {extra.join(' · ')}</span>}
+          <p className="mt-0.5 text-[15px] leading-snug">
+            <span className="font-medium text-[#3C3C43] dark:text-[#EBEBF5]/80">{EXPRESS_LABEL[result]}</span>
+            {extra.length > 0 && <span className={MUTED}> · {extra.join(' · ')}</span>}
           </p>
         </div>
         <span className="shrink-0 text-right">
@@ -177,8 +149,7 @@ export function ExpressCard({
         </span>
       </button>
 
-      <BookTotals rows={express.bookmakerTotals} now={now} started={expressStarted(express, now)} className="pl-5 pr-4 pb-3" />
-      {result === 'live' && <span className="live-sweep" aria-hidden="true" />}
+      <BookTotals rows={express.bookmakerTotals} now={now} started={expressStarted(express, now)} className="px-4 pb-3" />
       </div>
 
       <div className={`${CARD_DIVIDE} border-y ${LINE}`}>
@@ -211,13 +182,8 @@ export function LegRow({
 }) {
   const status = legResult(leg, now);
   const score = leg.result?.actualScore;
-  const statusText =
-    status === 'live' ? liveLabel(leg.startTimeIso, now)
-      : status === 'won' ? 'Прошло'
-      : status === 'lost' ? 'Не прошло'
-      : status === 'refund' ? 'Возврат'
-      : status === 'cancelled' ? 'Снято'
-      : null;
+  const statusText = { live: 'идёт', won: 'прошло', lost: 'не прошло', refund: 'возврат', cancelled: 'снято', pending: null }[status];
+  const right = score || (status === 'live' ? liveLabel(leg.startTimeIso, now) : formatTimeInTimezone(leg.startTimeIso, timezone));
   return (
     <button
       type="button"
@@ -226,10 +192,8 @@ export function LegRow({
         onSelectMatch(leg.matchId);
       }}
       aria-label={`${leg.participantA} — ${leg.participantB}, ${leg.outcomeText}${statusText ? `, ${statusText}` : ''}`}
-      className={`relative overflow-hidden w-full text-left pl-5 pr-4 py-3 flex items-center gap-3 pressable ${TINT[status].bg}`}
+      className={`relative overflow-hidden w-full text-left px-4 py-3 flex items-center gap-3 pressable result-tint ${TINT[status].bg} ${status === 'live' ? 'live-sheen' : ''}`}
     >
-      <TintBar status={status} />
-      <ResultIcon status={status} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
           <span className="min-w-0 flex items-center gap-1.5">
@@ -245,15 +209,10 @@ export function LegRow({
         </div>
         <div className="mt-0.5 flex items-baseline justify-between gap-3">
           <span className="text-[15px] leading-snug text-[#3C3C43] dark:text-[#EBEBF5]/75 min-w-0">{leg.outcomeText}</span>
-          <span className={`text-[15px] tabular-nums shrink-0 ${score ? 'font-semibold text-[#111111] dark:text-[#F5F5F7]' : MUTED}`}>
-            {score || formatTimeInTimezone(leg.startTimeIso, timezone)}
+          <span className={`text-[15px] tabular-nums shrink-0 ${score || status === 'live' ? 'font-semibold text-[#111111] dark:text-[#F5F5F7]' : MUTED}`}>
+            {right}
           </span>
         </div>
-        {statusText && (
-          <p className={`mt-0.5 text-[13px] font-semibold tabular-nums ${status === 'live' ? 'text-[#111111] dark:text-[#F5F5F7]' : 'text-[#3C3C43] dark:text-[#EBEBF5]/80'}`}>
-            {statusText}
-          </p>
-        )}
         {detailed && (
           <div className={`mt-1 space-y-1 text-[13px] tabular-nums ${MUTED}`}>
             <p className="truncate">{leg.tournament}</p>
@@ -276,7 +235,6 @@ export function LegRow({
           </div>
         )}
       </div>
-      {status === 'live' && <span className="live-sweep" aria-hidden="true" />}
-    </button>
+          </button>
   );
 }
