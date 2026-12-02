@@ -326,6 +326,15 @@ export default function App() {
     [selectedDate, loadExpresses],
   );
 
+  const handleRefreshOdds = useCallback(
+    async (date: string) => {
+      const res = await sportiqApi.refreshExpressOdds(date);
+      await loadExpresses(date);
+      return [res.message, ...res.notes].join(' ');
+    },
+    [loadExpresses],
+  );
+
   const handleDeleteExpress = useCallback(
     async (expressId: string) => {
       await sportiqApi.deleteExpress(expressId);
@@ -542,6 +551,7 @@ export default function App() {
                 onBuildCustom={settings.dataMode === 'demo' ? undefined : handleBuildCustom}
                 customSports={customSports}
                 onDeleteExpress={handleDeleteExpress}
+                onRefreshOdds={settings.dataMode === 'demo' ? undefined : handleRefreshOdds}
               />
             </PullToRefresh>
           ) : activeTab === 'matches' ? (

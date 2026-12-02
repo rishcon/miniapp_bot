@@ -315,6 +315,48 @@ def custom_express(body: CustomExpressRequest, user: UserDep, db: DbDep, setting
     return _with_results(db, report.id, latest.payload)
 
 
+@router.post("/expresses/refresh-odds")
+def expresses_refresh_odds(_: UserDep, db: DbDep, settings: SettingsDep, date: str) -> JsonObject:
+    """Кнопка «Обновить» на вкладке «Экспрессы»: свежие кэфы 1xBet, Winline, Olimpbet по матчам экспрессов дня,
+    которые ещё не начались, и пересчёт общего кэфа у каждой конторы."""
+    from app.models import utcnow
+    from app.services.lifecycle import refresh_express_odds
+    from app.services.match_refresh import refresh_odds
+
+    now = utcnow()
+    reports = [r for r in db.scalars(select(ExpressReport).where(ExpressReport.date == date, ExpressReport.is_demo.is_(False)))
+               if r.versions]
+    upcoming: dict[str, list[ExpressReport]] = {}
+    for r in reports:
+        for leg in r.versions[-1].payload["legs"]:
+            start = datetime.fromisoformat(leg["startTimeIso"].replace("Z", "+00:00"))
+            if leg.get("status") != "cancelled" and start > now:
+                upcoming.setdefault(leg["matchId"], []).append(r)
+    refreshed: set[str] = set()
+    for mid in upcoming:
+        match = db.get(Match, mid)
+        if match is not None and refresh_odds(db, settings, match, now)["refreshed"]:
+            refreshed.add(mid)
+    db.expire_all()
+    updated, notes = [], []
+    for r in reports:
+        if not any(mid in refreshed for mid, rs in upcoming.items() if r in rs):
+            continue
+        changed, n = refresh_express_odds(db, settings, db.get(ExpressReport, r.id), now)
+        if changed:
+            updated.append(r.id)
+        notes += [f"{r.title}: {x}" for x in n]
+    db.commit()
+    if not upcoming:
+        message = "Все матчи экспрессов уже начались — коэффициенты не обновляются."
+    elif not refreshed:
+        message = "Коэффициенты свежие (обновлялись меньше минуты назад) или источник не ответил."
+    else:
+        message = f"Обновлено матчей: {len(refreshed)} из {len(upcoming)}; изменился общий кэф: {len(updated)}."
+    return {"refreshedMatches": len(refreshed), "upcomingMatches": len(upcoming), "updated": updated,
+            "notes": notes, "message": message}
+
+
 @router.delete("/expresses/{express_id}")
 def custom_express_delete(express_id: str, _: UserDep, db: DbDep) -> JsonObject:
     from app.services.custom_express import CustomExpressError, delete_custom

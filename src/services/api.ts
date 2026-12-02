@@ -84,6 +84,8 @@ const DEFAULT_PAGE_LIMIT = 100;
 const REQUEST_TIMEOUT_MS = 8000;
 /** Обновление матча — несколько запросов к источнику с паузами. */
 const REFRESH_TIMEOUT_MS = 40000;
+/** Обновление кэфов всех матчей экспрессов дня: до ~1 с на запрос, несколько запросов на матч. */
+const ODDS_REFRESH_TIMEOUT_MS = 120000;
 
 /** Адрес API в production берётся только из сборки, а не из настроек пользователя.
  *  Пустой VITE_API_BASE_URL в production-сборке — тот же сервер, что отдал страницу (Docker: фронтенд и API
@@ -369,6 +371,16 @@ class SportiqApiService {
   }
 
   /** Удалить свой экспресс (пока ни один матч не начался). */
+  /** Свежие кэфы трёх контор по матчам экспрессов дня и пересчёт общего кэфа у каждой конторы. */
+  public async refreshExpressOdds(date: string): Promise<{ message: string; updated: string[]; notes: string[] }> {
+    if (!this.useRemoteBackend) return { message: 'В демо-режиме коэффициенты не обновляются.', updated: [], notes: [] };
+    return this.requestJson<{ message: string; updated: string[]; notes: string[] }>(
+      `/api/v1/expresses/refresh-odds?date=${encodeURIComponent(date)}`,
+      { method: 'POST' },
+      { timeoutMs: ODDS_REFRESH_TIMEOUT_MS },
+    );
+  }
+
   public async deleteExpress(expressId: string): Promise<void> {
     if (!this.useRemoteBackend) return;
     await this.requestJson<{ deleted: string }>(`/api/v1/expresses/${encodeURIComponent(expressId)}`, { method: 'DELETE' });

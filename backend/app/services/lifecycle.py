@@ -96,16 +96,12 @@ def _recheck_leg(db: Session, client: ApiSportsClient, match: Match, leg: dict[s
     return leg, " ".join(notes) or "Коэффициент без существенных изменений."
 
 
-def _check_quote(db: Session, match: Match, leg: dict[str, Any], settings: Settings, now: datetime,
-                 fresh_since: datetime | None = None) -> tuple[dict[str, Any], list[str]]:
-    """Сверяет котировки события с последним ответом источника. Обновляет кэфы того же исхода у всех
-    предпочтительных контор (oddsCompare) и кэф события у конторы экспресса. Исход снят у всех контор → отмена;
-    сдвиг у конторы экспресса > порога → «изменён». Если у конторы экспресса исход снят, а у других есть —
-    событие помечается bookmakerMissing; контору всего экспресса выбирает rebalance_bookmaker.
-    fresh_since — котировки, полученные раньше, считаются не подтверждёнными сейчас (источник их не вернул)."""
+def _offers(db: Session, match: Match, sel: dict[str, Any], settings: Settings,
+            fresh_since: datetime | None = None) -> tuple[list[Any], Any]:
+    """Котировки того же исхода (рынок, период, сторона, линия): у предпочтительных контор по убыванию
+    и у конторы экспресса."""
     from app.services.odds import is_preferred
 
-    sel = leg["selection"]
     line = Decimal(sel["line"]) if sel["line"] is not None else None
     same = [q for q in latest_quotes(db, match.id)
             if q.market == sel["market"] and q.period == sel["period"] and q.side == sel["side"] and q.line == line
@@ -113,14 +109,29 @@ def _check_quote(db: Session, match: Match, leg: dict[str, Any], settings: Setti
     offers = sorted((q for q in same if is_preferred(q.bookmaker, settings.odds_bookmakers)),
                     key=lambda q: q.value, reverse=True)
     own = next((q for q in same if book_key(q.bookmaker) == book_key(sel["bookmaker"])), None)
+    return offers, own
+
+
+def _compare_entries(quotes: list[Any]) -> list[dict[str, Any]]:
+    return [{"bookmaker": q.bookmaker, "odds": float(q.value), "fetchedAt": _iso(_utc(q.fetched_at))} for q in quotes]
+
+
+def _check_quote(db: Session, match: Match, leg: dict[str, Any], settings: Settings, now: datetime,
+                 fresh_since: datetime | None = None) -> tuple[dict[str, Any], list[str]]:
+    """Сверяет котировки события с последним ответом источника. Обновляет кэфы того же исхода у всех
+    предпочтительных контор (oddsCompare) и кэф события у конторы экспресса. Исход снят у всех контор → отмена;
+    сдвиг у конторы экспресса > порога → «изменён». Если у конторы экспресса исход снят, а у других есть —
+    событие помечается bookmakerMissing; контору всего экспресса выбирает rebalance_bookmaker.
+    fresh_since — котировки, полученные раньше, считаются не подтверждёнными сейчас (источник их не вернул)."""
+    offers, own = _offers(db, match, leg["selection"], settings, fresh_since)
+    sel = leg["selection"]
     leg["recheckedAt"] = _iso(now)
     leg.pop("bookmakerMissing", None)
     if not offers and own is None:
         leg["status"], leg["isChanged"] = "cancelled", True
         leg["changeReason"] = "Котировка снята букмекером к моменту проверки"
         return leg, [leg["changeReason"]]
-    leg["oddsCompare"] = [{"bookmaker": q.bookmaker, "odds": float(q.value), "fetchedAt": _iso(_utc(q.fetched_at))}
-                          for q in offers or [own]]
+    leg["oddsCompare"] = _compare_entries(offers or [own])
     if own is None:
         leg["bookmakerMissing"] = True
         return leg, [f"У {book_key(sel['bookmaker'])} исход снят с линии"]
@@ -135,7 +146,7 @@ def _check_quote(db: Session, match: Match, leg: dict[str, Any], settings: Setti
     return leg, notes
 
 
-def rebalance_bookmaker(legs: list[dict[str, Any]], settings: Settings, now: datetime) -> list[str]:
+def rebalance_bookmaker(legs: list[dict[str, Any]], settings: Settings, now: datetime, cancel: bool = True) -> list[str]:
     """Контора всего экспресса после проверки: общий кэф у каждой конторы — только из её коэффициентов.
     Пока ни один матч не начался, экспресс переходит к конторе с наибольшим общим кэфом (или к той, у которой
     есть все события, если у текущей что-то снято). Если ни у одной конторы нет всей комбинации — события, снятые
@@ -166,6 +177,8 @@ def rebalance_bookmaker(legs: list[dict[str, Any]], settings: Settings, now: dat
         return [f"Наибольший общий кэф теперь у {top['bookmaker']}: {top['total']:.2f} (у {current} — {was})."]
     if cur is not None:
         return []
+    if not cancel:  # ручное обновление не отменяет события: решение — за повторной проверкой
+        return [f"У {current} снят исход; ни у одной конторы нет всей комбинации."]
     notes = []
     for leg in active:
         if current not in _leg_offers(leg):
@@ -316,6 +329,61 @@ def _total_odds_warning(legs: list[dict[str, Any]], settings: Settings) -> list[
     if total < Decimal(str(settings.express_min_total_odds)):
         return [f"После проверки общий коэффициент {total:.2f} ниже {settings.express_min_total_odds:.2f}."]
     return []
+
+
+def refresh_express_odds(db: Session, settings: Settings, report: ExpressReport, now: datetime) -> tuple[bool, list[str]]:
+    """Ручное обновление на вкладке «Экспрессы»: свежие кэфы трёх контор по событиям, которые ещё не начались,
+    общий кэф у каждой конторы и переход всего экспресса к конторе с наибольшим (пока ни один матч не начался).
+    Не отменяет события и не заменяет повторную проверку. Новая версия — только если кэфы или их время изменились."""
+    latest = report.versions[-1]
+    payload = copy.deepcopy(latest.payload)
+    legs = payload["legs"]
+    before = [(leg["odds"], (leg.get("oddsQuote") or {}).get("bookmaker"),
+               sorted((e["bookmaker"], e["odds"]) for e in leg.get("oddsCompare") or [])) for leg in legs]
+    touched = False
+    for leg in legs:
+        if leg["status"] == "cancelled" or _start(leg) <= now or "selection" not in leg:
+            continue
+        match = db.get(Match, leg["matchId"])
+        if match is None:
+            continue
+        offers, own = _offers(db, match, leg["selection"], settings)
+        if not offers and own is None:
+            continue
+        leg["oddsCompare"] = _compare_entries(offers or [own])
+        touched = True
+        if own is None:
+            leg["bookmakerMissing"] = True
+            continue
+        leg.pop("bookmakerMissing", None)
+        leg["odds"] = float(own.value)
+        leg["oddsQuote"] = {**leg["oddsQuote"], "fetchedAt": _iso(_utc(own.fetched_at))}
+    if not touched:
+        return False, []
+    notes = rebalance_bookmaker(legs, settings, now, cancel=False)
+    after = [(leg["odds"], (leg.get("oddsQuote") or {}).get("bookmaker"),
+              sorted((e["bookmaker"], e["odds"]) for e in leg.get("oddsCompare") or [])) for leg in legs]
+    history = payload["changeHistory"]
+    if after != before:
+        history = history + [{
+            "id": f"{report.id}-v{latest.version + 1}", "changedAt": _iso(now), "title": "Обновление коэффициентов",
+            "reason": " ".join(notes) or "Коэффициенты обновлены вручную.",
+            "previousValue": f"Общий кэф {float(latest.total_odds):.2f}",
+            "newValue": f"Общий кэф {float(total_odds([Decimal(str(l['odds'])) for l in legs if l['status'] != 'cancelled'])):.2f}",
+        }]
+    new_payload = express_payload(report.id, report.title, report.date, legs, now, payload["verificationStages"], history,
+                                  extra_limitations=_total_odds_warning(legs, settings))
+    for key in ("rejectedCandidates", "custom", "aiExplanation"):
+        if key in payload and key not in new_payload:
+            new_payload[key] = payload[key]
+    save_version(db, report, new_payload, now, "Обновление коэффициентов" if after != before else None)
+    for leg, was in zip(legs, before):
+        if (leg["odds"], (leg.get("oddsQuote") or {}).get("bookmaker")) != was[:2] and (m := db.get(Match, leg["matchId"])):
+            pred = dict(m.payload.get("prediction") or {})
+            if pred.get("outcomeText") == leg["outcomeText"]:
+                pred.update(odds=leg["odds"], bookmaker=leg["oddsQuote"]["bookmaker"])
+                m.payload = {**m.payload, "prediction": pred}
+    return after != before, notes
 
 
 # --- расчёт результата ---------------------------------------------------------

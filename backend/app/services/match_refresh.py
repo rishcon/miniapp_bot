@@ -105,3 +105,26 @@ def _refresh_api_sports(db: Session, settings: Settings, match: Match, auto: boo
     db.commit()
     return _result(True, "Коэффициенты обновлены.", source="API-Sports", parts=["odds"],
                    requests=run.requests_made, updatedAt=_iso(now))
+
+
+def refresh_odds(db: Session, settings: Settings, match: Match, now: datetime | None = None) -> dict[str, Any]:
+    """Только коэффициенты матча (1xBet, Winline, Olimpbet) — для кнопки «Обновить» на вкладке «Экспрессы».
+    Не чаще раза в минуту на матч: в пределах минуты котировки считаются свежими."""
+    from app.services import flashscore_sync as fs
+    from app.services.flashscore_network import fetch_match_parts
+
+    now = now or utcnow()
+    if match.is_demo:
+        return _result(False, "Демонстрационные данные не обновляются.")
+    if not (settings.flashscore_for(match.sport) and settings.flashscore_network_allowed):
+        return _refresh_api_sports(db, settings, match, False, now)
+    fm = fs.linked_fm(db, match)
+    if fm is None:
+        return _result(False, "Для этого матча обновлять нечего.")
+    last = _last_run(db, ("flashscore_net_odds_manual",), match.id)
+    if last is not None and now - _utc(last.started_at) < MANUAL_COOLDOWN:
+        return _result(False, "Коэффициенты обновлялись меньше минуты назад.", updatedAt=_iso(last.started_at))
+    run = fetch_match_parts(db, settings, fm, ("odds",), kind="odds_manual", interval_sec=MANUAL_INTERVAL_SEC, now=now)
+    if run.status != "ok":
+        return _result(False, "Не удалось обновить — попробуйте позже.")
+    return _result(True, "Коэффициенты обновлены.", requests=run.requests_made, updatedAt=_iso(now))

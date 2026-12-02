@@ -29,6 +29,8 @@ interface TodayPageProps {
   /** «Собрать свой экспресс»: ошибка — исключение с понятным текстом. */
   onBuildCustom?: (params: CustomExpressParams) => Promise<void>;
   onDeleteExpress?: (expressId: string) => Promise<void>;
+  /** «Обновить»: свежие кэфы трёх контор по матчам экспрессов дня и пересчёт общего кэфа; возвращает итог. */
+  onRefreshOdds?: (date: string) => Promise<string>;
   /** Виды спорта с предстоящими матчами (для своего экспресса). */
   customSports?: UserSettings['selectedSports'];
 }
@@ -185,8 +187,16 @@ export function TodayPage({
   expressesError = null,
   onBuildCustom,
   onDeleteExpress,
+  onRefreshOdds,
   customSports,
 }: TodayPageProps) {
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!refreshNote) return;
+    const id = window.setTimeout(() => setRefreshNote(null), 8000);
+    return () => window.clearTimeout(id);
+  }, [refreshNote]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -251,17 +261,32 @@ export function TodayPage({
     </button>
   );
 
+  const canRefreshOdds = Boolean(onRefreshOdds) && dayExpresses.length > 0 && selectedDate >= todayDate;
+  const refresh = async () => {
+    if (refreshing) return;
+    triggerHaptic('light');
+    if (!canRefreshOdds || !onRefreshOdds) return onRefresh();
+    setRefreshing(true);
+    setRefreshNote(null);
+    try {
+      setRefreshNote(await onRefreshOdds(selectedDate));
+      triggerHaptic('success');
+    } catch (e) {
+      setRefreshNote(e instanceof Error ? e.message : 'Не удалось обновить коэффициенты.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const refreshButton = (
     <button
       type="button"
-      onClick={() => {
-        triggerHaptic('light');
-        onRefresh();
-      }}
-      aria-label="Обновить данные"
-      className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#007AFF] dark:text-[#0A84FF] pressable"
+      onClick={() => void refresh()}
+      disabled={refreshing}
+      aria-label={canRefreshOdds ? 'Обновить коэффициенты' : 'Обновить данные'}
+      aria-busy={refreshing}
+      className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#007AFF] dark:text-[#0A84FF] pressable disabled:opacity-60"
     >
-      <IoRefresh className="w-[19px] h-[19px]" aria-hidden="true" />
+      <IoRefresh className={`w-[19px] h-[19px] ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
     </button>
   );
 
@@ -321,6 +346,12 @@ export function TodayPage({
           <IoChevronForward className="w-[18px] h-[18px]" aria-hidden="true" />
         </button>
       </div>
+
+      {(refreshing || refreshNote) && (
+        <p role="status" aria-live="polite" className="-mt-2 px-1 text-[13px] text-[#8E8E93]">
+          {refreshing ? 'Обновляю коэффициенты 1xBet, Winline и Olimpbet…' : refreshNote}
+        </p>
+      )}
 
       <div key={selectedDate} className="tab-enter space-y-4">
         {isLoadingExpresses ? (

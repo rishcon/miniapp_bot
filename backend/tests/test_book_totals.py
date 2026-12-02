@@ -198,3 +198,48 @@ def test_precheck_veto_removes_match_even_when_bookmaker_differs(monkeypatch) ->
     monkeypatch.setattr(pick_check, "leg_precheck", lambda row: {"verdict": row.verdict})
     checks, rejected = express.precheck_candidates(None, cfg(ai_precheck_enabled=True), pool, 1, T)  # type: ignore[arg-type]
     assert [r["matchId"] for r in rejected] == ["m1"] and "m1" not in {c.match.id for c in pool}
+
+
+def _report(legs: list[dict]) -> SimpleNamespace:
+    payload = {"legs": legs, "verificationStages": [], "changeHistory": [], "totalOdds": 3.24}
+    return SimpleNamespace(id="exp-x", title="Экспресс №1", date="2026-12-02",
+                           versions=[SimpleNamespace(version=1, total_odds=Decimal("3.24"), payload=payload)])
+
+
+def _full(leg: dict) -> dict:
+    leg.update(outcomeText="П1", sport="football", market={"bookmakers": 3, "probabilityPct": 55.0, "minPct": 54.0, "maxPct": 56.0})
+    return leg
+
+
+def _quote_for(book: str, value: str) -> Quote:
+    return q(book, value, T)
+
+
+def test_manual_refresh_recalculates_and_switches_whole_express(monkeypatch) -> None:
+    legs = [_full(_rleg("m1", ("1xBet.kz", 1.80), {"1xBet.kz": 1.80}, 2)), _full(_rleg("m2", ("1xBet.kz", 1.80), {"1xBet.kz": 1.80}, 3))]
+    fresh = {"m1": [_quote_for("1xBet", "1.82"), _quote_for("Winline", "1.90"), _quote_for("Olimpbet", "1.70")],
+             "m2": [_quote_for("1xBet", "1.78"), _quote_for("Winline", "1.85")]}
+    monkeypatch.setattr(lifecycle, "latest_quotes", lambda db, mid: fresh[mid])
+    saved = []
+    monkeypatch.setattr(lifecycle, "save_version", lambda db, r, payload, now, reason: saved.append(payload))
+    db = SimpleNamespace(get=lambda model, mid: SimpleNamespace(id=mid, payload={"prediction": {}}))
+    changed, notes = lifecycle.refresh_express_odds(db, cfg(), _report(legs), T)  # type: ignore[arg-type]
+    p = saved[-1]
+    assert changed and p["bookmaker"] == "Winline" and p["totalOdds"] == 3.52  # 1.90 × 1.85
+    rows = {r["bookmaker"]: r for r in p["bookmakerTotals"]}
+    assert rows["1xBet"]["total"] == 3.24 and rows["Olimpbet"]["available"] is False  # 1.82 × 1.78 = 3.2396
+    assert p["changeHistory"][-1]["title"] == "Обновление коэффициентов"
+    assert all("recheckedAt" not in leg for leg in p["legs"])  # ручное обновление — не повторная проверка
+
+
+def test_manual_refresh_never_cancels(monkeypatch) -> None:
+    legs = [_full(_rleg("m1", ("1xBet.kz", 1.80), {"1xBet.kz": 1.80}, 2)), _full(_rleg("m2", ("1xBet.kz", 1.80), {"1xBet.kz": 1.80}, 3))]
+    fresh = {"m1": [_quote_for("1xBet", "1.80")], "m2": [_quote_for("Winline", "1.85")]}  # у 1xBet снят m2
+    monkeypatch.setattr(lifecycle, "latest_quotes", lambda db, mid: fresh[mid])
+    saved = []
+    monkeypatch.setattr(lifecycle, "save_version", lambda db, r, payload, now, reason: saved.append(payload))
+    db = SimpleNamespace(get=lambda model, mid: SimpleNamespace(id=mid, payload={}))
+    _, notes = lifecycle.refresh_express_odds(db, cfg(), _report(legs), T)  # type: ignore[arg-type]
+    assert all(leg["status"] == "preliminary" for leg in saved[-1]["legs"])
+    assert "ни у одной конторы нет всей комбинации" in notes[0]
+    assert all(not r["available"] for r in saved[-1]["bookmakerTotals"])
