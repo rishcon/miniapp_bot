@@ -182,3 +182,19 @@ def test_recheck_cancels_instead_of_mixing_when_nobody_has_whole_combination() -
     notes = lifecycle.rebalance_bookmaker(legs, cfg(), T)
     assert legs[0]["status"] == "preliminary" and legs[1]["status"] == "cancelled"
     assert "ни у одной конторы нет всей комбинации" in notes[0]
+
+
+def test_precheck_veto_removes_match_even_when_bookmaker_differs(monkeypatch) -> None:
+    """Событие в комбинации несёт котировку выбранной конторы, а в пуле — лучшую по событию: снятие — по матчу."""
+    from app.services import express, pick_check
+
+    pool = [cand("m1", {"1xBet": "2.00", "Winline": "1.80"}, prob=0.7),
+            cand("m2", {"1xBet": "1.60", "Winline": "1.90"}, prob=0.65),
+            cand("m3", {"1xBet": "1.70", "Winline": "1.85"}, prob=0.6)]
+    for c in pool:
+        c.match.payload = {"participantA": "A" + c.match.id, "participantB": "B" + c.match.id}
+    monkeypatch.setattr(pick_check, "check_candidate", lambda db, s, m, q, label, **kw: SimpleNamespace(
+        verdict="veto" if m.id == "m1" else "keep", input_tokens=0, reasons=["травма"]))
+    monkeypatch.setattr(pick_check, "leg_precheck", lambda row: {"verdict": row.verdict})
+    checks, rejected = express.precheck_candidates(None, cfg(ai_precheck_enabled=True), pool, 1, T)  # type: ignore[arg-type]
+    assert [r["matchId"] for r in rejected] == ["m1"] and "m1" not in {c.match.id for c in pool}

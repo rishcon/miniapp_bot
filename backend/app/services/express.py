@@ -519,7 +519,8 @@ def precheck_candidates(db: Session, settings: Settings, candidates: list[Candid
                 ai_left -= 1
             checks[c.match.id] = row
             if row.verdict == "veto":
-                candidates.remove(c)
+                # из пула убирается матч (у события в комбинации — котировка выбранной конторы)
+                candidates[:] = [x for x in candidates if x.match.id != c.match.id]
                 rejected.append({"matchId": c.match.id, "participantA": p["participantA"], "participantB": p["participantB"],
                                  "outcomeText": outcome, "odds": float(c.odds), "reasons": row.reasons,
                                  "precheck": leg_precheck(row)})
