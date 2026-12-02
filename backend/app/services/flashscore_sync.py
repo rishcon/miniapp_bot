@@ -64,6 +64,7 @@ CATEGORY_ORDER = [
     "player_stats_meta", "player_stats_values", "summary",
     "team_stats", "h2h", "odds", "odds_bookmaker", "momentum", "commentary",
 ]
+LIST_CATEGORIES = {"seasons", "results", "results_recent", "fixtures", "fixtures_recent", "standings", "h2h"}
 IGNORED = {"service", "hashes", "streaming", "highlights", "translations", "detail_config", "odds_menu",
            "momentum_meta", "league_winner_odds", "news_layout", "unknown"}
 
@@ -989,7 +990,13 @@ def import_documents(db: Session, docs: list[Document], *, source_file: str | No
                 again = db.get(SourceDocument, stored.id)
                 if again is not None:
                     again.status, again.error = "error", str(exc)[:500]
-    links = link_fixtures(db, ctx.touched_matches if ctx.touched_matches else None)
+    if ctx.touched_matches:
+        links = link_fixtures(db, ctx.touched_matches)
+    elif any(d.category in LIST_CATEGORIES for d in docs):
+        links = link_fixtures(db, None)  # списки матчей: досвязать и ранее загруженные (появились новые карточки)
+    else:
+        # только подробности матча (коэффициенты, составы…) — новых матчей нет; полный обход архива занимал ~25 с
+        links = {"linked": 0, "probable": 0, "already": 0}
     report = {"documents": len(docs), "processed": processed, "unchanged": unchanged, "ignored": skipped,
               "counts": ctx.counts, "links": links, "errors": ctx.errors}
     if dry_run:
