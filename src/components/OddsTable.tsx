@@ -1,12 +1,9 @@
 import { BookmakerIcon } from './ui/BookmakerIcon';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { sportiqApi } from '../services/api';
 import type { MatchItem, OddsTable as OddsTableData, OddsTableMarket, OddsTableRow } from '../types/analytics';
 
 const MUTED = 'text-[#6E6E73] dark:text-[#8E8E93]';
-const DIVIDE = 'divide-[#E5E5EA] dark:divide-[#2C2C2E]';
-/** Линий тотала/форы вокруг основной, которые видны без раскрытия. */
-const MAIN_LINES_AROUND = 1;
 
 /** Таблица текущих коэффициентов матча: загружается при открытии вкладки и после «Обновить». */
 export function useOddsTable(match: MatchItem, active: boolean, reloadKey = 0) {
@@ -47,8 +44,11 @@ function mainLine(market: OddsTableMarket, bookmakers: string[]): number | null 
     byLine.set(key, [...(byLine.get(key) ?? []), r]);
   }
   let best: { line: number; diff: number } | null = null;
+  // линии с половиной (2.5, −1.5) привычнее и без возврата — если есть, выбираем среди них
+  const hasHalf = [...byLine.entries()].some(([l, rows]) => rows.length >= 2 && Math.abs(l % 1) === 0.5);
   for (const [line, rows] of byLine) {
     if (rows.length < 2) continue;
+    if (hasHalf && Math.abs(line % 1) !== 0.5) continue;
     const book = bookmakers.find((b) => rows.every((r) => r.quotes[b] !== undefined));
     if (!book) continue;
     const diff = Math.abs(rows[0].quotes[book] - rows[1].quotes[book]);
@@ -57,75 +57,32 @@ function mainLine(market: OddsTableMarket, bookmakers: string[]): number | null 
   return best?.line ?? null;
 }
 
-function MarketBlock({ market, bookmakers }: { market: OddsTableMarket; bookmakers: string[] }) {
-  const [expanded, setExpanded] = useState(false);
-  const books = bookmakers.filter((b) => market.rows.some((r) => r.quotes[b] !== undefined));
+const KIND_ORDER = ['win', 'total', 'handicap'] as const;
+const KIND_TITLE: Record<string, string> = { win: 'Исход', total: 'Тотал', handicap: 'Фора' };
+/** У баскетбола, волейбола и тенниса основной рынок — «матч» (с овертаймом / по очкам / по геймам). */
+const MATCH_FIRST = new Set(['basketball', 'volleyball', 'tennis']);
 
-  const visibleRows = useMemo(() => {
-    if (expanded || market.market === 'win') return market.rows;
-    const main = mainLine(market, books);
-    if (main === null) return market.rows.slice(0, 6);
-    const lines = [...new Set(market.rows.map((r) => (market.market === 'handicap' && r.side === 'away' ? -(r.line ?? 0) : r.line ?? 0)))]
-      .sort((a, b) => a - b);
-    const idx = lines.indexOf(main);
-    const keep = new Set(lines.slice(Math.max(0, idx - MAIN_LINES_AROUND), idx + MAIN_LINES_AROUND + 1));
-    return market.rows.filter((r) => keep.has(market.market === 'handicap' && r.side === 'away' ? -(r.line ?? 0) : r.line ?? 0));
-  }, [expanded, market, books]);
+function lineKey(market: OddsTableMarket, r: OddsTableRow): number {
+  return market.market === 'handicap' && r.side === 'away' ? -(r.line ?? 0) : r.line ?? 0;
+}
 
-  const hidden = market.rows.length - visibleRows.length;
-
-  return (
-    <div className="space-y-1">
-      <h3 className="text-[12.5px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{market.title}</h3>
-      <div className="overflow-x-auto">
-        <table className="w-full text-[12.5px] tabular-nums">
-          <thead>
-            <tr className={MUTED}>
-              <th className="text-left font-normal py-1 pr-2">Исход</th>
-              {books.map((b) => (
-                <th key={b} className="text-right font-normal py-1 pl-2 whitespace-nowrap">
-                  <BookmakerIcon name={b} size={16} withName />
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className={`divide-y ${DIVIDE}`}>
-            {visibleRows.map((r) => {
-              const values = books.map((b) => r.quotes[b]).filter((v): v is number => v !== undefined);
-              const top = values.length > 1 ? Math.max(...values) : null;
-              return (
-                <tr key={`${r.side}:${r.line}`}>
-                  <td className="py-1.5 pr-2 text-[#111111] dark:text-[#F5F5F7]">{r.label}</td>
-                  {books.map((b) => {
-                    const v = r.quotes[b];
-                    return (
-                      <td
-                        key={b}
-                        className={`py-1.5 pl-2 text-right ${
-                          v !== undefined && v === top ? 'font-semibold text-[#111111] dark:text-[#F5F5F7]' : 'text-[#3A3A3C] dark:text-[#AEAEB2]'
-                        }`}
-                      >
-                        {v !== undefined ? v.toFixed(2) : '—'}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {(hidden > 0 || expanded) && market.market !== 'win' && (
-        <button
-          type="button"
-          onClick={() => setExpanded((x) => !x)}
-          className="text-[12.5px] text-[#007AFF] dark:text-[#0A84FF]"
-        >
-          {expanded ? 'Свернуть' : `Все линии (${market.rows.length})`}
-        </button>
-      )}
-    </div>
-  );
+/** Основной рынок каждого вида (исход, тотал, фора) и у тотала/форы — только основная линия. */
+function mainSections(table: OddsTableData, sport: string): Array<{ title: string; rows: OddsTableRow[] }> {
+  const out: Array<{ title: string; rows: OddsTableRow[] }> = [];
+  for (const kind of KIND_ORDER) {
+    const candidates = table.markets.filter((m) => m.market === kind);
+    if (!candidates.length) continue;
+    const market =
+      candidates.find((m) => (MATCH_FIRST.has(sport) ? m.period !== 'regular_time' : m.period === 'regular_time')) ?? candidates[0];
+    let rows = market.rows;
+    if (kind !== 'win') {
+      const main = mainLine(market, table.bookmakers);
+      if (main === null) continue;
+      rows = market.rows.filter((r) => lineKey(market, r) === main);
+    }
+    if (rows.length) out.push({ title: KIND_TITLE[kind], rows });
+  }
+  return out;
 }
 
 export function OddsTableView({
@@ -133,26 +90,78 @@ export function OddsTableView({
   loading,
   error,
   formatTime,
+  sport,
 }: {
   table: OddsTableData | null;
   loading: boolean;
   error: string | null;
   formatTime: (iso: string) => string;
+  sport: string;
 }) {
-  if (loading && !table) return <p className={`text-[13px] ${MUTED}`}>Загружаю коэффициенты…</p>;
-  if (error) return <p className={`text-[13px] ${MUTED}`}>{error}</p>;
+  if (loading && !table) return <p className={`text-[15px] ${MUTED}`}>Загружаю коэффициенты…</p>;
+  if (error) return <p className={`text-[15px] ${MUTED}`}>{error}</p>;
   if (!table || !table.available) {
-    return <p className={`text-[13.5px] ${MUTED}`}>{table?.note ?? 'Коэффициенты по матчу ещё не получены.'}</p>;
+    return <p className={`text-[15px] ${MUTED}`}>Коэффициенты по матчу ещё не получены.</p>;
   }
+  const sections = mainSections(table, sport);
+  const books = table.bookmakers.filter((b) => sections.some((s) => s.rows.some((r) => r.quotes[b] !== undefined)));
+  if (!sections.length) return <p className={`text-[15px] ${MUTED}`}>Коэффициенты по матчу ещё не получены.</p>;
   return (
-    <div className="space-y-4">
-      <p className={`text-[11.5px] ${MUTED}`}>
-        {table.source} · получено {table.fetchedAt ? formatTime(table.fetchedAt) : '—'}. Жирным — лучший коэффициент
-        исхода. Значения — на момент последнего запроса SPORTIQ, не в реальном времени.
+    <div className="space-y-2">
+      <div className="rounded-[16px] bg-[#F2F2F7] dark:bg-[#1C1C1E] overflow-hidden">
+        <table className="w-full tabular-nums">
+          <thead>
+            <tr>
+              <th className="text-left px-4 pt-3 pb-2" />
+              {books.map((b) => (
+                <th key={b} className="w-[64px] pt-3 pb-2 pr-4 last:pr-4">
+                  <span className="flex justify-end">
+                    <BookmakerIcon name={b} size={22} />
+                  </span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {sections.map((s) => (
+            <tbody key={s.title} className="border-t border-black/[0.07] dark:border-white/[0.08]">
+              <tr>
+                <td colSpan={books.length + 1} className="px-4 pt-2.5 pb-0.5 text-[13px] font-semibold text-[#8E8E93]">
+                  {s.title}
+                </td>
+              </tr>
+              {s.rows.map((r) => {
+                const values = books.map((b) => r.quotes[b]).filter((v): v is number => v !== undefined);
+                const top = values.length > 1 ? Math.max(...values) : null;
+                return (
+                  <tr key={`${r.side}:${r.line}`}>
+                    <td className="px-4 py-2 text-[15px] text-[#111111] dark:text-[#F5F5F7] leading-snug">{r.label}</td>
+                    {books.map((b) => {
+                      const v = r.quotes[b];
+                      const best = v !== undefined && v === top;
+                      return (
+                        <td key={b} className="py-2 pr-4 text-right">
+                          <span
+                            className={`inline-block min-w-[48px] px-1.5 py-0.5 rounded-[8px] text-[16px] ${
+                              best
+                                ? 'font-bold text-[#111111] dark:text-[#F5F5F7] bg-white dark:bg-[#3A3A3C]'
+                                : 'text-[#6E6E73] dark:text-[#AEAEB2]'
+                            }`}
+                          >
+                            {v !== undefined ? v.toFixed(2) : '—'}
+                          </span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      <p className={`px-1 text-[13px] ${MUTED}`}>
+        Обновлено {table.fetchedAt ? formatTime(table.fetchedAt) : '—'} · выделен лучший коэффициент
       </p>
-      {table.markets.map((m) => (
-        <MarketBlock key={m.id} market={m} bookmakers={table.bookmakers} />
-      ))}
     </div>
   );
 }

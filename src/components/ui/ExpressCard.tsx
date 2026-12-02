@@ -71,7 +71,7 @@ export function bookName(name?: string | null): string {
 /** Один раз на экспресс: когда обновлены коэффициенты (контора — у каждого события). */
 function sourceLine(legs: ExpressLeg[], timezone: string, now: Date): string {
   const quotes = legs.map((l) => l.oddsQuote).filter((q): q is NonNullable<typeof q> => Boolean(q));
-  if (!quotes.length) return 'Источник коэффициентов не указан';
+  if (!quotes.length) return '';
   const latest = quotes.reduce((a, b) => (Date.parse(b.fetchedAt) > Date.parse(a.fetchedAt) ? b : a));
   const stale = legs.some((l) => l.oddsQuote && Date.parse(l.startTimeIso) > now.getTime() && isOddsQuoteStale(l.oddsQuote, now));
   return `Коэффициенты обновлены в ${formatTimeInTimezone(latest.fetchedAt, timezone)}${stale ? ' · устарели' : ''}`;
@@ -130,7 +130,9 @@ export function ExpressCard({
         ))}
       </div>
 
-      <p className={`px-4 py-2.5 text-[13px] tabular-nums ${MUTED}`}>{sourceLine(express.legs, timezone, now)}</p>
+      {sourceLine(express.legs, timezone, now) && (
+        <p className={`px-4 py-2.5 text-[13px] tabular-nums ${MUTED}`}>{sourceLine(express.legs, timezone, now)}</p>
+      )}
     </section>
   );
 }

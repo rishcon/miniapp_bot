@@ -154,7 +154,7 @@ export function FootballTeamStats({ details }: { details: FootballDetails }) {
   }, [rows]);
   if (periods.length === 0) return null;
   return (
-    <Section title="Подробная статистика" subtitle={details.source}>
+    <Section title="Подробная статистика">
       <div className="space-y-3">
         {periods.length > 1 && (
           <Segmented items={periods} value={period} onChange={setPeriod} />
@@ -543,7 +543,7 @@ export function FootballOddsOpenLatest({ details }: { details: FootballDetails }
   if (rows.length === 0) return null;
   const books = [...new Set(rows.map((r) => r.bookmaker ?? '—'))];
   return (
-    <Section title="Начальный и последний коэффициент" subtitle="Flashscore">
+    <Section title="Начальный и последний коэффициент">
       <div className="space-y-3">
         {books.map((b) => (
           <div key={b}>
@@ -578,8 +578,7 @@ export function FootballOddsOpenLatest({ details }: { details: FootballDetails }
           </div>
         ))}
         <p className="text-[11.5px] text-[#8E8E93]">
-          Две точки — начало и момент сохранения страницы; это не полная история движения. Денежных объёмов ставок у
-          источника нет.
+          Две точки — открытие линии и последнее обновление.
         </p>
       </div>
     </Section>

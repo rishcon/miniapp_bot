@@ -96,6 +96,17 @@ function SubPageHeader({
   );
 }
 
+/** Подписи блоков данных без названий сервисов. */
+const DATA_LABELS: Record<string, { title: string; detail: string }> = {
+  'src-flashscore': {
+    title: 'Матчи, составы и коэффициенты',
+    detail: 'Расписание, результаты, составы, статистика, коэффициенты 1xBet и Winline',
+  },
+  'src-google-sports': { title: 'Турнирные таблицы', detail: 'Таблицы и лидеры турниров' },
+  olimpbet: { title: 'Коэффициенты Olimpbet', detail: 'Исход, тотал и фора по ближайшим матчам' },
+  'src-tennis-api': { title: 'Теннис', detail: 'Расписание, результаты и рейтинги ATP и WTA' },
+};
+
 export function SettingsPage({
   settings,
   dataSources,
@@ -387,7 +398,7 @@ export function SettingsPage({
   if (subSection === 'sources') {
     return (
       <div className="page-enter pb-4 space-y-4">
-        <SubPageHeader title="Источники данных" onBack={() => setSubSection('about')} />
+        <SubPageHeader title="Обновление данных" onBack={() => setSubSection('about')} />
         <div className="px-4 space-y-6">
           {import.meta.env.DEV && (
           <div className="space-y-2">
@@ -464,7 +475,7 @@ export function SettingsPage({
 
           <div className="space-y-2">
             <p className="px-1 text-[13px] font-semibold text-[#6E6E73] dark:text-[#8E8E93]">
-              Спортивные каналы
+              Что обновляется
             </p>
             <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
               {dataSources.map((src) => (
@@ -474,9 +485,9 @@ export function SettingsPage({
                 >
                   <div className="min-w-0">
                     <p className="text-[15px] text-[#111111] dark:text-[#F5F5F7] truncate">
-                      {src.name}
+                      {DATA_LABELS[src.id]?.title ?? src.name}
                     </p>
-                    <p className="text-[12px] text-[#8E8E93] line-clamp-2">{src.scope}</p>
+                    <p className="text-[13px] text-[#8E8E93] line-clamp-2">{DATA_LABELS[src.id]?.detail ?? src.scope}</p>
                   </div>
                   <div className="text-right shrink-0 text-[13px]">
                     <p className="inline-flex items-center gap-1.5 text-[#8E8E93]">
@@ -544,7 +555,7 @@ export function SettingsPage({
               }}
               className="w-full py-3 px-1 flex items-center justify-between gap-2 text-left pressable"
             >
-              <span className="text-[#6E6E73] dark:text-[#8E8E93]">Источники данных</span>
+              <span className="text-[#6E6E73] dark:text-[#8E8E93]">Обновление данных</span>
               <span className="flex items-center gap-1.5 text-[#111111] dark:text-[#F5F5F7]">
                 {sourcesSummary}
                 <IoChevronForward className="w-4 h-4 text-[#C7C7CC] dark:text-[#48484A]" aria-hidden="true" />

@@ -87,8 +87,7 @@ export function PrecheckDetails({ precheck, teams }: { precheck: PickPrecheck; t
                 onClick={(e) => openExternal(f.url, e)}
                 className="text-[12px] text-[#007AFF] dark:text-[#0A84FF] break-all"
               >
-                {f.sourceName}
-                {f.published ? `, ${f.published}` : ''}
+                Читать{f.published ? ` · ${f.published}` : ''}
               </a>
             </div>
           ))}
@@ -97,7 +96,6 @@ export function PrecheckDetails({ precheck, teams }: { precheck: PickPrecheck; t
       {precheck.flags.map((f) => (
         <p key={f.code} className="text-[13px]">
           <span className={IMPACT_COLOR[f.impact]}>{f.text}</span>
-          <span className={`block text-[11.5px] ${MUTED}`}>{f.source}</span>
         </p>
       ))}
       {(precheck.notes.length > 0 || precheck.droppedCount > 0) && (

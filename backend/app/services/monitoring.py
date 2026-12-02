@@ -34,13 +34,13 @@ class Watched:
 
 
 SOURCES = (
-    Watched("flashscore", "Flashscore (матчи, коэффициенты, составы)", "flashscore",
+    Watched("flashscore", "матчи, составы и коэффициенты", "flashscore",
             ("flashscore_net_cycle", "flashscore_net_prematch", "flashscore_net_manual", "flashscore_net_odds"),
             timedelta(hours=3), lambda s: s.flashscore_network_allowed),
-    Watched("tennis-api", "Tennis API (теннис)", "tennis-api", ("upcoming", "results", "rankings"),
+    Watched("tennis-api", "теннис", "tennis-api", ("upcoming", "results", "rankings"),
             timedelta(hours=26), lambda s: bool(s.tennis_api_key)),
-    Watched("rss", "Новостные RSS-ленты", "rss", ("rss",), timedelta(hours=6), lambda s: True),
-    Watched("olimpbet", "Olimpbet (коэффициенты)", "olimpbet", ("olimpbet_link", "odds"), timedelta(hours=3),
+    Watched("rss", "новости", "rss", ("rss",), timedelta(hours=6), lambda s: True),
+    Watched("olimpbet", "коэффициенты Olimpbet", "olimpbet", ("olimpbet_link", "odds"), timedelta(hours=3),
             lambda s: s.olimpbet_enabled),
 )
 WORKER_DOWN = timedelta(minutes=20)
@@ -102,7 +102,7 @@ def check_sources(db: Session, settings: Settings, now: datetime | None = None) 
             block = recent_block(db, now)
             if block is not None and not (block.details or {}).get("cleared"):
                 status = (block.params or {}).get("status")
-                reason = f"отказ доступа к ресурсу «{(block.params or {}).get('resource')}» (HTTP {status})" + \
+                reason = f"отказ в доступе (HTTP {status})" + \
                     (f"; {reason}" if reason else "")
         state = _state(db, w.name)
         was_down = state is not None and state.status == "down"
@@ -113,8 +113,8 @@ def check_sources(db: Session, settings: Settings, now: datetime | None = None) 
                                params={"source": w.name}, finished_at=now, error=reason[:500]))
                 db.commit()
                 _send(db, settings, f"source-down:{w.name}:{now.strftime('%Y%m%d%H%M')}",
-                      f"⚠️ SPORTIQ: источник недоступен — {w.title}.\n{reason}.\n"
-                      "Данные по нему не обновляются; экспрессы и расчёт могут задержаться.")
+                      f"⚠️ SPORTIQ: не обновляются данные — {w.title}.\n{reason}.\n"
+                      "Экспрессы и расчёт могут задержаться.")
         elif was_down:
             db.add(SyncRun(provider="monitor", sport="all", kind="source_alert", status="up",
                            params={"source": w.name}, finished_at=now))
@@ -122,7 +122,7 @@ def check_sources(db: Session, settings: Settings, now: datetime | None = None) 
             since = _utc(state.started_at)
             dur = f" (сбой длился ~{max(1, int((now - since).total_seconds() // 3600))} ч)" if since else ""
             _send(db, settings, f"source-up:{w.name}:{now.strftime('%Y%m%d%H%M')}",
-                  f"✅ SPORTIQ: источник снова работает — {w.title}{dur}.")
+                  f"✅ SPORTIQ: данные снова обновляются — {w.title}{dur}.")
     return down
 
 

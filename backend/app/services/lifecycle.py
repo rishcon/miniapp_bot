@@ -134,7 +134,7 @@ def _recheck_leg_flashscore(db: Session, match: Match, leg: dict[str, Any], sett
     if run is None or run.status != "ok":
         leg["recheckAttempts"] = leg.get("recheckAttempts", 0) + 1
         leg["status"] = "awaiting_recheck"
-        reason = "матч не связан с Flashscore" if run is None else (run.error or run.status)
+        reason = "нет данных по матчу" if run is None else (run.error or run.status)
         return leg, f"Проверка не выполнена: {reason}"
     match = db.get(Match, match.id)
     leg, notes = _check_quote(db, match, leg, settings, now, fresh_since=now - timedelta(minutes=10))
@@ -142,14 +142,14 @@ def _recheck_leg_flashscore(db: Session, match: Match, leg: dict[str, Any], sett
         return leg, leg["changeReason"]
     if match.sport == "tennis":
         leg["status"] = "preliminary"
-        notes.append("Коэффициент сверен (Flashscore); подтверждение состава к теннису не применяется.")
+        notes.append("Коэффициент сверен; подтверждение состава к теннису не применяется.")
         return leg, " ".join(notes)
     lineups = fs.latest_lineups(db, db.get(type(fm), fm.id))
     official = [lineups.get(side) for side in ("home", "away")]
     if all(r is not None and r.status == "confirmed" and r.known_before_kickoff for r in official):
         leg["status"] = "confirmed"
         leg["lineupConfirmedAt"] = _iso(max(_utc(r.fetched_at) for r in official))
-        notes.append("Официальные составы опубликованы (Flashscore).")
+        notes.append("Официальные составы опубликованы.")
     else:
         leg["status"] = "preliminary"
         notes.append("Официальный состав к моменту проверки не опубликован — подтверждения нет.")
@@ -336,7 +336,7 @@ def leg_result(match: Match, leg: dict[str, Any], db: Session | None = None) -> 
     sel = leg["selection"]
     settled = _provider_settled(db, match, sel)
     if settled is not None:
-        return settled, (match.payload.get("score") or "—") + " (расчёт Flashscore)"
+        return settled, (match.payload.get("score") or "—") + ""
     if match.sport == "tennis" and (match.payload.get("provider") or {}).get("resultType") not in (None, "", "completed"):
         return "pending", "Отказ/неявка — ждём расчёт источника"
     score = _score(match, sel["period"])

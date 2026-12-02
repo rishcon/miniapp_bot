@@ -297,7 +297,7 @@ export function OddsSourceNote({
   if (!quote) {
     return (
       <p className="text-[11px] text-[#B25000] dark:text-[#FF9F0A]">
-        Источник коэффициента не указан
+        Время коэффициента неизвестно
       </p>
     );
   }

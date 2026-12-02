@@ -57,10 +57,10 @@ def _refresh_football(db: Session, settings: Settings, match: Match, auto: bool,
     from app.services.flashscore_network import fetch_match_parts, parts_for
 
     if not settings.flashscore_network_allowed:
-        return _result(False, "Сетевой сбор Flashscore выключен.")
+        return _result(False, "Обновление данных сейчас выключено.")
     fm = fs.linked_fm(db, match)
     if fm is None:
-        return _result(False, "Матч не найден на Flashscore — обновлять нечего.")
+        return _result(False, "Для этого матча обновлять нечего.")
     last = _last_run(db, ("flashscore_net_manual",), match.id)
     if last is not None and now - _utc(last.started_at) < MANUAL_COOLDOWN:
         wait = int((MANUAL_COOLDOWN - (now - _utc(last.started_at))).total_seconds()) + 1
@@ -72,8 +72,8 @@ def _refresh_football(db: Session, settings: Settings, match: Match, auto: bool,
     parts = parts_for(fm, match.sport)
     run = fetch_match_parts(db, settings, fm, parts, kind="manual", interval_sec=MANUAL_INTERVAL_SEC, now=now)
     if run.status != "ok":
-        return _result(False, f"Flashscore не ответил: {run.error or run.status}", source="Flashscore")
-    return _result(True, "Обновлено из Flashscore.", source="Flashscore", parts=list(parts),
+        return _result(False, "Не удалось обновить — попробуйте позже.", source="Flashscore")
+    return _result(True, "Обновлено.", source="Flashscore", parts=list(parts),
                    requests=run.requests_made, updatedAt=_iso(now))
 
 
@@ -88,10 +88,10 @@ def _refresh_api_sports(db: Session, settings: Settings, match: Match, auto: boo
         return _result(False, "Для этого вида спорта ручное обновление недоступно.")
     last = _last_run(db, ("odds",), match.id)
     if last is not None and now - _utc(last.started_at) < API_SPORTS_COOLDOWN:
-        return _result(False, "Коэффициенты обновлялись меньше 10 минут назад (бережём суточную квоту API-Sports).",
+        return _result(False, "Коэффициенты обновлялись меньше 10 минут назад.",
                        updatedAt=_iso(last.finished_at or last.started_at))
     if auto:
-        return _result(False, "Автообновление при открытии — только для видов спорта из Flashscore (квота API-Sports ограничена).")
+        return _result(False, "Автообновление при открытии для этого вида спорта не выполняется.")
     client = ApiSportsClient(match.sport, settings.api_sports_key, reserve=settings.api_sports_reserve,
                              initial_remaining=known_remaining(db, match.sport))
     try:
@@ -99,9 +99,9 @@ def _refresh_api_sports(db: Session, settings: Settings, match: Match, auto: boo
     finally:
         client.close()
     if run.status != "ok":
-        return _result(False, f"API-Sports: {run.error or run.status}", source="API-Sports")
+        return _result(False, "Не удалось обновить — попробуйте позже.", source="API-Sports")
     m = db.get(Match, match.id)
     m.payload = {**m.payload, "oddsHistory": odds_history(db, m)}
     db.commit()
-    return _result(True, "Коэффициенты обновлены (API-Sports).", source="API-Sports", parts=["odds"],
+    return _result(True, "Коэффициенты обновлены.", source="API-Sports", parts=["odds"],
                    requests=run.requests_made, updatedAt=_iso(now))

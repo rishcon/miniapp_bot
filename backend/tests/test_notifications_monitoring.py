@@ -41,7 +41,7 @@ def test_source_down_alert_once_and_recovery() -> None:
         assert monitoring.check_sources(db, s, NOW) == ["flashscore"]
         assert monitoring.check_sources(db, s, NOW + timedelta(minutes=10)) == ["flashscore"]
         alerts = _alerts(db)
-        assert len(alerts) == 1 and "Flashscore" in alerts[0] and "5 ч назад" in alerts[0]
+        assert len(alerts) == 1 and "матчи, составы и коэффициенты" in alerts[0] and "5 ч назад" in alerts[0]
         assert db.scalar(select(NotificationOutbox.telegram_id).where(NotificationOutbox.idempotency_key.like("source-down%"))) == 111
         db.add_all([SyncRun(provider="flashscore", sport="all", kind="flashscore_net_prematch", status="ok",
                             started_at=NOW + timedelta(minutes=20), finished_at=NOW + timedelta(minutes=20)),
@@ -50,7 +50,7 @@ def test_source_down_alert_once_and_recovery() -> None:
         db.commit()
         assert monitoring.check_sources(db, s, NOW + timedelta(minutes=21)) == []
         alerts = _alerts(db)
-        assert len(alerts) == 2 and "снова работает" in alerts[1]
+        assert len(alerts) == 2 and "снова обновляются" in alerts[1]
 
 
 def test_no_alerts_when_worker_is_stopped() -> None:

@@ -154,7 +154,6 @@ function FactorRow({ title, detail }: { title: string; detail?: FactorDetail }) 
         <>
           <p className="text-[15px] text-[#111111] dark:text-[#F5F5F7] leading-snug">{detail.summary}</p>
           {detail.explanation && <p className="text-[14px] text-[#8E8E93] leading-snug">{detail.explanation}</p>}
-          <p className="text-[12px] text-[#AEAEB2] dark:text-[#636366]">{detail.source}</p>
         </>
       ) : (
         <NoDataMessage />
@@ -218,7 +217,7 @@ export function MatchDetailPage({
     async (auto: boolean) => {
       if (!onRefreshMatch) return;
       setRefreshBusy(true);
-      if (!auto) setRefreshNote('Обновляю данные у источника…');
+      if (!auto) setRefreshNote('Обновляю данные…');
       try {
         const res = await onRefreshMatch(match.id, auto);
         if (res.refresh.refreshed) setReloadKey((k) => k + 1);
@@ -628,17 +627,12 @@ export function MatchDetailPage({
                       </div>
                     </div>
                   ))}
-                  {match.lineups.source && (
-                    <p className="text-[11.5px] text-[#8E8E93]">
-                      Источник: {match.lineups.source}
-                    </p>
-                  )}
                 </div>
               )}
             </SectionBlock>
 
             {/* Травмы и отсутствующие */}
-            <SectionBlock title="Травмы и отсутствующие" subtitle={match.injuries?.source}>
+            <SectionBlock title="Травмы и отсутствующие">
               {!match.injuries &&
               match.lineups.sideAPlayers.length === 0 &&
               match.lineups.sideBPlayers.length === 0 ? (
@@ -647,7 +641,7 @@ export function MatchDetailPage({
                 injuredOrQuestionableB.length === 0 ? (
                 <p className="text-[13.5px] text-[#6E6E73] dark:text-[#8E8E93]">
                   {match.injuries
-                    ? 'Источник не сообщает о травмированных и отсутствующих.'
+                    ? 'Сведений о травмированных и отсутствующих нет.'
                     : 'Травмированных и отсутствующих игроков в заявке не отмечено.'}
                 </p>
               ) : (
@@ -693,7 +687,7 @@ export function MatchDetailPage({
             </SectionBlock>
 
             {/* Последние матчи */}
-            <SectionBlock title="Последние матчи" subtitle={match.recentSource}>
+            <SectionBlock title="Последние матчи">
               {match.recentA.length === 0 && match.recentB.length === 0 ? (
                 <NoDataMessage />
               ) : (
@@ -721,7 +715,7 @@ export function MatchDetailPage({
                                 </span>
                                 <span className="text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
                                   {formatDisplayDate(item.date)} · {item.tournament}
-                                  {item.source === 'google' ? ' · Google Sports' : ''}
+                                  
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 shrink-0 tabular-nums">
@@ -751,7 +745,7 @@ export function MatchDetailPage({
             </SectionBlock>
 
             {/* Личные встречи */}
-            <SectionBlock title="Личные встречи" subtitle={match.headToHeadSource}>
+            <SectionBlock title="Личные встречи">
               {match.headToHead.length === 0 ? (
                 <NoDataMessage />
               ) : (
@@ -779,9 +773,9 @@ export function MatchDetailPage({
             </SectionBlock>
 
             {/* Турнирное положение */}
-            <SectionBlock title="Турнирная таблица" subtitle={match.standingsSource}>
+            <SectionBlock title="Турнирная таблица">
               {match.standings.length === 0 ? (
-                <NoDataMessage text={match.standingsSource} />
+                <NoDataMessage text="Турнирная таблица недоступна." />
               ) : (
                 <div className="overflow-x-auto space-y-1.5">
                   <table className="w-full text-[13px] text-left border-collapse">
@@ -853,7 +847,7 @@ export function MatchDetailPage({
 
             {/* Лидеры турнира */}
             {match.competitionLeaders && match.competitionLeaders.categories.length > 0 && (
-              <SectionBlock title="Лидеры турнира" subtitle={match.competitionLeaders.source}>
+              <SectionBlock title="Лидеры турнира">
                 <div className="space-y-3">
                   {match.competitionLeaders.categories.map((cat) => (
                     <div key={cat.category} className="space-y-1">
@@ -886,7 +880,7 @@ export function MatchDetailPage({
             )}
 
             {/* Следующие матчи */}
-            <SectionBlock title="Ближайший календарь" subtitle={match.upcomingSource}>
+            <SectionBlock title="Ближайший календарь">
               {match.upcomingSchedule.length === 0 ? (
                 <NoDataMessage />
               ) : (
@@ -940,11 +934,6 @@ export function MatchDetailPage({
                       Покрытие: {match.weather.surfaceCondition}
                     </p>
                   )}
-                  {match.weather.source && (
-                    <p className="text-[11.5px] text-[#8E8E93]">
-                      Источник: {match.weather.source}
-                    </p>
-                  )}
                 </div>
               ) : (
                 <NoDataMessage
@@ -968,9 +957,6 @@ export function MatchDetailPage({
                   )}
                   <p className="text-[#3A3A3C] dark:text-[#AEAEB2]">
                     {match.tournamentPrestige.significanceNote}
-                  </p>
-                  <p className="text-[11.5px] text-[#8E8E93]">
-                    Источник: {match.tournamentPrestige.source}
                   </p>
                 </div>
               )}
@@ -999,9 +985,6 @@ export function MatchDetailPage({
                         </p>
                         <p className="text-[#6E6E73] dark:text-[#AEAEB2]">
                           {match.tennisDoublesParticipation.extraLoadNote}
-                        </p>
-                        <p className="text-[11.5px] text-[#8E8E93]">
-                          Источник: {match.tennisDoublesParticipation.source}
                         </p>
                       </>
                     )}
@@ -1038,11 +1021,9 @@ export function MatchDetailPage({
                             }}
                             className="text-[#007AFF] dark:text-[#0A84FF]"
                           >
-                            {item.source}
+                            Читать
                           </a>
-                        ) : (
-                          item.source
-                        )}
+                        ) : null}
                         {item.publishedAt ? ` · ${formatDateTimeInTimezone(item.publishedAt, settings.timezone)}` : ''}
                       </p>
                     </div>
@@ -1054,124 +1035,17 @@ export function MatchDetailPage({
         )}
 
         {activeTab === 'odds' && (
-          <>
-            <SectionBlock title="Все коэффициенты">
-              <OddsTableView
-                table={oddsTable.table}
-                loading={oddsTable.loading}
-                error={oddsTable.error}
-                formatTime={(iso) => formatDateTimeInTimezone(iso, settings.timezone)}
-              />
-            </SectionBlock>
-            {football.details && <FootballOddsOpenLatest details={football.details} />}
-            <SectionBlock title="Движение коэффициентов" subtitle={match.oddsHistory.source}>
-              {!match.oddsHistory.available ? (
-                <NoDataMessage />
-              ) : (
-                <div className="space-y-3 text-[13px]">
-                  <div className="grid grid-cols-2 gap-3 p-3 rounded-[10px] bg-[#F5F5F7] dark:bg-[#2C2C2E]">
-                    <div>
-                      <span className="block text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93]">
-                        Открытие линии
-                      </span>
-                      <OddsValue odds={match.oddsHistory.openingOdds ?? null} size="md" muted />
-                    </div>
-                    <div>
-                      <span className="block text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93]">
-                        Текущий коэффициент
-                      </span>
-                      <OddsValue odds={match.oddsHistory.currentOdds ?? null} size="md" />
-                    </div>
-                  </div>
-
-                  {match.oddsHistory.movementSummary && (
-                    <p className="text-[#3A3A3C] dark:text-[#AEAEB2]">
-                      {match.oddsHistory.movementSummary}
-                    </p>
-                  )}
-
-                  <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-t border-[#E5E5EA] dark:border-[#2C2C2E]">
-                    {match.oddsHistory.timeline.map((pt, idx) => (
-                      <div
-                        key={idx}
-                        className="py-2 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <span className="block text-[#111111] dark:text-[#F5F5F7] truncate">
-                            {pt.outcomeLabel}
-                          </span>
-                          <span className="text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
-                            {formatDateTimeInTimezone(pt.recordedAt, settings.timezone)} · {pt.source}
-                          </span>
-                        </div>
-                        <OddsValue odds={pt.odds} size="sm" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </SectionBlock>
-
-            <SectionBlock title="Сведения об объёмах ставок">
-              {!match.bettingVolume.available ? (
-                <NoDataMessage
-                  text={match.bettingVolume.unavailableReason ?? 'Данные недоступны.'}
-                />
-              ) : (
-                <div className="space-y-1 text-[13px]">
-                  <p className="font-medium text-[#111111] dark:text-[#F5F5F7]">
-                    {match.bettingVolume.totalVolumeText}
-                  </p>
-                  {match.bettingVolume.distributionNote && (
-                    <p className="text-[#3A3A3C] dark:text-[#AEAEB2]">
-                      {match.bettingVolume.distributionNote}
-                    </p>
-                  )}
-                  {match.bettingVolume.source && (
-                    <p className="text-[11.5px] text-[#8E8E93]">
-                      Источник: {match.bettingVolume.source}
-                    </p>
-                  )}
-                </div>
-              )}
-            </SectionBlock>
-          </>
+          <OddsTableView
+            table={oddsTable.table}
+            loading={oddsTable.loading}
+            error={oddsTable.error}
+            formatTime={(iso) => formatTimeInTimezone(iso, settings.timezone)}
+            sport={match.sport}
+          />
         )}
 
         {activeTab === 'stats' && (
           <>
-            <SectionBlock title="Первичные источники">
-              {match.sources.length === 0 ? (
-                <NoDataMessage />
-              ) : (
-                <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
-                  {match.sources.map((src) => (
-                    <div
-                      key={src.id}
-                      className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-[13px]"
-                    >
-                      <div className="min-w-0">
-                        <a
-                          href={src.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-medium text-[#007AFF] dark:text-[#0A84FF] hover:underline inline-flex items-center gap-1"
-                        >
-                          <span className="truncate">{src.name}</span>
-                          <IoOpenOutline className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        </a>
-                        <p className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-                          {src.category}
-                        </p>
-                      </div>
-                      <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums shrink-0">
-                        {formatTimeInTimezone(src.updatedAt, settings.timezone)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SectionBlock>
 
             <SectionBlock
               title="Полнота входных данных"
