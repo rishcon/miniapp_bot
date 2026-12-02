@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     # Экспрессы (правила заказчика, раздел 5 ТЗ) и отбор market-v1
     # Букмекеры, чьи коэффициенты показываются и идут в экспресс (по приоритету).
     # Olimpbet и Winline у API-Sports отсутствуют.
-    odds_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet", "Winline"])
+    odds_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet", "Winline", "Olimpbet"])
     express_min_total_odds: float = 3.0
     express_max_per_day: int = 2
     express_leg_min_odds: float = 1.40
@@ -151,6 +151,12 @@ class Settings(BaseSettings):
     flashscore_geo_subdivision: str = "KZ71"
     # Дополнительные регионы для коэффициентов: «страна:регион» через запятую (RU — Winline.ru)
     flashscore_extra_odds_geos: str = "RU:RU-MOW"
+    # Olimpbet.kz — дополнительный поставщик котировок (публичный JSON-API сайта)
+    olimpbet_enabled: bool = True
+    olimpbet_request_interval_sec: float = 3.0
+    olimpbet_daily_request_limit: int = 1500
+    olimpbet_odds_window_hours: int = 36  # коэффициенты матча (~1 МБ) — только для ближайших матчей
+    olimpbet_link_interval_min: int = 60
     flashscore_media_per_cycle: int = 60
     # Локальное хранилище медиа (эмблемы клубов), раздаётся backend по /media/
     media_dir: str = "media"

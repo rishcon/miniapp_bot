@@ -39,7 +39,7 @@ class Quote:
     provider: str = PROVIDER
 
 
-SOURCE_LABELS = {"api-sports": "API-Sports", "flashscore": "Flashscore"}
+SOURCE_LABELS = {"api-sports": "API-Sports", "flashscore": "Flashscore", "olimpbet": "Olimpbet"}
 
 
 def source_label(provider: str) -> str:
@@ -108,13 +108,16 @@ def fetch_match_odds(db: Session, client: ApiSportsClient, match: Match) -> Sync
     return run
 
 
-def _last_ok_run(db: Session, match_id: str) -> SyncRun | None:
-    return db.scalar(
-        select(SyncRun)
-        .where(SyncRun.kind == "odds", SyncRun.status == "ok", SyncRun.params["matchId"].as_string() == match_id)
-        .order_by(SyncRun.id.desc())
-        .limit(1)
-    )
+# Дополнительные поставщики: их котировки объединяются с основным источником матча, а не заменяют его
+SUPPLEMENT_PROVIDERS = ("olimpbet",)
+
+
+def _last_ok_run(db: Session, match_id: str, provider: str | None = None) -> SyncRun | None:
+    """Последнее успешное получение коэффициентов: основного источника (provider=None) или указанного."""
+    q = select(SyncRun).where(SyncRun.kind == "odds", SyncRun.status == "ok",
+                              SyncRun.params["matchId"].as_string() == match_id)
+    q = q.where(SyncRun.provider == provider) if provider else q.where(SyncRun.provider.notin_(SUPPLEMENT_PROVIDERS))
+    return db.scalar(q.order_by(SyncRun.id.desc()).limit(1))
 
 
 def latest_quotes(db: Session, match_id: str) -> list[Quote]:
@@ -123,20 +126,26 @@ def latest_quotes(db: Session, match_id: str) -> list[Quote]:
     from app.providers.api_sports_odds import MARKETS
     from app.services.flashscore_odds import PROVIDER as FS, is_selectable
 
-    run = _last_ok_run(db, match_id)
     match = db.get(Match, match_id)
-    if run is None or match is None:
+    runs = [r for r in [_last_ok_run(db, match_id)] + [_last_ok_run(db, match_id, p) for p in SUPPLEMENT_PROVIDERS] if r]
+    if not runs or match is None:
         return []
-    present = {tuple(k) for k in (run.details or {}).get("present", [])}
+    present: dict[tuple, SyncRun] = {}
+    for run in runs:
+        for k in (run.details or {}).get("present", []):
+            present[tuple(k)] = run
     latest: dict[tuple[str, str, str], OddsSnapshot] = {}
     for snap in db.scalars(select(OddsSnapshot).where(OddsSnapshot.match_id == match_id).order_by(OddsSnapshot.id)):
         latest[(snap.bookmaker, snap.provider_bet_id, snap.provider_label)] = snap
     result = []
     for key, snap in latest.items():
-        if key not in present:
+        run = present.get(key)
+        if run is None:
             continue
         if snap.provider == FS:
             selectable = is_selectable(snap.provider_bet_id)
+        elif snap.provider in SUPPLEMENT_PROVIDERS:
+            selectable = True  # переводятся только рынки, допустимые для экспресса
         else:
             definition = MARKETS.get(match.sport, {}).get(snap.provider_bet_id)
             selectable = definition.selectable if definition else False

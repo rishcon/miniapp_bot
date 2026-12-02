@@ -28,6 +28,7 @@ os.environ.update(
         "TENNIS_API_KEY": "",
         "API_SPORTS_KEY": "",
         "MEDIA_DIR": (_TMP / "media").as_posix(),
+        "OLIMPBET_ENABLED": "false",  # никаких сетевых запросов к Olimpbet из тестов
     }
 )
 

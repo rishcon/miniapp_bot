@@ -673,6 +673,14 @@ def fetch_match_parts(db: Session, settings: Settings, fm: FootballMatch, parts:
         mirror_to_snapshots(db, db.get(FootballMatch, fm.id))
         refresh_card(db, db.get(FootballMatch, fm.id))
         db.commit()
+    if "odds" in parts and fm.match_id:
+        try:  # коэффициенты Olimpbet — вместе с коэффициентами Flashscore (только ближайшие матчи со ссылкой)
+            from app.services.olimpbet_sync import refresh_match_odds
+
+            refresh_match_odds(db, settings, fm.match_id, now=now)
+        except Exception as exc:  # noqa: BLE001 — дополнительный поставщик не должен ломать основной
+            log.warning("Olimpbet %s: %s", fm.match_id, exc)
+            db.rollback()
     return run
 
 

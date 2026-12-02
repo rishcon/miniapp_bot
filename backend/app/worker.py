@@ -369,6 +369,18 @@ def flashscore_prematch_step(settings: Settings, now: datetime) -> None:
         logger.info("Flashscore: предматчевых обновлений %s", done)
 
 
+def olimpbet_step(settings: Settings, now: datetime) -> None:
+    """Привязка матчей Olimpbet к карточкам (список на 48 ч, 1 запрос на вид спорта) — раз в час.
+    Коэффициенты Olimpbet обновляются вместе с коэффициентами Flashscore (fetch_match_parts)."""
+    if not settings.olimpbet_enabled or not _due("olimpbet_link_cycle", settings.olimpbet_link_interval_min, now):
+        return
+    from app.services.olimpbet_sync import link_events
+
+    with SessionLocal() as db:
+        run = link_events(db, settings, now)
+    logger.info("Olimpbet: привязка %s, %s", run.status, (run.details or {}).get("counts"))
+
+
 def enrich_step(clients: dict[str, ApiSportsClient], now: datetime) -> None:
     """Статистика и контекст карточек ближайших матчей — раз в 30 минут."""
     from app.providers.open_meteo import OpenMeteoClient
@@ -428,6 +440,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                          ("flashscore", lambda: flashscore_step(settings, now)),
                          ("flashscore_network", lambda: flashscore_network_step(settings, now)),
                          ("flashscore_prematch", lambda: flashscore_prematch_step(settings, now)),
+                         ("olimpbet", lambda: olimpbet_step(settings, now)),
                          ("enrich", lambda: enrich_step(clients, now))):
             try:
                 fn()
