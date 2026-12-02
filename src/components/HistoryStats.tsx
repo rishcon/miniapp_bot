@@ -28,16 +28,16 @@ function Breakdown({ title, rows }: { title: string; rows: Array<{ key: string; 
   if (rows.length === 0) return null;
   return (
     <div className="space-y-2">
-      <h3 className={`text-[13px] font-semibold ${MUTED}`}>{title}</h3>
+      <h3 className="text-[15px] font-semibold">{title}</h3>
       <div className="space-y-2.5">
         {rows.map((r) => {
           const p = pct(r.won, r.lost);
           return (
             <div key={r.key} className="space-y-1">
-              <div className="flex items-baseline justify-between gap-2 text-[14px]">
+              <div className="flex items-baseline justify-between gap-2 text-[16px]">
                 <span className="text-[#111111] dark:text-[#F5F5F7] truncate">{r.label}</span>
                 <span className="tabular-nums shrink-0">
-                  <span className={`text-[12px] ${MUTED}`}>
+                  <span className={`text-[14px] ${MUTED}`}>
                     {r.won} из {r.won + r.lost}
                   </span>{' '}
                   <span className="font-semibold text-[#111111] dark:text-[#F5F5F7]">{p === null ? '—' : `${p}%`}</span>
@@ -122,15 +122,15 @@ export function HistoryStats({
       {/* Главное число */}
       <div className="flex items-end justify-between gap-4">
         <div>
-          <div className={`text-[13px] ${MUTED}`}>Проходимость</div>
+          <div className={`text-[15px] ${MUTED}`}>Проходимость</div>
           <div className="text-[40px] leading-none font-bold tracking-tight tabular-nums text-[#111111] dark:text-[#F5F5F7]">
             {stats.accuracyPct === null ? '—' : `${Math.round(stats.accuracyPct)}%`}
           </div>
-          <div className={`mt-1 text-[13px] tabular-nums ${MUTED}`}>
+          <div className={`mt-1 text-[15px] tabular-nums ${MUTED}`}>
             {stats.won} из {stats.decidedTotal} рассчитанных {unit}
           </div>
         </div>
-        <div className={`text-right text-[13px] tabular-nums space-y-0.5 ${MUTED}`}>
+        <div className={`text-right text-[15px] tabular-nums space-y-0.5 ${MUTED}`}>
           <div>
             <span className={`inline-block w-2 h-2 rounded-[2px] mr-1.5 ${WON}`} aria-hidden="true" />
             прошло <span className="font-semibold text-[#111111] dark:text-[#F5F5F7]">{stats.won}</span>
@@ -152,11 +152,11 @@ export function HistoryStats({
       {days.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className={`text-[13px] font-semibold ${MUTED}`}>По дням</h3>
+            <h3 className="text-[15px] font-semibold">По дням</h3>
             <span className={`text-[12px] tabular-nums ${MUTED}`} aria-live="polite">
               {active
                 ? `${formatDisplayDate(active.date).slice(0, 5)}: прошло ${active.won}, не прошло ${active.lost}`
-                : 'нажмите на столбец'}
+                : ''}
             </span>
           </div>
           <div className="flex items-stretch gap-1.5">
@@ -198,15 +198,13 @@ export function HistoryStats({
       <Breakdown title="По видам спорта" rows={bySport} />
       <Breakdown title="По типам исходов" rows={byType} />
 
-      <div className={`space-y-0.5 text-[11.5px] ${MUTED}`}>
-        <p className="tabular-nums">
-          Период {formatDisplayDate(periodFrom)} – {formatDisplayDate(periodTo)}. Процент — по рассчитанным (без ожидающих,
-          отменённых и возвратов).
-        </p>
-        {footnotes?.map((f) => (
-          <p key={f}>{f}</p>
-        ))}
-      </div>
+      {footnotes && footnotes.length > 0 && (
+        <div className={`space-y-0.5 text-[13px] ${MUTED}`}>
+          {footnotes.map((f) => (
+            <p key={f}>{f}</p>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

@@ -13,7 +13,7 @@ import {
 } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
 import { PrecheckDetails, precheckSummaryLine } from './PrecheckBlock';
-import { expressResultStatus, LegRow } from './ui/ExpressCard';
+import { CARD, CARD_DIVIDE, expressResultStatus, LegRow } from './ui/ExpressCard';
 import { triggerHaptic } from '../services/telegram';
 import { ExpressPrediction, UserSettings } from '../types/analytics';
 import {
@@ -176,9 +176,9 @@ export function ExpressDetailPage({
 
         {/* События */}
         <section aria-label="События в экспрессе">
-          <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-y border-[#E5E5EA] dark:border-[#2C2C2E]">
-            {express.legs.map((leg, i) => (
-              <LegRow key={leg.id} leg={leg} timezone={settings.timezone} onSelectMatch={onSelectMatch} index={i + 1} />
+          <div className={`${CARD} ${CARD_DIVIDE}`}>
+            {express.legs.map((leg) => (
+              <LegRow key={leg.id} leg={leg} timezone={settings.timezone} onSelectMatch={onSelectMatch} detailed />
             ))}
           </div>
         </section>

@@ -14,6 +14,7 @@ import {
   HistoryStatus,
   HistoryStatusFilter,
   HistorySubTab,
+  LegResultStatus,
   SportId,
 } from '../types/analytics';
 import {
@@ -29,6 +30,7 @@ import {
 } from '../utils/analyticsLogic';
 import { HistoryStats, StatItem } from './HistoryStats';
 import { BottomSheet } from './ui/BottomSheet';
+import { CARD, CARD_DIVIDE, ResultDot } from './ui/ExpressCard';
 import { LargeTitle } from './ui/LargeTitle';
 import { Segmented } from './ui/Segmented';
 import {
@@ -59,6 +61,40 @@ const SUB_TABS = [
   { id: 'expresses', label: 'Экспрессы' },
   { id: 'events', label: 'События' },
 ] as const;
+
+const HISTORY_DOT: Record<HistoryStatus, LegResultStatus> = {
+  won: 'won',
+  lost: 'lost',
+  pending: 'pending',
+  refund: 'refund',
+  cancelled: 'cancelled',
+};
+
+const EXPRESS_STATUS: Record<HistoryStatus, string> = {
+  won: 'Прошёл',
+  lost: 'Не прошёл',
+  pending: 'Ждёт итога',
+  refund: 'Возврат',
+  cancelled: 'Отменён',
+};
+
+/** «1 декабря, вторник» */
+function dayHeader(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(y, m - 1, d)))
+    .replace(/^(\S+), (.+)$/, '$2, $1');
+}
+
+function groupByDate<T extends { date: string }>(items: T[]): Array<[string, T[]]> {
+  const m = new Map<string, T[]>();
+  for (const i of items) {
+    const list = m.get(i.date);
+    if (list) list.push(i);
+    else m.set(i.date, [i]);
+  }
+  return [...m.entries()];
+}
 
 type SelectedHistoryDetail =
   | { kind: 'express'; item: ExpressHistoryItem }
@@ -189,144 +225,91 @@ export function HistoryPage({
           footnotes={footnotes}
         />
 
-      {/* Хронологический список */}
-      {subTab === 'expresses' ? (
-        filteredExpresses.length === 0 ? (
-          <div className="px-4 py-10 text-center space-y-2">
-            <p className="text-[15px] text-[#6E6E73] dark:text-[#8E8E93]">
-              Экспрессов за выбранный период нет.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                setFilters(initialFilters);
-              }}
-              className="min-h-[40px] px-3 text-[14px] font-medium text-[#007AFF] dark:text-[#0A84FF]"
-            >
-              Сбросить фильтры
-            </button>
-          </div>
-        ) : (
-          <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
-            {filteredExpresses.map((exp) => (
-              <button
-                key={exp.id}
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  setSelectedDetail({ kind: 'express', item: exp });
-                }}
-                className="w-full text-left py-3 px-1 flex items-center justify-between gap-3 ios-pressable hover:opacity-75 transition-opacity"
-              >
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
-                    <span>
-                      {formatDisplayDate(exp.date)} · {formatRussianEventCount(exp.legs.length)}
-                    </span>
-                    <span className={`inline-flex items-center gap-1.5 font-medium ${getHistoryStatusColor(exp.status)}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${getHistoryStatusDotClass(exp.status)}`} aria-hidden="true" />
-                      {HISTORY_STATUS_LABELS[exp.status]}
-                    </span>
-                  </div>
-
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
-                      {exp.title}
-                    </span>
-                    <OddsValue odds={exp.totalOdds} size="md" />
-                  </div>
-
-                  <div className="space-y-1 text-[12.5px] text-[#6E6E73] dark:text-[#8E8E93]">
-                    {exp.legs.map((leg, idx) => (
-                      <div key={idx} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                        <span className="min-w-0 truncate">
-                          {leg.participantA} — {leg.participantB} · {leg.outcomeText}
-                        </span>
-                        <span className="tabular-nums shrink-0 font-medium text-[#111111] dark:text-[#D1D1D6]">
-                          {leg.actualScore}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <IoChevronForward
-                  className="w-4 h-4 text-[#C7C7CC] dark:text-[#48484A] shrink-0"
-                  aria-hidden="true"
-                />
-              </button>
-            ))}
-          </div>
-        )
-      ) : filteredEvents.length === 0 ? (
-        <div className="px-4 py-10 text-center space-y-2">
-          <p className="text-[15px] text-[#6E6E73] dark:text-[#8E8E93]">
-            Записей за выбранный период нет.
-          </p>
+      {/* Хронологический список по дням */}
+      {(subTab === 'expresses' ? filteredExpresses.length : filteredEvents.length) === 0 ? (
+        <div className="py-10 text-center space-y-2">
+          <p className="text-[16px] text-[#8E8E93]">За выбранный период записей нет.</p>
           <button
             type="button"
             onClick={() => {
               triggerHaptic('selection');
               setFilters(initialFilters);
             }}
-            className="min-h-[40px] px-3 text-[14px] font-medium text-[#007AFF] dark:text-[#0A84FF]"
+            className="min-h-[44px] px-3 text-[16px] text-[#007AFF] dark:text-[#0A84FF]"
           >
             Сбросить фильтры
           </button>
         </div>
-      ) : (
-        <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
-          {filteredEvents.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                setSelectedDetail({ kind: 'event', item });
-              }}
-              className="w-full text-left py-3 px-1 flex items-center justify-between gap-3 ios-pressable hover:opacity-75 transition-opacity"
-            >
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex items-center justify-between gap-2 text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
-                  <span className="inline-flex items-center gap-1.5 min-w-0">
-                    <LeagueLogo
-                      logoUrl={item.leagueLogoUrl}
-                      sport={item.sport}
-                      name={item.tournament}
-                      size="xs"
-                    />
-                    <CountryFlag code={item.countryCode} />
-                    <span className="truncate">
-                      {formatDisplayDate(item.date)} · {item.tournament}
-                    </span>
-                  </span>
-                  <span className={`inline-flex items-center gap-1.5 font-medium shrink-0 ${getHistoryStatusColor(item.status)}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${getHistoryStatusDotClass(item.status)}`} aria-hidden="true" />
-                    {HISTORY_STATUS_LABELS[item.status]}
-                  </span>
-                </div>
-
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[14.5px] font-semibold text-[#111111] dark:text-[#F5F5F7] leading-snug">
-                    {item.participantA} — {item.participantB}
-                  </span>
-                  <span className="text-[14px] font-bold tabular-nums text-[#111111] dark:text-[#F5F5F7] shrink-0">
-                    {item.actualScore}
-                  </span>
-                </div>
-
-                <div className="flex items-baseline justify-between gap-2 text-[13px] text-[#6E6E73] dark:text-[#8E8E93]">
-                  <span className="truncate">{item.outcomeText}</span>
-                  <OddsValue odds={item.odds} size="sm" />
-                </div>
+      ) : subTab === 'expresses' ? (
+        <div className="space-y-5">
+          {groupByDate(filteredExpresses).map(([date, items]) => (
+            <section key={date} aria-label={dayHeader(date)} className="space-y-2">
+              <h3 className="px-1 text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{dayHeader(date)}</h3>
+              <div className={`${CARD} ${CARD_DIVIDE}`}>
+                {items.map((exp) => (
+                  <button
+                    key={exp.id}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setSelectedDetail({ kind: 'express', item: exp });
+                    }}
+                    className="w-full text-left px-4 py-3 flex items-center gap-3 pressable"
+                  >
+                    <ResultDot status={HISTORY_DOT[exp.status]} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{exp.title}</span>
+                        <span className="text-[17px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7]">
+                          {exp.totalOdds.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[15px] text-[#8E8E93]">
+                        <span className="truncate">{exp.legs.map((l) => l.participantA).join(', ')}</span>
+                        <span className="shrink-0">{EXPRESS_STATUS[exp.status]}</span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
               </div>
-
-              <IoChevronForward
-                className="w-4 h-4 text-[#C7C7CC] dark:text-[#48484A] shrink-0"
-                aria-hidden="true"
-              />
-            </button>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {groupByDate(filteredEvents).map(([date, items]) => (
+            <section key={date} aria-label={dayHeader(date)} className="space-y-2">
+              <h3 className="px-1 text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{dayHeader(date)}</h3>
+              <div className={`${CARD} ${CARD_DIVIDE}`}>
+                {items.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setSelectedDetail({ kind: 'event', item });
+                    }}
+                    className="w-full text-left px-4 py-3 flex items-center gap-3 pressable"
+                  >
+                    <ResultDot status={HISTORY_DOT[item.status]} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7] truncate">
+                          {item.participantA} — {item.participantB}
+                        </span>
+                        <span className="text-[16px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7] shrink-0 max-w-[40%] truncate">
+                          {item.actualScore}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[15px] text-[#8E8E93]">
+                        <span className="truncate">{item.outcomeText}</span>
+                        <span className="tabular-nums shrink-0">{item.odds.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}
@@ -347,7 +330,7 @@ export function HistoryPage({
         onApply={() => setSelectedDetail(null)}
       >
         {selectedDetail?.kind === 'express' && (
-          <div className="space-y-4 text-[13.5px]">
+          <div className="space-y-4 text-[15px]">
             <div className="flex items-center justify-between gap-2">
               <span className={`inline-flex items-center gap-1.5 font-semibold ${getHistoryStatusColor(selectedDetail.item.status)}`}>
                 <span className={`w-2 h-2 rounded-full ${getHistoryStatusDotClass(selectedDetail.item.status)}`} aria-hidden="true" />
@@ -402,7 +385,7 @@ export function HistoryPage({
 
                     <div className="flex items-center justify-between gap-2 text-[13px]">
                       <span className="text-[#111111] dark:text-[#E5E5EA] font-medium">
-                        Итог прогноза: {leg.outcomeText}
+                        {leg.outcomeText}
                       </span>
                       <OddsValue odds={leg.odds} size="sm" />
                     </div>
@@ -440,7 +423,7 @@ export function HistoryPage({
         )}
 
         {selectedDetail?.kind === 'event' && (
-          <div className="space-y-4 text-[13.5px]">
+          <div className="space-y-4 text-[15px]">
             <div className="flex items-center justify-between gap-2 text-[12.5px] text-[#6E6E73] dark:text-[#8E8E93]">
               <span className="inline-flex items-center gap-1.5 min-w-0">
                 <LeagueLogo

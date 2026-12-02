@@ -2,14 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { IoCalendarOutline, IoChevronBack, IoChevronForward, IoRefresh } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
 import { triggerHaptic } from '../services/telegram';
-import { ExpressLeg, ExpressPrediction, UserSettings } from '../types/analytics';
+import { ExpressLeg, ExpressPrediction, LegResultStatus, UserSettings } from '../types/analytics';
 import {
   formatTimeInTimezone,
   getExpressesByDate,
-  getNextScheduledCheck,
   shiftIsoDate,
 } from '../utils/analyticsLogic';
-import { ExpressCard } from './ui/ExpressCard';
+import { CARD, ExpressCard, ResultDot } from './ui/ExpressCard';
 import { LargeTitle } from './ui/LargeTitle';
 import { Segmented } from './ui/Segmented';
 
@@ -76,7 +75,7 @@ function legState(leg: ExpressLeg, now: Date): LegState {
   return 'pending';
 }
 
-/** Сводка дня: сколько событий прошло/идёт/ждёт, ближайший матч и повторная проверка. */
+/** Сводка дня одной строкой (только ненулевые) и ближайший матч с обратным отсчётом. */
 export function DaySummary({
   expresses,
   timezone,
@@ -87,7 +86,7 @@ export function DaySummary({
   onSelectMatch: (matchId: string) => void;
 }) {
   const now = useNow();
-  const { counts, next, check } = useMemo(() => {
+  const { counts, next } = useMemo(() => {
     const legs = new Map<string, ExpressLeg>();
     for (const e of expresses) for (const l of e.legs) legs.set(l.matchId, l);
     const c = { won: 0, lost: 0, live: 0, pending: 0, other: 0 };
@@ -97,76 +96,48 @@ export function DaySummary({
       c[st] += 1;
       if (st === 'pending' && (!nextLeg || Date.parse(l.startTimeIso) < Date.parse(nextLeg.startTimeIso))) nextLeg = l;
     }
-    const checks = expresses
-      .map((e) => getNextScheduledCheck(e))
-      .filter((x): x is string => Boolean(x) && Date.parse(x as string) > now.getTime())
-      .sort((a, b) => Date.parse(a) - Date.parse(b));
-    return { counts: c, next: nextLeg, check: checks[0] ?? null };
+    return { counts: c, next: nextLeg };
   }, [expresses, now]);
 
-  const stats: Array<{ key: string; label: string; value: number; dot: string }> = [
-    { key: 'won', label: 'Прошло', value: counts.won, dot: 'bg-[#157A36] dark:bg-[#30D158]' },
-    { key: 'lost', label: 'Не прошло', value: counts.lost, dot: 'bg-[#E5352B] dark:bg-[#FF453A]' },
-    { key: 'live', label: 'Идёт', value: counts.live, dot: 'bg-[#F5B300]' },
-    { key: 'pending', label: 'Ждёт', value: counts.pending, dot: 'bg-[#C7C7CC] dark:bg-[#48484A]' },
-  ];
+  const parts: Array<{ key: LegResultStatus; text: string }> = [];
+  if (counts.won) parts.push({ key: 'won', text: `${counts.won} прошло` });
+  if (counts.lost) parts.push({ key: 'lost', text: `${counts.lost} не прошло` });
+  if (counts.live) parts.push({ key: 'live', text: `${counts.live} ${counts.live > 1 ? 'идут' : 'идёт'}` });
+  if (counts.pending) parts.push({ key: 'pending', text: `${counts.pending} ${counts.pending > 1 ? 'ждут' : 'ждёт'}` });
 
   return (
     <section aria-label="Сводка дня" className="space-y-3">
-      <div className="grid grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.key} className="min-w-0">
-            <div
-              className={`text-[22px] font-semibold tabular-nums leading-none tracking-tight value-transition ${
-                s.value ? 'text-[#111111] dark:text-[#F5F5F7]' : 'text-[#C7C7CC] dark:text-[#48484A]'
-              }`}
-            >
-              {s.value}
-            </div>
-            <div className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-              <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
-              {s.label}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {(next || check) && (
-        <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-y border-[#E5E5EA] dark:border-[#2C2C2E]">
-          {next && (
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onSelectMatch(next.matchId);
-              }}
-              className="w-full py-2.5 flex items-center justify-between gap-3 text-left pressable"
-            >
-              <span className="min-w-0">
-                <span className="block text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">Ближайший матч</span>
-                <span className="block text-[14px] font-medium text-[#111111] dark:text-[#F5F5F7] truncate">
-                  {next.participantA} — {next.participantB}
-                </span>
-              </span>
-              <span className="shrink-0 text-right">
-                <span className="block text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7] tabular-nums">
-                  {formatCountdown(Date.parse(next.startTimeIso) - now.getTime())}
-                </span>
-                <span className="block text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums">
-                  {formatTimeInTimezone(next.startTimeIso, timezone)}
-                </span>
-              </span>
-            </button>
-          )}
-          {check && (
-            <div className="py-2.5 flex items-center justify-between gap-3">
-              <span className="text-[14px] text-[#111111] dark:text-[#F5F5F7]">Повторная проверка</span>
-              <span className="text-[14px] tabular-nums text-[#6E6E73] dark:text-[#8E8E93]">
-                в {formatTimeInTimezone(check, timezone)}
-              </span>
-            </div>
-          )}
-        </div>
+      {parts.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-[#111111] dark:text-[#F5F5F7] tabular-nums">
+          {parts.map((p) => (
+            <span key={p.key} className="inline-flex items-center gap-1.5">
+              <ResultDot status={p.key} size={8} />
+              {p.text}
+            </span>
+          ))}
+        </p>
+      )}
+      {next && (
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic('light');
+            onSelectMatch(next.matchId);
+          }}
+          className={`${CARD} w-full text-left px-4 py-3 flex items-center justify-between gap-3 pressable`}
+        >
+          <span className="min-w-0">
+            <span className="block text-[13px] text-[#8E8E93]">
+              Ближайший матч · {formatTimeInTimezone(next.startTimeIso, timezone)}
+            </span>
+            <span className="block text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7] truncate">
+              {next.participantA} — {next.participantB}
+            </span>
+          </span>
+          <span className="shrink-0 text-[16px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7]">
+            {formatCountdown(Date.parse(next.startTimeIso) - now.getTime())}
+          </span>
+        </button>
       )}
     </section>
   );
@@ -278,7 +249,7 @@ export function TodayPage({
         </button>
       </div>
 
-      <div key={selectedDate} className="tab-enter space-y-6">
+      <div key={selectedDate} className="tab-enter space-y-4">
         {isLoadingExpresses ? (
           <ExpressSkeleton />
         ) : expressesError ? (
@@ -308,7 +279,7 @@ export function TodayPage({
         ) : (
           <>
             <DaySummary expresses={dayExpresses} timezone={settings.timezone} onSelectMatch={onSelectMatch} />
-            <div className="space-y-7 stagger">
+            <div className="space-y-4 stagger">
               {dayExpresses.map((express) => (
                 <ExpressCard
                   key={express.id}
