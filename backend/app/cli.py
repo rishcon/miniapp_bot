@@ -107,6 +107,8 @@ def main() -> None:
     backfill.add_argument("--ahead", type=int, default=1)
     backfill.add_argument("--sport", choices=sorted(HOSTS), action="append")
     sub.add_parser("enrich")
+    pa = sub.add_parser("precheck-audit", help="учёт ИИ-проверки кандидатов: итоги и сдвиг коэффициентов")
+    pa.add_argument("--out", default=None, help="JSON-файл с подробностями")
     sub.add_parser("tennis-rankings")
     sub.add_parser("serp-check")
     sd = sub.add_parser("serp-discover")
@@ -347,6 +349,22 @@ def main() -> None:
             with _tennis_client() as tc:
                 print(f"Обновлено записей рейтинга: {sync_tennis_rankings(db, tc, settings, force=True)}")
 
+
+        elif args.command == "precheck-audit":
+            import json as _json
+
+            from app.services.precheck_audit import run_audit
+
+            res = run_audit(db)
+            print(f"Проверок: {res['total']}")
+            for v in res["summary"].values():
+                rate = "—" if v["rate"] is None else f"{v['rate'] * 100:.0f}%"
+                exp = "—" if v["expected"] is None else f"{v['expected'] * 100:.0f}%"
+                move = "—" if v["avgMove"] is None else f"{v['avgMove'] * 100:+.1f}%"
+                print(f"  {v['label']}: {v['checks']} проверок, рассчитано {v['settled']}, прошло {rate} "
+                      f"(рынок {exp}); сдвиг кэфа до начала {move} (упал {v['shortened']}, вырос {v['drifted']})")
+            if args.out:
+                Path(args.out).write_text(_json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
 
         elif args.command.startswith("serp-"):
             _serp(db, settings, args)

@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 src, notes_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
+audit = json.loads(Path(sys.argv[4]).read_text(encoding="utf-8")) if len(sys.argv) > 4 else None
 d = json.loads(Path(src).read_text(encoding="utf-8"))
 notes = json.loads(Path(notes_path).read_text(encoding="utf-8"))
 S = d["summary"]
@@ -151,6 +152,26 @@ def express_list(items):
     return "".join(rows)
 
 
+def audit_section(a):
+    if not a:
+        return ""
+    rows = []
+    for v in a["summary"].values():
+        move = "—" if v["avgMove"] is None else signed_pct(v["avgMove"])
+        rows.append(f"<tr><th scope='row'>{e(v['label'])}</th><td>{v['checks']}</td><td>{v['settled']}</td>"
+                    f"<td>{pct(v['rate'], 0)}</td><td>{pct(v['expected'], 0)}</td><td>{move}</td>"
+                    f"<td class='muted'>{v['shortened']} / {v['drifted']}</td></tr>")
+    settled = sum(v["settled"] for v in a["summary"].values())
+    return f"""<section>
+  <h2>Проверка новостей ИИ</h2>
+  <p>Перед сборкой ИИ ищет травмы, дисквалификации и ротацию по каждому кандидату и снимает событие при свежем серьёзном факте против. Здесь видно, помогает ли это. Если ИИ находит новости раньше рынка, после фактов «за» коэффициент до начала матча должен падать, а снятые события — проходить реже, чем ожидал рынок.</p>
+  <div class="scroll"><table>
+    <thead><tr><th></th><th>Проверок</th><th>Рассчитано</th><th>Прошло</th><th>Рынок ожидал</th><th>Сдвиг кэфа до начала</th><th>Упал / вырос</th></tr></thead>
+    <tbody>{''.join(rows)}</tbody></table></div>
+  <p class="muted" style="font-size:13px">Учёт идёт с 30 ноября 2026: {a['total']} проверок, из них рассчитано {settled}. Для выводов нужно около 100 рассчитанных проверок, это 3–4 недели.</p>
+</section>"""
+
+
 ex = L["expresses"]
 lg = L["legs"]
 pool = L["pool"]
@@ -288,6 +309,8 @@ footer {{ font-size: 12px; color: var(--muted); }}
   {table(L['legsByMarket'], MARKET)}
   <p class="muted" style="font-size:13px">Все события ({lg['n']}): прошло {pct(lg['rate'])}, рынок ожидал {pct(lg['expected'])}, итог на одиночную ставку {signed_pct(lg['roi'])}.</p>
 </section>
+
+{audit_section(audit)}
 
 <section>
   <h2>Как считали</h2>
