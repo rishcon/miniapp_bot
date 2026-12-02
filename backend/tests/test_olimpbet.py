@@ -166,3 +166,23 @@ def test_mirrored_odds_are_detected(monkeypatch) -> None:
     monkeypatch.setattr("app.services.odds.latest_quotes", lambda db, mid: ref)
     assert ol.mirrored(None, "m", [nq("home", "5.87"), nq("draw", "5.18"), nq("away", "1.44")]) is True
     assert ol.mirrored(None, "m", [nq("home", "1.44"), nq("draw", "5.18"), nq("away", "5.87")]) is False
+
+
+def test_refresh_uses_same_name_rules_as_loose_linking() -> None:
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    start = now + timedelta(hours=5)
+    s = settings(olimpbet_enabled=True, olimpbet_request_interval_sec=0)
+    with SessionLocal() as db:
+        mid = "as-volleyball-OREN"
+        db.add(Match(id=mid, sport="volleyball", competition_id="fb-eng-premier-league", date=start.date().isoformat(), start_time=start,
+                     status="upcoming", is_demo=False, payload={"participantA": "Оренбург", "participantB": "Енисей Красноярск"}))
+        db.add(ProviderMatchLink(provider="olimpbet", sport="volleyball", external_id="555", match_id=mid, source_updated_at=now))
+        db.commit()
+        markets = [{"marketId": 1001, "probabilities": [p(1003, 1.7), p(1004, 2.1)]}]
+        ev = event(555, start, "Оренбуржье", "Енисей", markets)
+        client = OlimpbetClient(interval_sec=0, max_requests=3, sleep=lambda _: None,
+                                transport=httpx.MockTransport(lambda r: httpx.Response(200, json=ev)))
+        run = ol.refresh_match_odds(db, s, mid, now=now, client=client)
+        assert run.status == "ok" and run.items_received == 2
+        client.close()
+        db.rollback()

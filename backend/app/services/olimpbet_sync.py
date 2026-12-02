@@ -277,6 +277,8 @@ def refresh_match_odds(db: Session, settings: Settings, match_id: str, now: date
         if ev is not None:
             n1, n2 = competitor_names(ev)
             swapped = orientation(match, n1, n2)
+            if swapped is None:  # ссылка могла быть сделана вторым проходом («Оренбуржье» ~ «Оренбург»)
+                swapped = loose_orientation(match, n1, n2)
             if swapped is None:  # ссылка устарела (другой матч) — котировки не берём
                 run.status, run.error = "error", f"Команды не совпали: {n1} — {n2}"
             else:
