@@ -150,3 +150,47 @@ def check_worker(db: Session, settings: Settings, now: datetime | None = None) -
         _send(db, settings, f"source-up:worker:{now.strftime('%Y%m%d%H%M')}", "✅ SPORTIQ: фоновый обработчик снова работает.")
     return alive
 
+
+
+# --- нет итога события экспресса ---------------------------------------------------------------
+
+# Ожидаемая длительность матча и запас: итог должен появиться в течение RESULT_GRACE после ожидаемого окончания.
+MATCH_DURATION = {"football": timedelta(minutes=110), "hockey": timedelta(minutes=140),
+                  "basketball": timedelta(minutes=125), "volleyball": timedelta(minutes=95),
+                  "tennis": timedelta(hours=4)}
+RESULT_GRACE = timedelta(hours=3)
+RESULT_LOOKBACK = timedelta(days=3)
+
+
+def check_results(db: Session, settings: Settings, now: datetime | None = None) -> list[str]:
+    """Событие экспресса (бота или своё) не рассчитано через 3 часа после ожидаемого окончания матча —
+    одно оповещение администраторам на матч (все виды спорта). Автоматические попытки при этом продолжаются."""
+    from app.models import HistoryEvent, Match
+
+    now = now or utcnow()
+    since = (now - RESULT_LOOKBACK).date().isoformat()
+    alerted: list[str] = []
+    seen: set[str] = set()
+    for he in db.scalars(select(HistoryEvent).where(HistoryEvent.status == "pending", HistoryEvent.date >= since,
+                                                    HistoryEvent.is_demo.is_(False))):
+        p = he.payload or {}
+        mid = p.get("matchId")
+        if not mid or mid in seen:
+            continue
+        seen.add(mid)
+        match = db.get(Match, mid)
+        if match is None or match.status in ("postponed", "cancelled"):
+            continue
+        start = _utc(match.start_time)
+        due = start + MATCH_DURATION.get(match.sport, timedelta(hours=2)) + RESULT_GRACE
+        if now < due:
+            continue
+        state = "идёт" if match.status == "live" else "завершён без нужных данных" if match.status == "finished" else "нет итога"
+        _send(db, settings, f"result-stuck:{mid}",
+              f"SPORTIQ: нет итога события «{p.get('participantA')} — {p.get('participantB')}» "
+              f"({p.get('outcomeText')}). Матч начался {start.strftime('%d.%m %H:%M')} UTC, сейчас: {state}. "
+              "Автоматические попытки продолжаются; если итог не появится — нужна проверка.")
+        alerted.append(mid)
+    if alerted:
+        db.commit()
+    return alerted

@@ -126,3 +126,36 @@ def test_worker_watchdog_alerts_once_and_recovers() -> None:
         db.commit()
         assert check_worker(db, s, now + timedelta(minutes=10)) is True
         assert db.query(NotificationOutbox).count() - before == 2 * sent  # «снова работает»
+
+
+def test_stuck_result_alert_once_per_match() -> None:
+    """Событие экспресса без итога через 3 ч после ожидаемого окончания — одно оповещение администратору."""
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import delete, func, select
+
+    from app.config import get_settings
+    from app.db import SessionLocal
+    from app.models import HistoryEvent, Match, NotificationOutbox
+    from app.services.monitoring import check_results
+
+    now = datetime(2027, 1, 10, 12, tzinfo=timezone.utc)
+    with SessionLocal() as db:
+        db.add(Match(id="stuck-m1", sport="volleyball", competition_id="vb-rus-superleague-men", date="2027-01-10",
+                     start_time=now - timedelta(hours=6), status="live", is_demo=False,
+                     payload={"participantA": "A", "participantB": "B"}))
+        db.add(Match(id="stuck-m2", sport="football", competition_id="fb-eng-premier-league", date="2027-01-10",
+                     start_time=now - timedelta(hours=2), status="live", is_demo=False, payload={}))
+        for mid in ("stuck-m1", "stuck-m2"):
+            db.add(HistoryEvent(id=f"he-x-{mid}", date="2027-01-10", sport="volleyball", status="pending", is_demo=False,
+                                payload={"matchId": mid, "participantA": "A", "participantB": "B", "outcomeText": "Фора"}))
+        db.commit()
+        assert check_results(db, get_settings(), now) == ["stuck-m1"]  # второй матч ещё в пределах срока
+        check_results(db, get_settings(), now)
+        sent = db.scalar(select(func.count()).select_from(NotificationOutbox)
+                         .where(NotificationOutbox.idempotency_key.like("result-stuck:stuck-m1:%")))
+        assert sent == len(get_settings().alert_telegram_ids or get_settings().allowed_telegram_ids[:1])
+        db.execute(delete(HistoryEvent).where(HistoryEvent.id.like("he-x-stuck-%")))
+        db.execute(delete(NotificationOutbox).where(NotificationOutbox.idempotency_key.like("result-stuck:%")))
+        db.execute(delete(Match).where(Match.id.like("stuck-m%")))
+        db.commit()

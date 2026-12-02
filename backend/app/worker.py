@@ -30,7 +30,7 @@ from app.ai.explainer import explain_pending
 from app.services.express import build_expresses
 from app.services.gameday import game_day, game_day_iso
 from app.services.lifecycle import notify_built, notify_lineups, notify_match_events, run_rechecks, settle
-from app.services.monitoring import check_sources
+from app.services.monitoring import check_results, check_sources
 from app.services.match_context import odds_history
 from app.services.odds import fetch_match_odds, is_fresh, last_fetch_time
 from app.services.seed import seed_catalog
@@ -510,6 +510,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
             try:
                 if _due("source_monitor", 10, now):
                     check_sources(db, settings, now)  # оповещение о длительной недоступности источника
+                    check_results(db, settings, now)  # событие экспресса без итога спустя 3 ч после окончания
             except Exception:  # noqa: BLE001
                 logger.exception("Шаг source_monitor завершился ошибкой")
                 db.rollback()
