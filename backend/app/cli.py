@@ -107,6 +107,10 @@ def main() -> None:
     backfill.add_argument("--ahead", type=int, default=1)
     backfill.add_argument("--sport", choices=sorted(HOSTS), action="append")
     sub.add_parser("enrich")
+    me = sub.add_parser("model-eval", help="model-v1 против рынка на сыгранных матчах (обучение/проверка по времени)")
+    me.add_argument("--since", required=True, help="YYYY-MM-DD")
+    me.add_argument("--variant", default="latest", choices=["latest", "opening"])
+    me.add_argument("--out", default=None)
     pa = sub.add_parser("precheck-audit", help="учёт ИИ-проверки кандидатов: итоги и сдвиг коэффициентов")
     pa.add_argument("--out", default=None, help="JSON-файл с подробностями")
     sub.add_parser("tennis-rankings")
@@ -349,6 +353,17 @@ def main() -> None:
             with _tennis_client() as tc:
                 print(f"Обновлено записей рейтинга: {sync_tennis_rankings(db, tc, settings, force=True)}")
 
+
+        elif args.command == "model-eval":
+            import json as _json
+
+            from app.services.model_eval import evaluate
+
+            res = evaluate(db, date.fromisoformat(args.since), args.variant)
+            for name, v in res.get("sports", {}).items():
+                print(name, _json.dumps({k: v[k] for k in ("train", "test", "logloss", "marketV1") if k in v}, ensure_ascii=False))
+            if args.out:
+                Path(args.out).write_text(_json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
 
         elif args.command == "precheck-audit":
             import json as _json
