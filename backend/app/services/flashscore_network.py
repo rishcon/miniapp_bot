@@ -303,11 +303,12 @@ def page_due(db: Session, comp: Competition, link: ExternalEntityLink, now: date
     return now - _utc(datetime.fromisoformat(fetched)) >= (PAGE_REFRESH_ACTIVE if active else PAGE_REFRESH_IDLE)
 
 
-def sync_competition(db: Session, client: FlashscoreClient, comp: Competition, report: NetReport, now: datetime) -> None:
+def sync_competition(db: Session, client: FlashscoreClient, comp: Competition, report: NetReport, now: datetime,
+                     force: bool = False) -> None:
     link = page_link(db, comp.id)
     if link is None or not link.external_id:
         return
-    if not page_due(db, comp, link, now):
+    if not force and not page_due(db, comp, link, now):
         report.inc("league_pages_fresh")
         return
     docs = client.page_documents(link.external_id)
@@ -477,13 +478,74 @@ def detail_plan(db: Session, now: datetime, settings: Settings, *, near_only: bo
     return plan
 
 
+# Итог матча: на странице турнира идущих и только что сыгранных матчей нет, результат появляется после
+# окончания. Пока матч должен был уже закончиться, а итога нет, страница его турнира читается раз в 10 минут.
+EXPECTED_DURATION = {"football": timedelta(minutes=110), "hockey": timedelta(minutes=140),
+                     "basketball": timedelta(minutes=125), "volleyball": timedelta(minutes=95)}
+FINISH_WATCH_FOR = timedelta(hours=8)
+FINISH_PAGE_EVERY = timedelta(minutes=10)
+
+
+def finishing_competitions(db: Session, now: datetime) -> dict[str, list[int]]:
+    """Турниры, у которых матч уже должен был закончиться, а итога в архиве ещё нет: id турнира → матчи."""
+    out: dict[str, list[int]] = {}
+    sports: dict[str, str] = {}
+    for fm in db.scalars(select(FootballMatch).where(
+            FootballMatch.source == PROVIDER, FootballMatch.status.in_(("live", "upcoming")),
+            FootballMatch.competition_id.is_not(None), FootballMatch.start_time >= now - FINISH_WATCH_FOR,
+            FootballMatch.start_time <= now)):
+        cid = fm.competition_id
+        if cid not in sports:
+            comp = db.get(Competition, cid)
+            sports[cid] = comp.sport if comp is not None else ""
+        duration = EXPECTED_DURATION.get(sports[cid])
+        if duration is not None and now - _utc(fm.start_time) >= duration:
+            out.setdefault(cid, []).append(fm.id)
+    return out
+
+
+def refresh_card(db: Session, fm: FootballMatch, comp: Competition) -> bool:
+    """Обновить связанную карточку одного матча из архива (как sync_cards, без обхода окна)."""
+    if not fm.match_id:
+        return False
+    m = db.get(Match, fm.match_id)
+    if m is None:
+        return False
+    fresh = card_payload(db, fm, comp, m.id)
+    m.payload = {**m.payload, **{k: fresh[k] for k in PROVIDER_FIELDS}}
+    m.status, m.start_time, m.date = fm.status, _utc(fm.start_time), fresh["date"]
+    return True
+
+
+def refresh_finishing(db: Session, client: FlashscoreClient, now: datetime) -> int:
+    """Страницы турниров, где ждём итог матча, — не чаще раза в 10 минут; карточки этих матчей — сразу."""
+    done = 0
+    for cid, fm_ids in finishing_competitions(db, now).items():
+        link = page_link(db, cid)
+        comp = db.get(Competition, cid)
+        if link is None or comp is None or comp.sport not in LEAGUE_SPORTS:
+            continue
+        fetched = (link.evidence or {}).get("pageFetchedAt")
+        if fetched and now - _utc(datetime.fromisoformat(fetched)) < FINISH_PAGE_EVERY:
+            continue
+        _soft(db, NetReport(), f"Итоги {cid}", sync_competition, db, client, comp, NetReport(), now, True)
+        for fid in fm_ids:
+            fm = db.get(FootballMatch, fid)
+            if fm is not None:
+                refresh_card(db, fm, comp)
+        db.commit()
+        done += 1
+    return done
+
+
 def run_prematch_cycle(db: Session, settings: Settings, now: datetime | None = None,
                        client: FlashscoreClient | None = None) -> int:
-    """Быстрый цикл (раз в 5 минут): матчи ближайших 2,5 часов — состав до официального, коэффициенты.
-    Возвращает число обработанных матчей; без плана — ни одного запроса."""
+    """Быстрый цикл (раз в 5 минут): матчи ближайших 2,5 часов — состав до официального, коэффициенты;
+    итоги матчей, которые уже должны были закончиться. Без плана — ни одного запроса."""
     now = now or utcnow()
     plan = detail_plan(db, now, settings, near_only=True)
-    if not plan:
+    finishing = finishing_competitions(db, now)
+    if not plan and not finishing:
         return 0
     own = client is None
     if own:
@@ -493,6 +555,8 @@ def run_prematch_cycle(db: Session, settings: Settings, now: datetime | None = N
             return 0
     done = 0
     try:
+        if finishing:
+            done += refresh_finishing(db, client, now)
         for fm, parts in plan:
             run = fetch_match_parts(db, settings, fm, parts, kind="prematch", client=client, now=now)
             done += 1
@@ -718,7 +782,9 @@ def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: st
 
     home, away = db.get(Team, fm.home_team_id), db.get(Team, fm.away_team_id)
     fetched = _iso(fm.fetched_at)
-    score = f"{fm.home_score}:{fm.away_score}" if fm.status in ("live", "finished") and fm.home_score is not None else None
+    # Живого счёта у источника нет: у идущего матча на странице турнира — снимок на момент её загрузки
+    # (обычно 0:0 у начала). Показывать его как текущий счёт нельзя — только итог завершённого матча.
+    score = f"{fm.home_score}:{fm.away_score}" if fm.status == "finished" and fm.home_score is not None else None
     if comp.sport == "hockey":
         periods = hockey_periods(fm)
     elif comp.sport == "basketball":
@@ -737,7 +803,8 @@ def card_payload(db: Session, fm: FootballMatch, comp: Competition, match_id: st
         "competitionId": comp.id, "tournament": comp.name, "round": fm.round or "", "gender": comp.gender,
         "date": game_day_iso(fm.start_time), "startTimeIso": _iso(fm.start_time),
         "lastUpdatedIso": fetched, "participantA": home.name if home else "—", "participantB": away.name if away else "—",
-        "venue": fm.venue or "", "city": fm.city or "", "status": fm.status, "score": score, "periodScores": periods,
+        "venue": fm.venue or "", "city": fm.city or "", "status": fm.status, "score": score,
+        "periodScores": periods if fm.status == "finished" else [],
         "provider": {"name": PROVIDER, "externalId": fm.external_id, "status": fm.stage_code, "fetchedAt": fetched},
         "predictionStatus": "pending_analysis",
         "prediction": {"outcomeText": "Анализ не выполнен", "outcomeType": "win", "gamePeriod": "—", "odds": None,

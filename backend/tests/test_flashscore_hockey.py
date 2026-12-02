@@ -330,3 +330,29 @@ def test_active_league_page_comes_before_match_details() -> None:
         with net.make_client(db, s, transport=httpx.MockTransport(fake), sleep=lambda _: None, max_requests=1) as c:
             net.run_cycle(db, s, NOW, competition_ids=["hk-khl"], history=False, client=c)
         assert [r.url.path for r in fake.calls[n:]] == ["/hockey/russia/khl/"]
+
+
+def test_finished_match_awaited_and_live_score_hidden() -> None:
+    """Матч, который уже должен был закончиться, ставит страницу турнира в частое обновление; счёт идущего
+    матча (снимок страницы у начала) в карточке не показывается."""
+    from datetime import timedelta
+
+    from sqlalchemy import delete
+
+    t0 = NOW + timedelta(days=40)
+    with SessionLocal() as db:
+        long_ago = FootballMatch(source="flashscore", external_id="khl-fin", competition_id="hk-khl", status="live",
+                                 start_time=t0 - timedelta(hours=2, minutes=40), home_score=0, away_score=0,
+                                 format_version="1", extra={}, details={}, completeness={})
+        just_started = FootballMatch(source="flashscore", external_id="khl-live", competition_id="hk-khl", status="live",
+                                     start_time=t0 - timedelta(minutes=40), home_score=0, away_score=0,
+                                     format_version="1", extra={}, details={}, completeness={})
+        db.add_all([long_ago, just_started])
+        db.commit()
+        due = net.finishing_competitions(db, t0)
+        assert due.get("hk-khl") == [long_ago.id]  # идущий 40 минут — ещё рано
+        comp = db.get(Competition, "hk-khl")
+        payload = net.card_payload(db, just_started, comp, "fs-hockey-khl-live")
+        assert payload["status"] == "live" and payload["score"] is None and payload["periodScores"] == []
+        db.execute(delete(FootballMatch).where(FootballMatch.external_id.in_(("khl-fin", "khl-live"))))
+        db.commit()
