@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
@@ -283,6 +284,46 @@ def _with_ai(db: Session, version: ExpressReportVersion) -> JsonObject:
     """Версия отчёта + ИИ-объяснение, если оно прошло проверку (сама версия не меняется)."""
     explanation = latest_ok(db, version.id)
     return {**version.payload, "aiExplanation": explanation} if explanation else version.payload
+
+
+class CustomExpressRequest(BaseModel):
+    date: str
+    sports: list[str] = Field(min_length=1, max_length=5)
+    legs: int = Field(default=3, ge=2, le=4)
+    min_total: float = Field(default=3.0, alias="minTotal", ge=1.5, le=20)
+    markets: list[str] = Field(default_factory=lambda: ["win", "total", "handicap"], min_length=1)
+    risk: str = "balance"
+    exclude: list[str] = Field(default_factory=list, max_length=50)
+
+    model_config = {"populate_by_name": True}
+
+
+@router.post("/expresses/custom")
+def custom_express(body: CustomExpressRequest, user: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    """«Собрать свой экспресс» по параметрам пользователя (market-v1); сохраняется как «Мой экспресс №N»."""
+    from app.services.custom_express import CustomExpressError, CustomParams, build_custom
+
+    day = _iso_date(body.date, "date")
+    try:
+        report = build_custom(db, settings, CustomParams(date=day, sports=body.sports, legs=body.legs,
+                                                         min_total=body.min_total, markets=tuple(body.markets),
+                                                         risk=body.risk, exclude=tuple(body.exclude)),
+                              owner_telegram_id=user.telegram_id)
+    except CustomExpressError as exc:
+        raise api_error(422, "no_express", str(exc)) from exc
+    latest = _latest_version(report)
+    return _with_results(db, report.id, latest.payload)
+
+
+@router.delete("/expresses/{express_id}")
+def custom_express_delete(express_id: str, _: UserDep, db: DbDep) -> JsonObject:
+    from app.services.custom_express import CustomExpressError, delete_custom
+
+    try:
+        delete_custom(db, express_id)
+    except CustomExpressError as exc:
+        raise api_error(422, "cannot_delete", str(exc)) from exc
+    return {"deleted": express_id}
 
 
 @router.get("/expresses/{express_id}")

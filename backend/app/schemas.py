@@ -51,6 +51,9 @@ class NotificationSettings(CamelModel):
     preliminary_ready: bool = True
     recheck_ready: bool = True
     lineups_confirmed: bool = True
+    match_started: bool = True
+    match_finished: bool = True
+    express_finished: bool = True
 
 
 class UserSettingsDTO(CamelModel):

@@ -259,7 +259,10 @@ export function HistoryPage({
                     <ResultDot status={HISTORY_DOT[exp.status]} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{exp.title}</span>
+                        <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
+                          {exp.title}
+                          {exp.custom && <span className="ml-1.5 text-[13px] font-normal text-[#8E8E93]">мой</span>}
+                        </span>
                         <span className="text-[17px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7]">
                           {exp.totalOdds.toFixed(2)}
                         </span>

@@ -558,8 +558,23 @@ export interface AiExplanation {
   note: string;
 }
 
+/** Параметры «Собрать свой экспресс». */
+export type CustomRisk = 'safe' | 'balance' | 'bold';
+export type CustomMarket = 'win' | 'total' | 'handicap';
+export interface CustomExpressParams {
+  date: string;
+  sports: SportId[];
+  legs: 2 | 3 | 4;
+  minTotal: number;
+  markets: CustomMarket[];
+  risk: CustomRisk;
+  exclude?: string[];
+}
+
 export interface ExpressPrediction {
   id: string;
+  /** Свой экспресс пользователя («Мой экспресс №N»): параметры сборки. */
+  custom?: { params: CustomExpressParams; note?: string } | null;
   title: string; // Экспресс №1 / Экспресс №2
   date: string; // YYYY-MM-DD
   totalOdds: number;
@@ -607,6 +622,8 @@ export interface ExpressHistoryLeg {
 
 export interface ExpressHistoryItem {
   id: string;
+  /** Собран пользователем («Мой экспресс»). */
+  custom?: boolean;
   title: string;
   date: string; // YYYY-MM-DD
   totalOdds: number;
@@ -655,6 +672,9 @@ export interface UserSettings {
     preliminaryReady: boolean;
     recheckReady: boolean;
     lineupsConfirmed: boolean;
+    matchStarted: boolean;
+    matchFinished: boolean;
+    expressFinished: boolean;
   };
   timezone: string;
   theme: ThemeMode;

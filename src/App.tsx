@@ -42,6 +42,7 @@ import {
   EventHistoryItem,
   ExpressHistoryItem,
   ExpressPrediction,
+  CustomExpressParams,
   MatchItem,
   UserSettings,
 } from './types/analytics';
@@ -309,6 +310,24 @@ export default function App() {
     }
   }, []);
 
+  /** «Собрать свой экспресс»: после сборки — переход на день экспресса и обновление списка. */
+  const handleBuildCustom = useCallback(
+    async (params: CustomExpressParams) => {
+      await sportiqApi.buildCustomExpress(params);
+      if (params.date !== selectedDate) setSelectedDate(params.date);
+      else await loadExpresses(params.date);
+    },
+    [selectedDate, loadExpresses],
+  );
+
+  const handleDeleteExpress = useCallback(
+    async (expressId: string) => {
+      await sportiqApi.deleteExpress(expressId);
+      await loadExpresses(selectedDate);
+    },
+    [selectedDate, loadExpresses],
+  );
+
   /** История — только за выбранный период, без загрузки всего архива. */
   const loadHistory = useCallback(async (from: string, to: string) => {
     try {
@@ -514,6 +533,8 @@ export default function App() {
                 onSelectExpress={handleSelectExpress}
                 onSelectMatch={handleSelectMatch}
                 onRefresh={() => void refreshAll()}
+                onBuildCustom={settings.dataMode === 'demo' ? undefined : handleBuildCustom}
+                onDeleteExpress={handleDeleteExpress}
               />
             </PullToRefresh>
           ) : activeTab === 'matches' ? (

@@ -13,6 +13,7 @@ import {
   DataSourceHealth,
   EventHistoryItem,
   ExpressHistoryItem,
+  CustomExpressParams,
   ExpressPrediction,
   FootballDetails,
   MatchItem,
@@ -317,8 +318,18 @@ class SportiqApiService {
       if (code === 'unauthorized') this.session = null;
       const retryHeader = response.headers.get('Retry-After');
       const retryAfterSec = retryHeader ? Number(retryHeader) || undefined : undefined;
-      // Текст ошибки сервера не показываем как есть: только известные сообщения.
-      throw new ApiServiceError(code, STATUS_MESSAGES[code], {
+      // Текст ошибки сервера не показываем как есть: только известные сообщения
+      // и пояснения сборки своего экспресса (коды no_express / cannot_delete).
+      let message = STATUS_MESSAGES[code];
+      if (response.status === 422) {
+        try {
+          const body = (await response.clone().json()) as { code?: string; message?: string };
+          if ((body.code === 'no_express' || body.code === 'cannot_delete') && body.message) message = body.message;
+        } catch {
+          /* тело без JSON — общее сообщение */
+        }
+      }
+      throw new ApiServiceError(code, message, {
         status: response.status,
         retryAfterSec,
       });
@@ -343,6 +354,24 @@ class SportiqApiService {
       );
     }
     return DEMO_EXPRESSES.filter((e) => e.date === date);
+  }
+
+  /** «Собрать свой экспресс» по параметрам пользователя (только с сервером). */
+  public async buildCustomExpress(params: CustomExpressParams): Promise<ExpressPrediction> {
+    if (!this.useRemoteBackend) {
+      throw new ApiServiceError('validation', 'В демо-режиме свой экспресс не собирается.');
+    }
+    return this.requestJson<ExpressPrediction>(
+      '/api/v1/expresses/custom',
+      { method: 'POST', body: JSON.stringify(params) },
+      { timeoutMs: REFRESH_TIMEOUT_MS },
+    );
+  }
+
+  /** Удалить свой экспресс (пока ни один матч не начался). */
+  public async deleteExpress(expressId: string): Promise<void> {
+    if (!this.useRemoteBackend) return;
+    await this.requestJson<{ deleted: string }>(`/api/v1/expresses/${encodeURIComponent(expressId)}`, { method: 'DELETE' });
   }
 
   /** Подробности футбольного матча из архива; в демо-режиме — недоступны (не выдумываются). */

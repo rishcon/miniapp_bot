@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { IoCalendarOutline, IoChevronBack, IoChevronForward, IoRefresh } from 'react-icons/io5';
+import { IoAdd, IoCalendarOutline, IoChevronBack, IoChevronForward, IoRefresh } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
 import { triggerHaptic } from '../services/telegram';
-import { ExpressLeg, ExpressPrediction, LegResultStatus, UserSettings } from '../types/analytics';
+import { CustomExpressParams, ExpressLeg, ExpressPrediction, LegResultStatus, UserSettings } from '../types/analytics';
 import {
   formatTimeInTimezone,
   getExpressesByDate,
   shiftIsoDate,
 } from '../utils/analyticsLogic';
+import { CustomExpressSheet } from './CustomExpressSheet';
 import { CARD, ExpressCard, ResultDot } from './ui/ExpressCard';
 import { LargeTitle } from './ui/LargeTitle';
 import { Segmented } from './ui/Segmented';
@@ -25,6 +26,9 @@ interface TodayPageProps {
   isLoadingExpresses?: boolean;
   /** Ошибка загрузки экспрессов за выбранную дату. */
   expressesError?: string | null;
+  /** «Собрать свой экспресс»: ошибка — исключение с понятным текстом. */
+  onBuildCustom?: (params: CustomExpressParams) => Promise<void>;
+  onDeleteExpress?: (expressId: string) => Promise<void>;
 }
 
 /** Текущее время, обновляемое раз в 30 секунд (обратный отсчёт до матча). */
@@ -176,7 +180,12 @@ export function TodayPage({
   onRefresh,
   isLoadingExpresses = false,
   expressesError = null,
+  onBuildCustom,
+  onDeleteExpress,
 }: TodayPageProps) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const dayExpresses = getExpressesByDate(expresses, selectedDate, {
     enabledSports: settings.selectedSports,
     enabledCompetitionIds: settings.selectedCompetitionIds,
@@ -195,6 +204,48 @@ export function TodayPage({
     onChangeDate(next);
   };
   const isDemo = settings.dataMode === 'demo' || dayExpresses.some((e) => e.isDemo);
+  const isMine = (e: ExpressPrediction) => Boolean(e.custom) || e.id.startsWith('my-');
+  const botExpresses = dayExpresses.filter((e) => !isMine(e));
+  const myExpresses = dayExpresses.filter(isMine);
+  const canBuild = Boolean(onBuildCustom) && selectedDate >= todayDate && selectedDate <= shiftIsoDate(todayDate, 1);
+
+  const rebuild = async (e: ExpressPrediction) => {
+    if (!onBuildCustom || !e.custom) return;
+    setBusyId(e.id);
+    setActionError(null);
+    try {
+      await onBuildCustom({ ...e.custom.params, exclude: e.legs.map((l) => l.matchId) });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Не удалось собрать заново.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+  const remove = async (e: ExpressPrediction) => {
+    if (!onDeleteExpress) return;
+    setBusyId(e.id);
+    setActionError(null);
+    try {
+      await onDeleteExpress(e.id);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Не удалось удалить.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+  const buildButton = canBuild && (
+    <button
+      type="button"
+      onClick={() => {
+        triggerHaptic('light');
+        setSheetOpen(true);
+      }}
+      className={`${CARD} w-full min-h-[52px] px-4 flex items-center justify-center gap-2 text-[17px] font-semibold text-[#007AFF] dark:text-[#0A84FF] pressable`}
+    >
+      <IoAdd className="w-[22px] h-[22px]" aria-hidden="true" />
+      Собрать свой экспресс
+    </button>
+  );
 
   const refreshButton = (
     <button
@@ -259,40 +310,103 @@ export function TodayPage({
               Повторить
             </button>
           </div>
-        ) : dayExpresses.length === 0 ? (
-          <div className="py-14 text-center space-y-2">
-            <IoCalendarOutline className="w-8 h-8 mx-auto text-[#C7C7CC] dark:text-[#48484A]" aria-hidden="true" />
-            <p className="text-[17px] font-semibold text-[#111111] dark:text-[#F5F5F7]">Экспрессов нет</p>
-            <p className="text-[14px] text-[#6E6E73] dark:text-[#8E8E93] max-w-[260px] mx-auto">
-              На этот день рынок не дал событий по правилам отбора.
-            </p>
-            {selectedDate !== todayDate && (
-              <button
-                type="button"
-                onClick={() => changeDate(todayDate)}
-                className="min-h-[40px] px-3 text-[15px] text-[#007AFF] dark:text-[#0A84FF]"
-              >
-                К сегодняшнему дню
-              </button>
-            )}
-          </div>
         ) : (
           <>
-            <DaySummary expresses={dayExpresses} timezone={settings.timezone} onSelectMatch={onSelectMatch} />
-            <div className="space-y-4 stagger">
-              {dayExpresses.map((express) => (
-                <ExpressCard
-                  key={express.id}
-                  express={express}
-                  timezone={settings.timezone}
-                  onSelectExpress={onSelectExpress}
-                  onSelectMatch={onSelectMatch}
-                />
-              ))}
-            </div>
+            {botExpresses.length === 0 ? (
+              <div className="py-10 text-center space-y-2">
+                <IoCalendarOutline className="w-8 h-8 mx-auto text-[#C7C7CC] dark:text-[#48484A]" aria-hidden="true" />
+                <p className="text-[17px] font-semibold text-[#111111] dark:text-[#F5F5F7]">Экспрессов бота нет</p>
+                <p className="text-[15px] text-[#6E6E73] dark:text-[#8E8E93] max-w-[280px] mx-auto">
+                  На этот день рынок не дал событий по правилам отбора{canBuild ? ' — можно собрать свой.' : '.'}
+                </p>
+                {selectedDate !== todayDate && (
+                  <button
+                    type="button"
+                    onClick={() => changeDate(todayDate)}
+                    className="min-h-[40px] px-3 text-[15px] text-[#007AFF] dark:text-[#0A84FF]"
+                  >
+                    К сегодняшнему дню
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <DaySummary expresses={dayExpresses} timezone={settings.timezone} onSelectMatch={onSelectMatch} />
+                <div className="space-y-4 stagger">
+                  {botExpresses.map((express) => (
+                    <ExpressCard
+                      key={express.id}
+                      express={express}
+                      timezone={settings.timezone}
+                      onSelectExpress={onSelectExpress}
+                      onSelectMatch={onSelectMatch}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+
+            {myExpresses.length > 0 && (
+              <section aria-label="Мои экспрессы" className="space-y-3 pt-2">
+                <h2 className="px-1 text-[20px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">Мои экспрессы</h2>
+                {myExpresses.map((express) => {
+                  const started = express.legs.some((l) => Date.parse(l.startTimeIso) <= Date.now());
+                  return (
+                    <div key={express.id} className="space-y-1.5">
+                      <ExpressCard
+                        express={express}
+                        timezone={settings.timezone}
+                        onSelectExpress={onSelectExpress}
+                        onSelectMatch={onSelectMatch}
+                      />
+                      {!started && (
+                        <div className="flex justify-end gap-1 px-1">
+                          {express.custom && (
+                            <button
+                              type="button"
+                              disabled={busyId !== null}
+                              onClick={() => void rebuild(express)}
+                              className="min-h-[40px] px-3 text-[15px] text-[#007AFF] dark:text-[#0A84FF] disabled:opacity-50"
+                            >
+                              {busyId === express.id ? 'Собираю…' : 'Собрать заново'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busyId !== null}
+                            onClick={() => void remove(express)}
+                            className="min-h-[40px] px-3 text-[15px] text-[#E5352B] dark:text-[#FF453A] disabled:opacity-50"
+                          >
+                            Удалить
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            )}
+
+            {actionError && (
+              <p role="alert" className="px-1 text-[15px] text-[#111111] dark:text-[#F5F5F7]">
+                {actionError}
+              </p>
+            )}
+            {buildButton}
           </>
         )}
       </div>
+
+      {onBuildCustom && (
+        <CustomExpressSheet
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          todayDate={todayDate}
+          initialDate={selectedDate}
+          sports={settings.selectedSports}
+          onBuild={onBuildCustom}
+        />
+      )}
     </div>
   );
 }

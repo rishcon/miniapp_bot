@@ -29,7 +29,7 @@ from app.providers.api_sports import HOSTS, ApiSportsClient
 from app.ai.explainer import explain_pending
 from app.services.express import build_expresses
 from app.services.gameday import game_day, game_day_iso
-from app.services.lifecycle import notify_built, notify_lineups, run_rechecks, settle
+from app.services.lifecycle import notify_built, notify_lineups, notify_match_events, run_rechecks, settle
 from app.services.monitoring import check_sources
 from app.services.match_context import odds_history
 from app.services.odds import fetch_match_odds, is_fresh, last_fetch_time
@@ -487,6 +487,11 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                 settle(db, settings)
             except Exception:  # noqa: BLE001
                 logger.exception("Шаг settle завершился ошибкой")
+                db.rollback()
+            try:
+                notify_match_events(db, settings, now)  # матч начался / завершён, экспресс решён
+            except Exception:  # noqa: BLE001
+                logger.exception("Шаг match_events завершился ошибкой")
                 db.rollback()
             try:
                 notify_lineups(db, settings, now)  # «вышел официальный состав» по событиям экспрессов

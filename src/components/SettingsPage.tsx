@@ -276,6 +276,9 @@ export function SettingsPage({
                 key: 'lineupsConfirmed' as const,
                 label: 'Публикация официальных составов',
               },
+              { key: 'matchStarted' as const, label: 'Матч из экспресса начался' },
+              { key: 'matchFinished' as const, label: 'Матч завершён: прошло или нет' },
+              { key: 'expressFinished' as const, label: 'Итог экспресса' },
             ].map((item) => (
               <div
                 key={item.key}

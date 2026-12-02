@@ -397,7 +397,8 @@ def settle(db: Session, settings: Settings) -> int:
         hid = f"hx-{report.id}"
         row = db.get(HistoryExpress, hid)
         data = {"id": hid, "title": report.title, "date": report.date, "totalOdds": last["totalOdds"], "status": overall,
-                "note": f"Методика {last.get('method', '')}. Версий отчёта: {len(report.versions)}.", "legs": hist_legs, "isDemo": False}
+                "note": f"Методика {last.get('method', '')}. Версий отчёта: {len(report.versions)}.", "legs": hist_legs, "isDemo": False,
+                "custom": report.id.startswith("my-")}
         if row is None:
             db.add(HistoryExpress(id=hid, date=report.date, status=overall, is_demo=False, payload=data))
             updated += 1
@@ -466,3 +467,55 @@ def notify_built(db: Session, settings: Settings, reports: list[ExpressReport]) 
         lines = [f"• {leg['participantA']} — {leg['participantB']}: {leg['outcomeText']} ({leg['odds']:.2f})" for leg in p["legs"]]
         _notify(db, settings, f"prelim:{report.id}", "preliminaryReady",
                 f"{report.title} на {report.date}: общий кэф {p['totalOdds']:.2f} (предварительно)\n" + "\n".join(lines))
+
+
+EVENT_NOTIFY_WINDOW = timedelta(hours=12)  # старые матчи и экспрессы не оповещаются (в т. ч. при первом запуске)
+RESULT_WORD = {"won": "✅ Прошло", "lost": "❌ Не прошло", "refund": "↩️ Возврат", "cancelled": "⛔ Отменено"}
+
+
+def notify_match_events(db: Session, settings: Settings, now: datetime | None = None) -> int:
+    """Матч из экспресса начался; матч завершён (итог события со счётом); экспресс решён целиком.
+    Переключатели matchStarted / matchFinished / expressFinished. Один раз на событие (ключи outbox)."""
+    from zoneinfo import ZoneInfo
+
+    now = now or utcnow()
+    tz = ZoneInfo(settings.timezone_default)
+    before = db.scalar(select(func.count()).select_from(NotificationOutbox)) or 0
+    started: dict[str, list[tuple[ExpressReport, dict[str, Any]]]] = {}
+    for report in _active_reports(db):
+        legs = report.versions[-1].payload["legs"]
+        if not legs:
+            continue
+        for leg in legs:
+            if leg.get("status") == "cancelled":
+                continue
+            start = _start(leg)
+            if start <= now <= start + EVENT_NOTIFY_WINDOW:
+                started.setdefault(leg["matchId"], []).append((report, leg))
+                he = db.get(HistoryEvent, f"he-{report.id}-{leg['matchId']}")
+                if he is not None and he.status in RESULT_WORD:
+                    score = (he.payload or {}).get("actualScore") or ""
+                    _notify(db, settings, f"leg-result:{report.id}:{leg['matchId']}", "matchFinished",
+                            f"{RESULT_WORD[he.status]}: {leg['participantA']} — {leg['participantB']} {score}\n"
+                            f"{leg['outcomeText']} ({leg['odds']:.2f}) · {report.title}")
+        last_start = max(_start(leg) for leg in legs)
+        hx = db.get(HistoryExpress, f"hx-{report.id}")
+        if hx is not None and hx.status in ("won", "lost", "refund") and now - last_start <= EVENT_NOTIFY_WINDOW * 2:
+            p = report.versions[-1].payload
+            word = {"won": "🎉 Экспресс прошёл", "lost": "Экспресс не прошёл", "refund": "Экспресс — возврат"}[hx.status]
+            _notify(db, settings, f"express-result:{report.id}", "expressFinished",
+                    f"{word}: {report.title} на {report.date}, общий кэф {p['totalOdds']:.2f}.")
+    for match_id, items in started.items():
+        match = db.get(Match, match_id)
+        if match is None:
+            continue
+        report, leg = items[0]
+        start = _start(leg)
+        if now - start > timedelta(minutes=30):
+            continue  # о начале сообщаем только в первые 30 минут, а не задним числом
+        refs = "; ".join(f"{r.title}: {lg['outcomeText']} ({lg['odds']:.2f})" for r, lg in items)
+        _notify(db, settings, f"match-start:{match_id}", "matchStarted",
+                f"▶️ Начался матч: {leg['participantA']} — {leg['participantB']} "
+                f"({start.astimezone(tz).strftime('%H:%M')}, {leg['tournament']}).\n{refs}")
+    db.commit()
+    return (db.scalar(select(func.count()).select_from(NotificationOutbox)) or 0) - before

@@ -27,7 +27,7 @@ export function BookmakerIcon({
   className?: string;
 }) {
   const info = bookmakerInfo(name);
-  if (!info.src) return <span className={className}>{info.name}</span>;
+  if (!info.src) return withName ? <span className={className}>{info.name}</span> : null;
   return (
     <span className={`inline-flex items-center gap-1.5 align-middle ${className}`} title={info.name}>
       <img

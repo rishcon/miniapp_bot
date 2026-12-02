@@ -384,8 +384,8 @@ def explain_pending(db: Session, settings: Settings, client: Any = None, days_ba
     since = (utcnow() - timedelta(days=days_back)).astimezone(timezone.utc).date().isoformat()
     done = 0
     for report in db.scalars(select(ExpressReport).where(ExpressReport.is_demo.is_(False), ExpressReport.date >= since)):
-        if not report.versions:
-            continue
+        if not report.versions or report.id.startswith("my-"):
+            continue  # свои экспрессы пользователя ИИ не объясняет (суточный лимит)
         latest = report.versions[-1]
         last = db.scalar(select(AiExplanation).where(AiExplanation.report_version_id == latest.id,
                                                      AiExplanation.status.in_(("ok", "rejected", "refused")))

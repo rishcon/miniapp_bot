@@ -419,7 +419,8 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     """Собирает недостающие экспрессы на дату по уже загруженным коэффициентам."""
     now = now or utcnow()
     tz = ZoneInfo(settings.timezone_default)
-    existing = list(db.scalars(select(ExpressReport).where(ExpressReport.date == local_date, ExpressReport.is_demo.is_(False))))
+    existing = [r for r in db.scalars(select(ExpressReport).where(ExpressReport.date == local_date, ExpressReport.is_demo.is_(False)))
+                if not r.id.startswith("my-")]  # свои экспрессы пользователя не занимают места бота
     slots = settings.express_max_per_day - len(existing)
     if slots <= 0:
         return []
