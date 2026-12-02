@@ -844,8 +844,22 @@ export function MatchDetailPage({
             {statsView === 'table' && (
               <>
             {/* Турнирное положение */}
-            <SectionBlock title="Турнирная таблица">
-              {match.standings.length === 0 ? (
+            <SectionBlock title={match.standings.length === 0 && match.standingsPositions?.length ? 'Место в таблице' : 'Турнирная таблица'}>
+              {match.standings.length === 0 && match.standingsPositions?.length ? (
+                <div className="space-y-2">
+                  <div className="divide-y divide-black/[0.07] dark:divide-white/[0.08]">
+                    {match.standingsPositions.map((p) => (
+                      <div key={p.side} className="py-2.5 first:pt-0 last:pb-0 flex items-center gap-3">
+                        <span className="w-10 shrink-0 text-[22px] font-bold tabular-nums text-[#111111] dark:text-[#F5F5F7]">
+                          {p.position}
+                        </span>
+                        <span className="text-[16px] font-medium text-[#111111] dark:text-[#F5F5F7] truncate">{p.participant}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[13px] text-[#8E8E93]">Полная таблица турнира недоступна — показаны места команд матча.</p>
+                </div>
+              ) : match.standings.length === 0 ? (
                 <NoDataMessage text="Турнирная таблица недоступна." />
               ) : (
                 <div className="overflow-x-auto space-y-1.5">

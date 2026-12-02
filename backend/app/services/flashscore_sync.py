@@ -1214,6 +1214,10 @@ def apply_card_blocks(db: Session, match: Match, payload: dict[str, Any]) -> dic
     positions = ((fm.details or {}).get("positions") or {}) if fm else {}
     if positions and not table and any(positions.values()):
         names = {"home": payload.get("participantA"), "away": payload.get("participantB")}
+        # места команд матча — когда полной таблицы нет (показываются блоком «Место в таблице»)
+        payload["standingsPositions"] = [{"participant": names[s], "position": int(p), "side": s}
+                                         for s, p in sorted(positions.items(), key=lambda kv: int(kv[1] or 999))
+                                         if p and s in names]
         text = "; ".join(f"{names[s]} — {p}-е место" for s, p in positions.items() if p and s in names)
         payload["standingsSource"] = (f"Официальное место в таблице (Flashscore): {text}. "
                                       + (payload.get("standingsSource") or ""))

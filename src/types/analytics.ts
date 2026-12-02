@@ -414,6 +414,8 @@ export interface MatchItem {
   prediction: MatchPredictionSummary;
   analyticsAvailable: boolean;
   standings: StandingRow[];
+  /** Места команд матча, когда полной таблицы нет. */
+  standingsPositions?: Array<{ participant: string; position: number; side: 'home' | 'away' }>;
   standingsSource?: string;
   recentA: RecentMatchEntry[];
   recentB: RecentMatchEntry[];
