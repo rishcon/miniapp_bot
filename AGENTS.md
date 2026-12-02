@@ -857,3 +857,8 @@ GitHub Actions на аккаунте **заблокированы по билл�
 **Проверки:** pytest 210/210, frontend 19/19.
 **Коммиты:** см. `git log` («Full season from team pages», «adopt archived league matches», «iOS home indicator»).
 
+### 2026-12-02 — Claude Sonnet 5.5 (Claude Code) — звёздочки в названиях команд
+**Сделано:** Flashscore помечает часть команд «*» («*Реал Мадрид») — метка убирается в разборе (`providers/flashscore/matches.py`), разово очищены 4 команды и 7 карточек. MLS исключена из расчётной таблицы (см. запись о таблицах).
+**Проверки:** pytest 210/210; карточка Реал Сосьедад — Реал Мадрид: названия без «*», таблица на 20 команд.
+**Коммиты:** см. `git log` («Strip Flashscore asterisk marker»).
+
