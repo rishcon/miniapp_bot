@@ -193,8 +193,22 @@ def link_events(db: Session, settings: Settings, now: datetime | None = None,
     run.items_received, run.items_saved = counts["events"], counts["linked"]
     run.details = {"counts": counts, "unmatched": unmatched}
     run.finished_at = utcnow()
+    _source_status(db, run)
     db.commit()
     return run
+
+
+def _source_status(db: Session, run: SyncRun) -> None:
+    """Строка «Olimpbet» в разделе «Источники данных»."""
+    from app.models import DataSource
+
+    src = db.get(DataSource, PROVIDER) or DataSource(id=PROVIDER, name="Olimpbet", scope="", status="offline")
+    db.add(src)
+    src.status = "online" if run.status == "ok" else "degraded"
+    src.scope = ("Коэффициенты Olimpbet.kz: исход, тотал, фора — футбол, хоккей, баскетбол, волейбол; матчи ближайших "
+                 f"48 ч, привязано {(run.details or {}).get('counts', {}).get('linked', 0)}")
+    if run.status == "ok":
+        src.last_sync = run.finished_at
 
 
 def _upsert_link(db: Session, sport: str, ext: str, match_id: str, now: datetime, counts: dict[str, int]) -> None:

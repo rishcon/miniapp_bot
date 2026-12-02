@@ -40,7 +40,10 @@ SOURCES = (
     Watched("tennis-api", "Tennis API (теннис)", "tennis-api", ("upcoming", "results", "rankings"),
             timedelta(hours=26), lambda s: bool(s.tennis_api_key)),
     Watched("rss", "Новостные RSS-ленты", "rss", ("rss",), timedelta(hours=6), lambda s: True),
+    Watched("olimpbet", "Olimpbet (коэффициенты)", "olimpbet", ("olimpbet_link", "odds"), timedelta(hours=3),
+            lambda s: s.olimpbet_enabled),
 )
+WORKER_DOWN = timedelta(minutes=20)
 
 
 def _utc(dt: datetime | None) -> datetime | None:
@@ -121,3 +124,29 @@ def check_sources(db: Session, settings: Settings, now: datetime | None = None) 
             _send(db, settings, f"source-up:{w.name}:{now.strftime('%Y%m%d%H%M')}",
                   f"✅ SPORTIQ: источник снова работает — {w.title}{dur}.")
     return down
+
+
+def check_worker(db: Session, settings: Settings, now: datetime | None = None) -> bool:
+    """Наблюдатель за worker (запускается в контейнере бота): worker отмечает шаги в sync_runs каждую минуту.
+    Нет отметок дольше WORKER_DOWN — одно сообщение; после восстановления — «снова работает». True — worker жив."""
+    now = now or utcnow()
+    last = _utc(db.scalar(select(func.max(SyncRun.started_at)).where(SyncRun.provider == "sportiq")))
+    alive = last is not None and now - last <= WORKER_DOWN
+    state = _state(db, "worker")
+    was_down = state is not None and state.status == "down"
+    if not alive and not was_down:
+        mins = "нет отметок" if last is None else f"{int((now - last).total_seconds() // 60)} мин без отметок"
+        db.add(SyncRun(provider="monitor", sport="all", kind="source_alert", status="down", params={"source": "worker"},
+                       finished_at=now, error=mins))
+        db.commit()
+        _send(db, settings, f"source-down:worker:{now.strftime('%Y%m%d%H%M')}",
+              f"⚠️ SPORTIQ: фоновый обработчик (worker) не работает ({mins}). Не обновляются матчи и коэффициенты, "
+              "не собираются экспрессы, нет повторных проверок и расчёта.\nПерезапуск на сервере: "
+              "docker compose -f deploy/docker-compose.yml restart worker")
+    elif alive and was_down:
+        db.add(SyncRun(provider="monitor", sport="all", kind="source_alert", status="up", params={"source": "worker"},
+                       finished_at=now))
+        db.commit()
+        _send(db, settings, f"source-up:worker:{now.strftime('%Y%m%d%H%M')}", "✅ SPORTIQ: фоновый обработчик снова работает.")
+    return alive
+

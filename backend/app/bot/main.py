@@ -91,9 +91,27 @@ def build_dispatcher(settings: Settings) -> Dispatcher:
     return dp
 
 
+WORKER_CHECK_EVERY = 300  # с
+
+
+def _check_worker(settings: Settings) -> None:
+    from app.services.monitoring import check_worker
+
+    with SessionLocal() as db:
+        check_worker(db, settings)
+
+
 async def deliver_notifications(bot: Bot, settings: Settings) -> None:
-    """Отправка очереди. Повтор после сбоя безопасен: отправленные помечены sent."""
+    """Отправка очереди. Повтор после сбоя безопасен: отправленные помечены sent.
+    Здесь же — наблюдатель за worker: бот живёт в отдельном контейнере и может сообщить о его остановке."""
+    last_check = 0.0
     while True:
+        if asyncio.get_running_loop().time() - last_check >= WORKER_CHECK_EVERY:
+            last_check = asyncio.get_running_loop().time()
+            try:
+                await asyncio.to_thread(_check_worker, settings)
+            except Exception:  # noqa: BLE001
+                logger.exception("Worker watchdog error")
         try:
             batch = await asyncio.to_thread(_load_pending)
             for item_id, chat_id, text, link in batch:

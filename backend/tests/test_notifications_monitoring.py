@@ -94,3 +94,35 @@ def test_matches_gender_filter(client, auth_headers) -> None:  # noqa: ANN001
     women = client.get("/api/v1/matches", params={"gender": "women"}, headers=auth_headers).json()["items"]
     assert women and all(m["gender"] == "women" for m in women)
     assert client.get("/api/v1/matches", params={"gender": "x"}, headers=auth_headers).status_code == 422
+
+
+def test_worker_watchdog_alerts_once_and_recovers() -> None:
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import delete
+
+    from app.config import get_settings
+    from app.db import SessionLocal
+    from app.models import NotificationOutbox, SyncRun
+    from app.services.monitoring import check_worker
+
+    from sqlalchemy import func, select
+
+    s = get_settings()
+    with SessionLocal() as db:
+        db.execute(delete(SyncRun).where(SyncRun.provider == "monitor", SyncRun.params["source"].as_string() == "worker"))
+        last = db.scalar(select(func.max(SyncRun.started_at)).where(SyncRun.provider == "sportiq"))
+        base = max(last.replace(tzinfo=timezone.utc) if last else datetime(2030, 1, 1, tzinfo=timezone.utc),
+                   datetime(2030, 1, 1, tzinfo=timezone.utc))
+        db.add(SyncRun(provider="sportiq", sport="all", kind="tick_test", status="ok", started_at=base))
+        db.commit()
+        now = base + timedelta(minutes=40)
+        before = db.query(NotificationOutbox).count()
+        assert check_worker(db, s, now) is False
+        assert check_worker(db, s, now + timedelta(minutes=5)) is False  # повторно не пишет
+        sent = db.query(NotificationOutbox).count() - before
+        assert sent == len(s.alert_telegram_ids or s.allowed_telegram_ids[:1])
+        db.add(SyncRun(provider="sportiq", sport="all", kind="tick_test", status="ok", started_at=now + timedelta(minutes=9)))
+        db.commit()
+        assert check_worker(db, s, now + timedelta(minutes=10)) is True
+        assert db.query(NotificationOutbox).count() - before == 2 * sent  # «снова работает»
