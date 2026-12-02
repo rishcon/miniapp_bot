@@ -1041,29 +1041,68 @@ def fill_from_team_pages(db: Session, client: FlashscoreClient, comp_id: str, se
     return {"teams": len(teams), "pages": done, "added": added}
 
 
-def leagues_needing_fill(db: Session) -> list[tuple[str, Season]]:
-    """Футбольные лиги текущего сезона, у которых расчётная таблица неполна и сезон ещё не догружался со страниц команд."""
-    from app.services.football_metrics import compute_table
+def adopt_orphan_matches(db: Session, comp_id: str, season: Season) -> int:
+    """Матчи лиги, уже лежащие в архиве без турнира/сезона (из «последних матчей» и очных встреч), привязываются
+    к турниру: то же название, обе команды из лиги, дата в сезоне. Без запросов."""
+    from collections import Counter
 
+    rows = list(db.scalars(select(FootballMatch).where(FootballMatch.competition_id == comp_id,
+                                                       FootballMatch.season_id == season.id)))
+    names = Counter(r.tournament_name for r in rows if r.tournament_name)
+    if not names:
+        return 0
+    teams = {t for r in rows for t in (r.home_team_id, r.away_team_id) if t}
+    start = _season_start(season)
+    orphans = db.scalars(select(FootballMatch).where(
+        FootballMatch.source == PROVIDER, FootballMatch.status == "finished",
+        FootballMatch.tournament_name == names.most_common(1)[0][0], FootballMatch.start_time >= start,
+        FootballMatch.home_team_id.in_(teams), FootballMatch.away_team_id.in_(teams),
+        (FootballMatch.competition_id.is_(None)) | (FootballMatch.season_id.is_(None))))
+    n = 0
+    for fm in orphans:
+        if fm.competition_id not in (None, comp_id):
+            continue
+        fm.competition_id, fm.season_id = comp_id, season.id
+        n += 1
+    db.commit()
+    return n
+
+
+def current_league_seasons(db: Session) -> list[tuple[str, Season]]:
     out = []
-    # только национальные лиги: у еврокубков и турниров сборных групповой формат — одна общая таблица неверна
     for comp in db.scalars(select(Competition).where(Competition.sport == "football", Competition.enabled.is_(True),
                                                      Competition.kind == "league")):
         season_id = db.scalar(select(FootballMatch.season_id).where(FootballMatch.competition_id == comp.id,
                                                                     FootballMatch.season_id.is_not(None))
                               .order_by(FootballMatch.start_time.desc()).limit(1))
         season = db.get(Season, season_id) if season_id else None
-        if season is None or (season.availability or {}).get("teamPagesFilledAt"):
-            continue
-        t = compute_table(db, comp.id, season.id)
-        if t is not None and not t["complete"]:
+        if season is not None:
             out.append((comp.id, season))
+    return out
+
+
+def leagues_needing_fill(db: Session) -> list[tuple[str, Season]]:
+    """Футбольные лиги текущего сезона, у которых расчётная таблица неполна и сезон ещё не догружался со страниц команд."""
+    from app.services.football_metrics import compute_table
+
+    # только национальные лиги: у еврокубков и турниров сборных групповой формат — одна общая таблица неверна
+    out = []
+    for comp_id, season in current_league_seasons(db):
+        if (season.availability or {}).get("teamPagesFilledAt"):
+            continue
+        t = compute_table(db, comp_id, season.id)
+        if t is not None and not t["complete"]:
+            out.append((comp_id, season))
     return out
 
 
 def fill_tables_step(db: Session, settings: Settings, max_leagues: int = 1) -> list[dict[str, Any]]:
     """Догрузка сезона со страниц команд для лиг с неполной таблицей (по одной за цикл, ~20 запросов)."""
     done = []
+    adopted = sum(adopt_orphan_matches(db, c, s) for c, s in current_league_seasons(db))
+    if adopted:
+        fs.refresh_cards(db)
+        db.commit()
     for comp_id, season in leagues_needing_fill(db)[:max_leagues]:
         client = make_client(db, settings, max_requests=30)
         run = SyncRun(provider=PROVIDER, sport="football", kind="flashscore_net_fill_table",

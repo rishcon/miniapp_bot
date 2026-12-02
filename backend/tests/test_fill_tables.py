@@ -36,3 +36,26 @@ def test_team_pages_fill_makes_table_complete() -> None:
         t = compute_table(db, "fb-esp-la-liga", season.id)
         assert t["complete"] is True and t["matches"] == 4 and t["rows"][0]["points"] == 6
         db.rollback()
+
+
+def test_orphan_league_matches_are_adopted() -> None:
+    from app.services.flashscore_network import adopt_orphan_matches
+
+    with SessionLocal() as db:
+        season = Season(provider="flashscore", external_id="ORPH", competition_id="fb-esp-la-liga", name="2098/2099")
+        db.add(season)
+        a, b = Team(sport="football", name="О1"), Team(sport="football", name="О2")
+        db.add_all([season, a, b])
+        db.flush()
+        t0 = datetime(2098, 9, 1, tzinfo=timezone.utc)
+        kw = dict(source="flashscore", status="finished", home_score=1, away_score=0, format_version="t")
+        db.add(FootballMatch(external_id="OR1", competition_id="fb-esp-la-liga", season_id=season.id, tournament_name="Лига Т",
+                             start_time=t0, home_team_id=a.id, away_team_id=b.id, **kw))
+        orphan = FootballMatch(external_id="OR2", tournament_name="Лига Т", start_time=t0 + timedelta(days=7),
+                               home_team_id=b.id, away_team_id=a.id, **kw)
+        friendly = FootballMatch(external_id="OR3", tournament_name="Товарищеские", start_time=t0, home_team_id=a.id,
+                                 away_team_id=b.id, **kw)
+        db.add_all([orphan, friendly])
+        db.commit()
+        assert adopt_orphan_matches(db, "fb-esp-la-liga", season) == 1
+        assert orphan.season_id == season.id and friendly.competition_id is None
