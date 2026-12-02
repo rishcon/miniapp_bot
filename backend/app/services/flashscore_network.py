@@ -436,6 +436,16 @@ def upcoming_parts(db: Session, fm: FootballMatch, now: datetime) -> tuple[str, 
     return ()
 
 
+def _express_match_ids(db: Session, now: datetime) -> set[str]:
+    """Матчи из экспрессов последних 3 дней (бот и свои)."""
+    from app.models import ExpressItem, ExpressReport, ExpressReportVersion
+
+    since = (now - timedelta(days=3)).date().isoformat()
+    return set(db.scalars(select(ExpressItem.match_id).join(ExpressReportVersion, ExpressItem.version_id == ExpressReportVersion.id)
+                          .join(ExpressReport, ExpressReportVersion.report_id == ExpressReport.id)
+                          .where(ExpressReport.date >= since)))
+
+
 def detail_plan(db: Session, now: datetime, settings: Settings, *, near_only: bool = False
                 ) -> list[tuple[FootballMatch, tuple[str, ...]]]:
     """План запросов подробностей. Предстоящие — по лестнице LADDER (чем ближе начало, тем чаще и уже набор);
@@ -443,6 +453,7 @@ def detail_plan(db: Session, now: datetime, settings: Settings, *, near_only: bo
     near_only — только матчи ближайших 2,5 часов (быстрый цикл)."""
     sports = network_sports(settings) or ("football",)
     comps = {c.id: c.sport for c in _enabled_comps(db, sports)}
+    express_ids = set() if near_only else _express_match_ids(db, now)
     back = now - (LINEUP_AFTER_START if near_only else timedelta(days=settings.flashscore_details_days_back))
     ahead = now + (NEAR_WINDOW if near_only else CARD_WINDOW_AHEAD)
     plan = []
@@ -463,9 +474,12 @@ def detail_plan(db: Session, now: datetime, settings: Settings, *, near_only: bo
                 parts.append("player_stats")
             if "odds" not in fetched:
                 parts.append("odds")  # начальный и последний коэффициент — один раз после матча
-            elif (comps[fm.competition_id] == "tennis" and now - _utc(fm.start_time) <= TENNIS_RESULT_WINDOW
+            elif ((comps[fm.competition_id] == "tennis" or fm.match_id in express_ids)
+                  and now - _utc(fm.start_time) <= TENNIS_RESULT_WINDOW
                   and _stale(fetched, "odds", TENNIS_RESULT_POLL, now) and not _odds_settled(db, fm)):
-                parts.append("odds")  # итог котировок (в т. ч. при отказе) — для расчёта экспресса
+                # итог котировок — для расчёта экспресса: теннис (отказ) и события экспрессов, у которых
+                # нет данных для собственного расчёта (например, очков по партиям в волейболе)
+                parts.append("odds")
             parts = list(_allowed(comps[fm.competition_id], tuple(parts)))
             if parts:
                 plan.append((fm, tuple(parts)))
@@ -486,14 +500,25 @@ FINISH_WATCH_FOR = timedelta(hours=8)
 FINISH_PAGE_EVERY = timedelta(minutes=10)
 
 
+FINAL_STAGES = {"3", "10", "11", "8", "9", "54"}  # завершён (в т. ч. после ОТ/буллитов, отказ, неявка) — со страницы турнира
+
+
+def result_incomplete(fm: FootballMatch) -> bool:
+    """Итог пришёл не со страницы турнира (например, из формы команд: только счёт, без партий и периодов) —
+    подробности для расчёта (очки партий, основное время) появятся, когда матч попадёт в результаты страницы."""
+    return fm.status == "finished" and str(fm.stage_code or "") not in FINAL_STAGES
+
+
 def finishing_competitions(db: Session, now: datetime) -> dict[str, list[int]]:
     """Турниры, у которых матч уже должен был закончиться, а итога в архиве ещё нет: id турнира → матчи."""
     out: dict[str, list[int]] = {}
     sports: dict[str, str] = {}
     for fm in db.scalars(select(FootballMatch).where(
-            FootballMatch.source == PROVIDER, FootballMatch.status.in_(("live", "upcoming")),
+            FootballMatch.source == PROVIDER, FootballMatch.status.in_(("live", "upcoming", "finished")),
             FootballMatch.competition_id.is_not(None), FootballMatch.start_time >= now - FINISH_WATCH_FOR,
             FootballMatch.start_time <= now)):
+        if fm.status == "finished" and not result_incomplete(fm):
+            continue
         cid = fm.competition_id
         if cid not in sports:
             comp = db.get(Competition, cid)

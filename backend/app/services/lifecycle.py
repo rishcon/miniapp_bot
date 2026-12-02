@@ -447,6 +447,16 @@ def _provider_settled(db: Session | None, match: Match, sel: dict[str, Any]) -> 
     return provider_result(db, fm, sel) if fm is not None else None
 
 
+def _provider_result_any(db: Session | None, match: Match, sel: dict[str, Any]) -> str | None:
+    if db is None:
+        return None
+    from app.services import flashscore_sync as fs
+    from app.services.flashscore_odds import provider_result
+
+    fm = fs.linked_fm(db, match)
+    return provider_result(db, fm, sel) if fm is not None else None
+
+
 def leg_result(match: Match, leg: dict[str, Any], db: Session | None = None) -> tuple[str, str]:
     """(статус результата, фактический счёт). pending — результат ещё не получен."""
     if leg["status"] == "cancelled" or match.status == "cancelled":
@@ -463,6 +473,10 @@ def leg_result(match: Match, leg: dict[str, Any], db: Session | None = None) -> 
         return "pending", "Отказ/неявка — ждём расчёт источника"
     score = _score(match, sel["period"])
     if score is None:
+        # нет данных для своего расчёта (например, очков по партиям) — итог, как рассчитала контора у источника
+        settled = _provider_result_any(db, match, sel)
+        if settled is not None:
+            return settled, (match.payload.get("score") or "—") + ""
         return "pending", "Нет данных по периоду"
     line = Decimal(sel["line"]) if sel["line"] is not None else None
     return settle_selection(sel["market"], sel["side"], line, *score), f"{score[0]}:{score[1]}"

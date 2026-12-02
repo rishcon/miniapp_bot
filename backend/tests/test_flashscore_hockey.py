@@ -393,3 +393,37 @@ def test_refresh_finishing_updates_card_from_result(monkeypatch) -> None:  # noq
         db.execute(delete(Match).where(Match.id == "fs-hockey-khl-done"))
         db.execute(delete(FootballMatch).where(FootballMatch.external_id == "khl-done"))
         db.commit()
+
+
+def test_incomplete_result_is_awaited_and_settled_by_provider(monkeypatch) -> None:  # noqa: ANN001
+    """Итог из формы команд (счёт 3:1 без очков партий, стадия не финальная) — страница турнира перечитывается;
+    фора по очкам без очков партий рассчитывается так, как рассчитала контора у источника."""
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from sqlalchemy import delete
+
+    from app.services import lifecycle
+
+    t0 = NOW + timedelta(days=42)
+    with SessionLocal() as db:
+        vb = db.scalar(select(Competition.id).where(Competition.sport == "volleyball"))
+        partial = FootballMatch(source="flashscore", external_id="vb-part", competition_id=vb, status="finished",
+                                stage_code="1", home_score=3, away_score=1, start_time=t0 - timedelta(hours=2, minutes=30),
+                                format_version="1", extra={}, details={}, completeness={})
+        full = FootballMatch(source="flashscore", external_id="vb-full", competition_id=vb, status="finished",
+                             stage_code="3", home_score=3, away_score=0, start_time=t0 - timedelta(hours=2, minutes=30),
+                             format_version="1", extra={"sets": [[25, 20], [25, 18], [25, 22]]}, details={}, completeness={})
+        db.add_all([partial, full])
+        db.commit()
+        assert net.finishing_competitions(db, t0).get(vb) == [partial.id]
+        db.execute(delete(FootballMatch).where(FootballMatch.external_id.in_(("vb-part", "vb-full"))))
+        db.commit()
+
+    match = SimpleNamespace(status="finished", sport="volleyball", payload={"score": "3:1", "periodScores": []})
+    leg = {"status": "preliminary", "selection": {"market": "handicap", "period": "match_points", "side": "away",
+                                                   "line": "16.5", "bookmaker": "1xBet.kz"}}
+    monkeypatch.setattr(lifecycle, "_provider_result_any", lambda db, m, sel: None)
+    assert lifecycle.leg_result(match, leg, db=object())[0] == "pending"  # type: ignore[arg-type]
+    monkeypatch.setattr(lifecycle, "_provider_result_any", lambda db, m, sel: "won")
+    assert lifecycle.leg_result(match, leg, db=object()) == ("won", "3:1")  # type: ignore[arg-type]
