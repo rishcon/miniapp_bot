@@ -71,8 +71,9 @@ class Settings(BaseSettings):
     express_leg_max_odds: float = 2.10
     # Минимум букмекеров, котирующих исход, для рыночной оценки
     express_min_bookmakers: int = 3
-    # Свой минимум контор для вида спорта: «вид:число» через запятую (у Winline нет волейбола)
-    express_min_bookmakers_by_sport: str = "volleyball:2"
+    # Свой минимум контор: «вид спорта или ID турнира:число» через запятую
+    # (у Winline во Flashscore нет волейбола и НХЛ — проверено 02.12.2026)
+    express_min_bookmakers_by_sport: str = "volleyball:2,hk-nhl:2"
     # Предварительный отчёт — не позднее чем за столько часов до начала события
     express_min_lead_hours: float = 8.0
     # Сколько запросов odds на вид спорта тратить на поиск кандидатов за один запуск
@@ -191,13 +192,17 @@ class Settings(BaseSettings):
     def _empty_is_none(cls, value: object) -> object:
         return None if value == "" else value
 
-    def min_bookmakers_for(self, sport: str | None) -> int:
+    def min_bookmakers_for(self, sport: str | None, competition_id: str | None = None) -> int:
+        """Свой минимум контор: для турнира (ID каталога) важнее, чем для вида спорта."""
+        rules: dict[str, int] = {}
         for part in self.express_min_bookmakers_by_sport.split(","):
             if ":" in part:
                 name, n = part.strip().split(":", 1)
-                if name.strip() == sport and n.strip().isdigit():
-                    return int(n)
-        return self.express_min_bookmakers
+                if n.strip().isdigit():
+                    rules[name.strip()] = int(n)
+        if competition_id and competition_id in rules:
+            return rules[competition_id]
+        return rules.get(sport or "", self.express_min_bookmakers)
 
     def bookmaker_allowed(self, name: str) -> bool:
         allowed = self.odds_allowed_bookmakers

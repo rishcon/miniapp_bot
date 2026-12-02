@@ -158,3 +158,11 @@ def test_volleyball_needs_two_bookmakers_others_three() -> None:
     assert best_candidate(SimpleNamespace(id="f", start_time=t0, sport="football"), quotes, s) is None
     cand = best_candidate(SimpleNamespace(id="v", start_time=t0, sport="volleyball"), vb, s)
     assert cand is not None and cand.view.bookmakers == 2 and cand.quote.bookmaker == "Olimpbet"
+
+
+def test_min_bookmakers_by_competition_overrides_sport() -> None:
+    s = settings(express_min_bookmakers=3, express_min_bookmakers_by_sport="volleyball:2,hk-nhl:2")
+    assert s.min_bookmakers_for("hockey", "hk-nhl") == 2
+    assert s.min_bookmakers_for("hockey", "hk-khl") == 3
+    assert s.min_bookmakers_for("volleyball", None) == 2
+    assert s.min_bookmakers_for("football", "fb-eng-premier-league") == 3

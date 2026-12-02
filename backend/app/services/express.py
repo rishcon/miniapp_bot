@@ -122,7 +122,8 @@ def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Can
         if not _half_line(q.line) or q.side == "draw":
             continue
         view = views.get(key)
-        if view is None or view.bookmakers < settings.min_bookmakers_for(getattr(match, "sport", None)):
+        if view is None or view.bookmakers < settings.min_bookmakers_for(getattr(match, "sport", None),
+                                                                            getattr(match, "competition_id", None)):
             continue
         cand = Candidate(match, q, view, tuple(qs))
         if cand.expected_value < 0.95:  # даже лучший коэффициент заметно хуже рынка
