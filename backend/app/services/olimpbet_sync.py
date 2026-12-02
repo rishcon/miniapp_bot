@@ -9,7 +9,9 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime, timedelta, timezone
+from difflib import SequenceMatcher
 from typing import Any
 
 from sqlalchemy import func, select
@@ -32,6 +34,12 @@ from app.services.odds import record_presence, store_odds
 log = logging.getLogger(__name__)
 SPORTS = ("football", "hockey", "basketball", "volleyball")
 TIME_TOLERANCE = timedelta(hours=3)
+LOOSE_TIME = timedelta(minutes=15)  # второй проход: одна команда точно или обе похоже + то же время
+_WOMEN = re.compile(r"\((ж|жен|w)\)|\bwomen\b|\bжен\b", re.I)
+_LAT = [("sh", "ш"), ("ch", "ч"), ("zh", "ж"), ("kh", "х"), ("ts", "ц"), ("yu", "ю"), ("ya", "я"), ("j", "дж"),
+        ("a", "а"), ("b", "б"), ("c", "к"), ("d", "д"), ("e", "е"), ("f", "ф"), ("g", "г"), ("h", "х"), ("i", "и"),
+        ("k", "к"), ("l", "л"), ("m", "м"), ("n", "н"), ("o", "о"), ("p", "п"), ("q", "к"), ("r", "р"), ("s", "с"),
+        ("t", "т"), ("u", "у"), ("v", "в"), ("w", "в"), ("x", "кс"), ("y", "и"), ("z", "з")]
 LINK_AHEAD = timedelta(hours=48)
 
 
@@ -57,6 +65,25 @@ def make_client(db: Session, settings: Settings, max_requests: int, **kw: Any) -
     return OlimpbetClient(interval_sec=settings.olimpbet_request_interval_sec, max_requests=min(max_requests, left), **kw)
 
 
+def is_women(name: str | None) -> bool:
+    return bool(name and _WOMEN.search(name))
+
+
+def _norm_tokens(name: str | None) -> list[str]:
+    s = _WOMEN.sub(" ", (name or "").lower()).replace("ё", "е")
+    for lat, cyr in _LAT:
+        s = s.replace(lat, cyr)
+    return [w for w in re.split(r"[^0-9а-я]+", s) if len(w) >= 3]
+
+
+def similar(a: str | None, b: str | None) -> bool:
+    """Похожие написания: «Экзачибаси» ~ «Экзаджибаши», «ChKS Chelm» ~ «ХКС Хелм», «Гранд-Рэпидс» ~ «Гранд-Рапидс»."""
+    if names_compatible(a, b):
+        return True
+    ta, tb = _norm_tokens(a), _norm_tokens(b)
+    return any(SequenceMatcher(None, x, y).ratio() >= 0.75 for x in ta for y in tb if min(len(x), len(y)) >= 4)
+
+
 def orientation(match: Match, name1: str | None, name2: str | None) -> bool | None:
     """False — порядок совпадает (1 — хозяева), True — наоборот, None — команды не совпали."""
     a, b = match.payload.get("participantA"), match.payload.get("participantB")
@@ -73,19 +100,34 @@ def orientation(match: Match, name1: str | None, name2: str | None) -> bool | No
     return None
 
 
-def find_match(db: Session, sport: str, start: datetime, name1: str | None, name2: str | None) -> tuple[Match, bool] | None:
-    cands = db.scalars(select(Match).where(Match.sport == sport, Match.is_demo.is_(False),
-                                           Match.start_time >= start - TIME_TOLERANCE,
-                                           Match.start_time <= start + TIME_TOLERANCE))
-    best: tuple[float, Match, bool] | None = None
-    for m in cands:
-        swapped = orientation(m, name1, name2)
-        if swapped is None:
+def loose_orientation(match: Match, name1: str | None, name2: str | None) -> bool | None:
+    """Второй проход: пол совпадает; одна команда — точно, или обе — похоже."""
+    a, b = match.payload.get("participantA"), match.payload.get("participantB")
+    for swapped, (x, y) in ((False, (a, b)), (True, (b, a))):
+        if is_women(name1) != is_women(x) or is_women(name2) != is_women(y):
             continue
-        gap = abs((_utc(m.start_time) - start).total_seconds())
-        if best is None or gap < best[0]:
-            best = (gap, m, swapped)
-    return (best[1], best[2]) if best else None
+        strict = names_compatible(name1, x) or names_compatible(name2, y)
+        if strict or (similar(name1, x) and similar(name2, y)):
+            return swapped
+    return None
+
+
+def find_match(db: Session, sport: str, start: datetime, name1: str | None, name2: str | None,
+               loose: bool = False, taken: set[str] | None = None) -> tuple[Match, bool] | None:
+    tol = LOOSE_TIME if loose else TIME_TOLERANCE
+    cands = db.scalars(select(Match).where(Match.sport == sport, Match.is_demo.is_(False),
+                                           Match.start_time >= start - tol, Match.start_time <= start + tol))
+    found: list[tuple[float, Match, bool]] = []
+    for m in cands:
+        if taken and m.id in taken:
+            continue
+        swapped = loose_orientation(m, name1, name2) if loose else orientation(m, name1, name2)
+        if swapped is not None:
+            found.append((abs((_utc(m.start_time) - start).total_seconds()), m, swapped))
+    if not found or (loose and len(found) > 1):  # во втором проходе — только единственный кандидат
+        return None
+    found.sort(key=lambda x: x[0])
+    return found[0][1], found[0][2]
 
 
 def link_events(db: Session, settings: Settings, now: datetime | None = None,
@@ -105,33 +147,30 @@ def link_events(db: Session, settings: Settings, now: datetime | None = None,
         return run
     try:
         for sport in SPORTS:
-            items = client.events(sport, now, now + LINK_AHEAD)
-            for ev in items:
+            items = []
+            for ev in client.events(sport, now, now + LINK_AHEAD):
                 n1, n2 = competitor_names(ev)
                 start = datetime.fromisoformat(ev["eventDate"].replace("Z", "+00:00")) if ev.get("eventDate") else None
-                if not n1 or not n2 or start is None:
-                    continue
-                counts["events"] += 1
-                found = find_match(db, sport, start, n1, n2)
-                if found is None:
-                    counts["unmatched"] += 1
-                    if len(unmatched) < 30:
-                        unmatched.append(f"{sport}: {n1} — {n2}")
-                    continue
-                match, _ = found
-                ext = str(ev["id"])
-                link = db.scalar(select(ProviderMatchLink).where(ProviderMatchLink.provider == PROVIDER,
-                                                                 ProviderMatchLink.sport == sport,
-                                                                 ProviderMatchLink.external_id == ext))
-                if link is None:
-                    db.query(ProviderMatchLink).filter(ProviderMatchLink.provider == PROVIDER,
-                                                       ProviderMatchLink.match_id == match.id).delete()
-                    db.add(ProviderMatchLink(provider=PROVIDER, sport=sport, external_id=ext, match_id=match.id,
-                                             source_updated_at=now))
-                    counts["new"] += 1
-                else:
-                    link.match_id, link.source_updated_at = match.id, now
-                counts["linked"] += 1
+                if n1 and n2 and start is not None:
+                    items.append((ev, n1, n2, start))
+            counts["events"] += len(items)
+            taken: set[str] = set()
+            pending, pending_prev = [], items
+            for loose in (False, True):  # сначала обе команды, затем «то же время + одна точно/обе похоже»
+                pending, rest = [], pending_prev
+                for ev, n1, n2, start in rest:
+                    found = find_match(db, sport, start, n1, n2, loose=loose, taken=taken)
+                    if found is None:
+                        pending.append((ev, n1, n2, start))
+                        continue
+                    match, _ = found
+                    taken.add(match.id)
+                    _upsert_link(db, sport, str(ev["id"]), match.id, now, counts)
+                pending_prev = pending
+            for _ev, n1, n2, _s in pending:
+                counts["unmatched"] += 1
+                if len(unmatched) < 30:
+                    unmatched.append(f"{sport}: {n1} — {n2}")
             db.flush()
         run.status = "ok"
     except OlimpbetBlocked as exc:
@@ -148,6 +187,19 @@ def link_events(db: Session, settings: Settings, now: datetime | None = None,
     run.finished_at = utcnow()
     db.commit()
     return run
+
+
+def _upsert_link(db: Session, sport: str, ext: str, match_id: str, now: datetime, counts: dict[str, int]) -> None:
+    link = db.scalar(select(ProviderMatchLink).where(ProviderMatchLink.provider == PROVIDER,
+                                                     ProviderMatchLink.sport == sport, ProviderMatchLink.external_id == ext))
+    if link is None:
+        db.query(ProviderMatchLink).filter(ProviderMatchLink.provider == PROVIDER,
+                                           ProviderMatchLink.match_id == match_id).delete()
+        db.add(ProviderMatchLink(provider=PROVIDER, sport=sport, external_id=ext, match_id=match_id, source_updated_at=now))
+        counts["new"] += 1
+    else:
+        link.match_id, link.source_updated_at = match_id, now
+    counts["linked"] += 1
 
 
 def link_for(db: Session, match_id: str) -> ProviderMatchLink | None:

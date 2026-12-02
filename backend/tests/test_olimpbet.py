@@ -102,3 +102,17 @@ def test_link_refresh_and_merge_with_flashscore_quotes() -> None:
 def test_disabled_olimpbet_makes_no_requests() -> None:
     with SessionLocal() as db:
         assert ol.make_client(db, settings(olimpbet_enabled=False), 5) is None
+
+
+def test_loose_matching_same_kickoff_one_team_or_similar_spelling() -> None:
+    from types import SimpleNamespace
+
+    m = SimpleNamespace(payload={"participantA": "Бельвиль Сенаторс", "participantB": "Уилкс-Берри"})
+    assert ol.orientation(m, "Бельвиль Сенаторс", "УБ/Скрэнтон Пингвинс") is None  # строгий проход не принимает
+    assert ol.loose_orientation(m, "Бельвиль Сенаторс", "УБ/Скрэнтон Пингвинс") is False
+    w = SimpleNamespace(payload={"participantA": "Экзачибаси (Ж)", "participantB": "Tovuz (Ж)"})
+    assert ol.loose_orientation(w, "Туран Товуз (жен)", "Экзаджибаши (жен)") is True  # похоже + обратный порядок
+    men = SimpleNamespace(payload={"participantA": "Зенит", "participantB": "Динамо"})
+    assert ol.loose_orientation(men, "Зенит (жен)", "Динамо (жен)") is None  # пол не совпал
+    assert ol.similar("ChKS Chelm", "ХКС Хелм") and ol.similar("Гранд-Рэпидс", "Гранд-Рапидс Гриффинс")
+    assert not ol.similar("Торонто", "Монреаль")
