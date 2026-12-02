@@ -2,6 +2,7 @@ import { triggerHaptic } from '../../services/telegram';
 import { MatchItem } from '../../types/analytics';
 import { formatDisplayDate, formatTimeInTimezone, MATCH_STATUS_LABELS } from '../../utils/analyticsLogic';
 import { BookmakerIcon } from './BookmakerIcon';
+import { LiveTime } from './ExpressCard';
 import { PlayerAvatar, TeamLogo } from './SportPrimitives';
 
 interface MatchRowProps {
@@ -68,9 +69,8 @@ export function MatchRow({ match, timezone, showDate = false, onSelect }: MatchR
     >
       <div className="w-[46px] shrink-0 tabular-nums">
         {live ? (
-          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#E5352B] dark:text-[#FF453A]">
-            <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" aria-hidden="true" />
-            Live
+          <span className="block text-[14px] leading-tight font-semibold text-[#D70015] dark:text-[#FF453A]">
+            <LiveTime label={match.liveClock || 'Идёт'} />
           </span>
         ) : match.status === 'upcoming' ? (
           <span className="block text-[15px] font-medium text-[#111111] dark:text-[#F5F5F7]">

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import logging
 import re
+
+import httpx
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from typing import Any
@@ -309,3 +311,77 @@ def refresh_match_odds(db: Session, settings: Settings, match_id: str, now: date
     run.finished_at = utcnow()
     db.commit()
     return run
+
+
+LIVE_WINDOW = timedelta(hours=5)  # матч начался не раньше чем 5 ч назад и ещё без итога
+LIVE_FRESH = timedelta(minutes=10)  # живой счёт старше — не показывается
+
+
+def live_scores(db: Session, settings: Settings, now: datetime | None = None,
+                client: OlimpbetClient | None = None) -> int:
+    """Живой счёт идущих матчей из Olimpbet (у Flashscore в открытом доступе его нет): 1 запрос на вид спорта,
+    только если у нас есть привязанные к Olimpbet матчи, которые сейчас идут. Пишется в payload.live
+    (score, clock, periods, updatedAt) — поля поставщика карточки не трогаются, итог по-прежнему из Flashscore."""
+    from app.providers.olimpbet import competitor_names, live_info
+
+    now = now or utcnow()
+    candidates: dict[str, list[tuple[Match, ProviderMatchLink]]] = {}
+    for m in db.scalars(select(Match).where(Match.is_demo.is_(False), Match.status.in_(("upcoming", "live")),
+                                            Match.start_time <= now, Match.start_time >= now - LIVE_WINDOW)):
+        link = link_for(db, m.id)
+        if link is not None and m.sport in SPORT_IDS:
+            candidates.setdefault(m.sport, []).append((m, link))
+    if not candidates:
+        return 0
+    own = client is None
+    client = client or make_client(db, settings, max_requests=len(candidates))
+    if client is None:
+        return 0
+    run = SyncRun(provider=PROVIDER, sport=",".join(sorted(candidates)), kind="live", params={"sports": sorted(candidates)})
+    db.add(run)
+    updated = 0
+    try:
+        for sport, items in candidates.items():
+            events = {str(ev.get("id")): ev for ev in client.live_events(sport)}
+            for m, link in items:
+                ev = events.get(str(link.external_id))
+                if ev is None:
+                    continue
+                info = live_info(ev, sport)
+                n1, n2 = competitor_names(ev)
+                swapped = orientation(m, n1, n2)
+                if swapped is None:
+                    swapped = loose_orientation(m, n1, n2)
+                if info is None or swapped is None:
+                    continue
+                flip = (lambda p: (p[1], p[0])) if swapped else (lambda p: p)
+                h, a = flip(info["score"])
+                m.payload = {**m.payload, "live": {
+                    "score": f"{h}:{a}", "clock": info["clock"],
+                    "periods": [list(flip(p)) for p in info["periods"]], "updatedAt": now.isoformat()}}
+                updated += 1
+        run.status = "ok"
+    except (OlimpbetBlocked, OlimpbetBudgetExhausted, httpx.HTTPError) as exc:
+        run.status, run.error = "error", str(exc)[:300]
+    finally:
+        run.finished_at, run.requests_made, run.items_saved = utcnow(), client.requests, updated
+        db.commit()
+        if own:
+            client.close()
+    return updated
+
+
+def live_overlay(payload: dict[str, Any], status: str, now: datetime | None = None) -> dict[str, Any]:
+    """Для показа: свежий живой счёт (не старше LIVE_FRESH) у незавершённого матча — статус «идёт», счёт, время."""
+    live = payload.get("live")
+    if not live or status in ("finished", "postponed", "cancelled"):
+        return payload
+    updated = _utc(datetime.fromisoformat(live["updatedAt"]))
+    if updated is None or (now or utcnow()) - updated > LIVE_FRESH:
+        return payload
+    word = {"football": "тайм", "hockey": "период", "basketball": "четверть", "volleyball": "партия"}.get(
+        payload.get("sport") or "", "период")
+    periods = [{"label": f"{i}-{'я' if word in ('четверть', 'партия') else 'й'} {word}", "home": h, "away": a}
+               for i, (h, a) in enumerate(live.get("periods") or [], 1)]
+    return {**payload, "status": "live", "score": live["score"], "liveClock": live.get("clock"),
+            "periodScores": periods or payload.get("periodScores") or []}

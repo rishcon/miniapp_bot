@@ -261,19 +261,22 @@ def _with_results(db: Session, report_id: str, payload: JsonObject) -> JsonObjec
         he = db.get(HistoryEvent, f"he-{report_id}-{leg.get('matchId')}")
         status = he.status if he is not None else "pending"
         score = (he.payload or {}).get("actualScore") if he is not None else None
+        clock = None
         if status == "pending":
             match = db.get(Match, leg.get("matchId")) if leg.get("matchId") else None
             start = match.start_time if match is not None else None
             if start is not None and start.tzinfo is None:
                 start = start.replace(tzinfo=timezone.utc)
-            if match is not None and match.status == "live":
-                status, score, any_live = "live", (match.payload or {}).get("score"), True
+            shown = _shown(match) if match is not None else {}
+            if match is not None and (match.status == "live" or shown.get("status") == "live"):
+                status, score, any_live = "live", shown.get("score"), True
+                clock = shown.get("liveClock")
             elif match is not None and match.status == "upcoming" and start is not None and start <= utcnow():
-                # страница турнира — снимок без живого счёта: начало прошло, результата ещё нет → «идёт»
+                # живого счёта нет (матч не привязан к Olimpbet или данные устарели): начало прошло → «идёт»
                 status, score, any_live = "live", None, True
             elif score in ("—", None):
                 score = None
-        leg["result"] = {"status": status, "actualScore": score}
+        leg["result"] = {"status": status, "actualScore": score, **({"clock": clock} if clock else {})}
         legs.append(leg)
     payload["legs"] = legs
     hx = db.get(HistoryExpress, f"hx-{report_id}")
@@ -478,7 +481,14 @@ def matches(
     if not include_demo(settings):
         stmt = stmt.where(Match.is_demo.is_(False))
     rows, next_cursor = _paginate(db, stmt, limit, cursor)
-    return Page[JsonObject](items=[m.payload for m in rows], next_cursor=next_cursor)
+    return Page[JsonObject](items=[_shown(m) for m in rows], next_cursor=next_cursor)
+
+
+def _shown(match: Match) -> JsonObject:
+    """Карточка для показа: поверх данных поставщика — свежий живой счёт идущего матча (Olimpbet)."""
+    from app.services.olimpbet_sync import live_overlay
+
+    return live_overlay(match.payload or {}, match.status)
 
 
 def _get_match(db: Session, settings: Settings, match_id: str) -> Match:
@@ -490,7 +500,7 @@ def _get_match(db: Session, settings: Settings, match_id: str) -> Match:
 
 @router.get("/matches/{match_id}")
 def match_detail(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
-    return _get_match(db, settings, match_id).payload
+    return _shown(_get_match(db, settings, match_id))
 
 
 @router.post("/matches/{match_id}/refresh")
@@ -500,7 +510,7 @@ def match_refresh(match_id: str, _: UserDep, db: DbDep, settings: SettingsDep, a
 
     info = refresh_match(db, settings, _get_match(db, settings, match_id), auto=auto)
     db.expire_all()
-    return {"match": _get_match(db, settings, match_id).payload, "refresh": info}
+    return {"match": _shown(_get_match(db, settings, match_id)), "refresh": info}
 
 
 @router.get("/matches/{match_id}/reports")

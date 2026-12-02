@@ -111,6 +111,13 @@ class OlimpbetClient:
         r.raise_for_status()
         return r.json().get("items") or []
 
+    def live_events(self, sport: str) -> list[dict[str, Any]]:
+        """Матчи, которые идут сейчас: в поле statistics — счёт, время, счёт по периодам (1 запрос на вид спорта)."""
+        r = self._get("/api/v2/events", [("locale", "ru"), ("live", "true"), ("kinds", "GENERAL"),
+                                         ("page-size", "500"), ("sport-ids", str(SPORT_IDS[sport]))])
+        r.raise_for_status()
+        return r.json().get("items") or []
+
     def event(self, event_id: str) -> dict[str, Any] | None:
         """None — матча больше нет в линии (снят или начался)."""
         r = self._get(f"/api/events/{event_id}", {"locale": "ru"})
@@ -170,3 +177,35 @@ def competitor_names(ev: dict[str, Any]) -> tuple[str | None, str | None]:
     if home and comps[1].get("id") in home and comps[0].get("id") not in home:
         comps = [comps[1], comps[0]]
     return comps[0].get("name"), comps[1].get("name")
+
+
+PERIOD_WORD = {"football": "тайм", "hockey": "период", "basketball": "четверть", "volleyball": "партия", "tennis": "сет"}
+
+
+def _pair(text: str | None) -> tuple[int, int] | None:
+    try:
+        a, b = (text or "").split(":")
+        return int(a.strip()), int(b.strip())
+    except ValueError:
+        return None
+
+
+def live_info(ev: dict[str, Any], sport: str) -> dict[str, Any] | None:
+    """Живой счёт события Olimpbet. Счёт и счёт по периодам — с позиции хозяина (homeCompetitorIds), как П1/П2
+    (проверено 02.12.2026 по живым коэффициентам: ведущая по счёту сторона — фаворит, в т. ч. при обратном
+    порядке competitors). None — счёта нет."""
+    st = {x.get("code"): x.get("value") for x in ev.get("statistics") or []}
+    score = _pair(st.get("score"))
+    if score is None:
+        return None
+    periods = [p for p in (_pair(x) for x in (st.get("scores_by_periods") or "").split(",")) if p is not None]
+    clock = None
+    if sport == "football" and st.get("current_time"):
+        minute = int(str(st["current_time"]).split(":")[0]) + 1
+        clock = f"{minute}′"
+    elif periods:
+        n = len(periods)
+        word = PERIOD_WORD.get(sport, "период")
+        suffix = "-я" if word in ("четверть", "партия") else "-й"
+        clock = f"{n}{suffix} {word}"
+    return {"score": score, "periods": periods, "clock": clock, "phase": st.get("match_phase")}

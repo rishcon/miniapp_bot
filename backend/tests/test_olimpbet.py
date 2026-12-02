@@ -201,3 +201,42 @@ def test_near_equal_odds_are_not_flipped(monkeypatch) -> None:
            for s, v in (("home", "2.10"), ("away", "1.67"))]
     monkeypatch.setattr("app.services.odds.latest_quotes", lambda db, mid: ref)
     assert ol.mirrored(None, "m", [nq("home", "1.86"), nq("away", "1.92")]) is False
+
+
+def test_live_score_oriented_to_our_home_and_shown_while_fresh() -> None:
+    """Живой счёт Olimpbet — с позиции его хозяина (homeCompetitorIds); у нас хозяин может быть другим —
+    счёт и периоды разворачиваются. Показывается, пока свежий (≤ 10 мин), и не поверх итога."""
+    from app.providers.olimpbet import live_info
+
+    now = datetime(2027, 2, 1, 19, 30, tzinfo=timezone.utc)
+    s = settings(olimpbet_enabled=True, olimpbet_request_interval_sec=0)
+    with SessionLocal() as db:
+        mid = "fs-football-LIVE1"
+        db.add(Match(id=mid, sport="football", competition_id="fb-eng-premier-league", date="2027-02-01",
+                     start_time=now - timedelta(minutes=70), status="upcoming", is_demo=False,
+                     payload={"sport": "football", "participantA": "Реал Сосьедад", "participantB": "Реал Мадрид",
+                              "status": "upcoming", "score": None, "periodScores": []}))
+        db.add(ProviderMatchLink(provider="olimpbet", sport="football", external_id="9379128", match_id=mid, source_updated_at=now))
+        db.commit()
+        # у Olimpbet хозяин — Реал Мадрид (список и homeCompetitorIds указывают на него), счёт 2:0 в его пользу
+        live = {"items": [{"id": 9379128, "competitors": [{"id": 36, "name": "Реал Мадрид", "type": "TEAM"},
+                                                          {"id": 37, "name": "Реал Сосьедад", "type": "TEAM"}],
+                           "homeCompetitorIds": [36], "live": True,
+                           "statistics": [{"code": "current_time", "value": "68:01"}, {"code": "score", "value": "2:0"},
+                                          {"code": "scores_by_periods", "value": "0:0, 2:0"}]}]}
+        assert live_info(live["items"][0], "football")["clock"] == "69′"
+        client = OlimpbetClient(interval_sec=0, max_requests=3, sleep=lambda _: None,
+                                transport=httpx.MockTransport(lambda r: httpx.Response(200, json=live)))
+        assert ol.live_scores(db, s, now=now, client=client) == 1
+        client.close()
+        m = db.get(Match, mid)
+        assert m.payload["live"]["score"] == "0:2" and m.payload["live"]["periods"] == [[0, 0], [0, 2]]
+        shown = ol.live_overlay(m.payload, m.status, now + timedelta(minutes=5))
+        assert shown["status"] == "live" and shown["score"] == "0:2" and shown["liveClock"] == "69′"
+        assert [p["label"] for p in shown["periodScores"]] == ["1-й тайм", "2-й тайм"]
+        assert ol.live_overlay(m.payload, m.status, now + timedelta(minutes=11))["score"] is None  # устарел
+        assert ol.live_overlay(m.payload, "finished", now)["status"] == "upcoming"  # итог важнее живого счёта
+        db.rollback()
+        db.query(ProviderMatchLink).filter(ProviderMatchLink.match_id == mid).delete()
+        db.query(Match).filter(Match.id == mid).delete()
+        db.commit()

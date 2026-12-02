@@ -163,7 +163,7 @@ class Settings(BaseSettings):
     model_history_reserve: int = 1500
     olimpbet_enabled: bool = True
     olimpbet_request_interval_sec: float = 3.0
-    olimpbet_daily_request_limit: int = 1500
+    olimpbet_daily_request_limit: int = 3000  # с живым счётом (раз в 3 мин на вид спорта с идущими матчами)
     olimpbet_odds_window_hours: int = 48  # коэффициенты матча (~1 МБ) — только для ближайших матчей (= окно привязки)
     olimpbet_link_interval_min: int = 60
     flashscore_media_per_cycle: int = 60

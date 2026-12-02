@@ -410,6 +410,8 @@ export interface MatchItem {
   city: string;
   status: MatchScheduleStatus;
   score?: string;
+  /** Идущий матч: время («68′», «2-й период») — с живым счётом. */
+  liveClock?: string | null;
   predictionStatus: ReadinessStatus;
   prediction: MatchPredictionSummary;
   analyticsAvailable: boolean;
@@ -545,7 +547,7 @@ export interface ExpressLeg {
   /** Проверка новостей, составов, отдыха и погоды перед сборкой. */
   precheck?: PickPrecheck;
   /** Итог события (сервер): ждёт окончания, идёт или рассчитан. */
-  result?: { status: LegResultStatus; actualScore?: string | null };
+  result?: { status: LegResultStatus; actualScore?: string | null; /** Время идущего матча: «68′», «2-й период». */ clock?: string | null };
 }
 
 /** Итог события/экспресса для показа: pending и live — жёлтые, won — зелёный, lost — красный. */

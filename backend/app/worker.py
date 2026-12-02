@@ -420,6 +420,16 @@ def olimpbet_step(settings: Settings, now: datetime) -> None:
     logger.info("Olimpbet: привязка %s, %s", run.status, (run.details or {}).get("counts"))
 
 
+def live_step(settings: Settings, now: datetime) -> None:
+    """Живой счёт идущих матчей (Olimpbet) — раз в 3 минуты, только когда есть идущие привязанные матчи."""
+    if not settings.olimpbet_enabled or not _due("olimpbet_live", 3, now):
+        return
+    from app.services.olimpbet_sync import live_scores
+
+    with SessionLocal() as db:
+        live_scores(db, settings, now)
+
+
 def enrich_step(clients: dict[str, ApiSportsClient], now: datetime) -> None:
     """Статистика и контекст карточек ближайших матчей — раз в 30 минут."""
     from app.providers.open_meteo import OpenMeteoClient
@@ -480,6 +490,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                          ("flashscore_network", lambda: flashscore_network_step(settings, now)),
                          ("flashscore_prematch", lambda: flashscore_prematch_step(settings, now)),
                          ("olimpbet", lambda: olimpbet_step(settings, now)),
+                         ("olimpbet_live", lambda: live_step(settings, now)),
                          ("model_v1", lambda: model_step(now)),
                          ("enrich", lambda: enrich_step(clients, now))):
             try:

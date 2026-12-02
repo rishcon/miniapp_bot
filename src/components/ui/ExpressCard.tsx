@@ -222,6 +222,11 @@ export function LegRow({
           <span className="text-[15px] leading-snug text-[#3C3C43] dark:text-[#EBEBF5]/75 min-w-0">{leg.outcomeText}</span>
           <span className={`text-[15px] tabular-nums shrink-0 ${score || status === 'live' ? 'font-semibold text-[#111111] dark:text-[#F5F5F7]' : MUTED}`}>
             {status === 'live' && !score ? <LiveTime label={right} /> : right}
+            {status === 'live' && score && (
+              <span className="ml-1.5 text-[13px] font-medium text-[#3C3C43] dark:text-[#EBEBF5]/70">
+                <LiveTime label={leg.result?.clock || liveLabel(leg.startTimeIso, now)} />
+              </span>
+            )}
           </span>
         </div>
         {detailed && (
