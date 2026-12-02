@@ -180,6 +180,7 @@ def make_client(db: Session, settings: Settings, max_requests: int | None = None
                             enabled=settings.flashscore_network_allowed, interval_sec=interval,
                             max_requests=limit, blocked=blocked_resources(db), geo_code=settings.flashscore_geo_code,
                             geo_subdivision=settings.flashscore_geo_subdivision,
+                            extra_odds_geos=settings.flashscore_extra_odds_geo_list,
                             max_media=settings.flashscore_media_per_cycle, **kw)
 
 

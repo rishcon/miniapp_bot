@@ -20,7 +20,7 @@ from typing import Any
 from app.providers.flashscore.models import OddsQuote
 from app.providers.flashscore.text_parser import to_float
 
-KNOWN_BOOKMAKERS = {471: "1xBet.kz", 547: "Fonbet.kz", 1291: "Oinabet"}
+KNOWN_BOOKMAKERS = {471: "1xBet.kz", 547: "Fonbet.kz", 1291: "Oinabet", 454: "Winline.ru"}
 
 
 def _selection(market: str, item: dict[str, Any], sides: dict[str, str]) -> str:

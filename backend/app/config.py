@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     # Экспрессы (правила заказчика, раздел 5 ТЗ) и отбор market-v1
     # Букмекеры, чьи коэффициенты показываются и идут в экспресс (по приоритету).
     # Olimpbet и Winline у API-Sports отсутствуют.
-    odds_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet"])
+    odds_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet", "Winline"])
     express_min_total_odds: float = 3.0
     express_max_per_day: int = 2
     express_leg_min_odds: float = 1.40
@@ -149,6 +149,8 @@ class Settings(BaseSettings):
     flashscore_details_days_ahead: int = 2
     flashscore_geo_code: str = "KZ"
     flashscore_geo_subdivision: str = "KZ71"
+    # Дополнительные регионы для коэффициентов: «страна:регион» через запятую (RU — Winline.ru)
+    flashscore_extra_odds_geos: str = "RU:RU-MOW"
     flashscore_media_per_cycle: int = 60
     # Локальное хранилище медиа (эмблемы клубов), раздаётся backend по /media/
     media_dir: str = "media"
@@ -174,6 +176,15 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_none(cls, value: object) -> object:
         return None if value == "" else value
+
+    @property
+    def flashscore_extra_odds_geo_list(self) -> tuple[tuple[str, str], ...]:
+        out = []
+        for part in self.flashscore_extra_odds_geos.split(","):
+            if ":" in part:
+                geo, sub = part.strip().split(":", 1)
+                out.append((geo.strip(), sub.strip()))
+        return tuple(out)
 
     @field_validator("odds_bookmakers", "build_local_times", mode="before")
     @classmethod

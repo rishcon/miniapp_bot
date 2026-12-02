@@ -5,7 +5,7 @@ market-v1 НЕ является прогнозной моделью. Он выб
 в рамках правил заказчика:
   • 1–2 экспресса в день, 2–3 события, общий коэффициент ≥ 3.00;
   • один исход на матч, матч не повторяется между экспрессами;
-  • коэффициент события — у предпочтительного букмекера (по умолчанию 1xBet);
+  • коэффициент события — самый высокий среди предпочтительных контор (ODDS_BOOKMAKERS: 1xBet, Winline);
   • исход котируют не менее N букмекеров; линии только с половиной (x.5),
     чтобы не было возвратов и спорных расчётов;
   • событие начинается не раньше чем через express_min_lead_hours.
@@ -87,8 +87,9 @@ def _half_line(line: Decimal | None) -> bool:
 @dataclass(frozen=True)
 class Candidate:
     match: Match
-    quote: Quote  # котировка предпочтительного букмекера
+    quote: Quote  # лучшая котировка исхода среди предпочтительных контор (ODDS_BOOKMAKERS)
     view: MarketView  # рыночная картина исхода
+    compare: tuple[Quote, ...] = ()  # котировки того же исхода у всех предпочтительных контор, по убыванию
 
     @property
     def odds(self) -> Decimal:
@@ -104,20 +105,26 @@ class Candidate:
 
 
 def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Candidate | None:
-    """Лучший допустимый исход матча у предпочтительного букмекера."""
+    """Лучший допустимый исход матча. Вероятность — медиана всех контор без маржи; коэффициент — самый высокий
+    среди предпочтительных контор (1xBet, Winline): по нему проверяются диапазон и выгодность."""
     views = consensus(quotes)
-    preferred = [q for q in quotes if is_preferred(q.bookmaker, settings.odds_bookmakers) and q.selectable]
+    offers: dict[tuple, list[Quote]] = {}
+    for q in quotes:
+        if is_preferred(q.bookmaker, settings.odds_bookmakers) and q.selectable:
+            offers.setdefault((q.market, q.period, q.side, q.line), []).append(q)
     best: Candidate | None = None
-    for q in preferred:
+    for key, qs in offers.items():
+        qs = sorted(qs, key=lambda x: x.value, reverse=True)
+        q = qs[0]
         if not (settings.express_leg_min_odds <= float(q.value) <= settings.express_leg_max_odds):
             continue
         if not _half_line(q.line) or q.side == "draw":
             continue
-        view = views.get((q.market, q.period, q.side, q.line))
+        view = views.get(key)
         if view is None or view.bookmakers < settings.express_min_bookmakers:
             continue
-        cand = Candidate(match, q, view)
-        if cand.expected_value < 0.95:  # у предпочтительного букмекера заметно хуже рынка
+        cand = Candidate(match, q, view, tuple(qs))
+        if cand.expected_value < 0.95:  # даже лучший коэффициент заметно хуже рынка
             continue
         if best is None or (cand.probability, cand.expected_value) > (best.probability, best.expected_value):
             best = cand
@@ -180,6 +187,7 @@ def leg_payload(c: Candidate, competition: Competition, status: str, is_changed:
         "odds": float(c.odds),
         "oddsQuote": {"bookmaker": c.quote.bookmaker, "source": source_label(c.quote.provider),
                       "fetchedAt": _iso(_utc(c.quote.fetched_at))},
+        "oddsCompare": [{"bookmaker": q.bookmaker, "odds": float(q.value)} for q in c.compare],
         "calculatedProbabilityPct": None,
         "status": status,
         "isChanged": is_changed,
@@ -197,10 +205,16 @@ def leg_payload(c: Candidate, competition: Competition, status: str, is_changed:
     }
 
 
+def _compare_text(leg: dict[str, Any]) -> str:
+    others = [c for c in leg.get("oddsCompare") or [] if c["bookmaker"] != leg["oddsQuote"]["bookmaker"]]
+    return "" if not others else " (" + ", ".join(f"{c['bookmaker']} {c['odds']:.2f}" for c in others) + ")"
+
+
 def leg_reasoning(leg: dict[str, Any]) -> str:
     m = leg["market"]
     return (
-        f"Коэффициент {leg['oddsQuote']['bookmaker']}: {leg['odds']:.2f}. Исход котируют {m['bookmakers']} букмекеров; "
+        f"Лучший коэффициент — {leg['oddsQuote']['bookmaker']}: {leg['odds']:.2f}{_compare_text(leg)}. "
+        f"Исход котируют {m['bookmakers']} букмекеров; "
         f"вероятность, заложенная в их коэффициенты без маржи, — около {m['probabilityPct']}% "
         f"(разброс {m['minPct']}–{m['maxPct']}%). Это оценка рынка, а не собственный прогноз."
     )

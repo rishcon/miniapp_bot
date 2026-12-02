@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -63,6 +64,7 @@ class FlashscoreClient:
                  interval_sec: float = 3.0, max_requests: int = 40, blocked: set[str] | None = None,
                  odds_url: str = "https://global.ds.lsapp.eu/odds/pq_graphql", geo_code: str = "KZ",
                  geo_subdivision: str = "KZ71", max_media: int = 0,
+                 extra_odds_geos: tuple[tuple[str, str], ...] = (),
                  transport: httpx.BaseTransport | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic) -> None:
         if not enabled or not permission.strip():
@@ -71,6 +73,8 @@ class FlashscoreClient:
                 "(FLASHSCORE_NETWORK_ENABLED и FLASHSCORE_USAGE_PERMISSION).")
         self.site_url, self.graphql_url, self.project_id = site_url.rstrip("/"), graphql_url, project_id
         self.odds_url, self.geo_code, self.geo_subdivision = odds_url, geo_code, geo_subdivision
+        # Набор контор зависит от региона: KZ — 1xBet.kz/Fonbet.kz/Oinabet, RU — Winline.ru (проверено 02.12.2026)
+        self.extra_odds_geos = tuple(extra_odds_geos)
         self.max_media, self.media_requests = max_media, 0
         self.interval, self.max_requests = interval_sec, max_requests
         self.blocked = set(blocked or ())
@@ -159,15 +163,36 @@ class FlashscoreClient:
         return Document("graphql", categorize(hash_value, data), self.graphql_url, safe, self._now(), r.status_code,
                         r.text, data=data, ref=ref)
 
-    def odds(self, event_id: str) -> Document | None:
-        q = {"_hash": "oce", "eventId": event_id, "projectId": self.project_id, "geoIpCode": self.geo_code,
-             "geoIpSubdivisionCode": self.geo_subdivision}
+    def _odds_raw(self, event_id: str, geo: str, subdivision: str) -> dict[str, Any] | None:
+        q = {"_hash": "oce", "eventId": event_id, "projectId": self.project_id, "geoIpCode": geo,
+             "geoIpSubdivisionCode": subdivision}
         r = self._get("odds", self.odds_url, params=q, headers={"Origin": self.site_url, "Referer": self.site_url + "/"})
         data = load_json(r.text)
-        if data is None or has_errors(data) or not (data.get("data") or {}).get("findOddsByEventId"):
+        if data is None or has_errors(data):
             return None
+        return data
+
+    def odds(self, event_id: str) -> Document | None:
+        """Коэффициенты основного региона + конторы дополнительных регионов одним ответом.
+        Если запрос дополнительного региона не удался, ответ помечается `_partialGeos`: котировки тех контор
+        не считаются снятыми с линии."""
+        data = self._odds_raw(event_id, self.geo_code, self.geo_subdivision)
+        if data is None or not (data.get("data") or {}).get("findOddsByEventId"):
+            return None
+        missing = []
+        for geo, sub in self.extra_odds_geos:
+            try:
+                extra = self._odds_raw(event_id, geo, sub)
+            except (httpx.HTTPError, FlashscoreBudgetExhausted):
+                extra = None
+            if extra is None:
+                missing.append(geo)
+                continue
+            merge_odds(data, extra)
+        if missing:
+            data["_partialGeos"] = missing
         return Document("graphql", "odds", self.odds_url, {"_hash": "oce", "eventId": event_id}, self._now(),
-                        r.status_code, r.text, data=data, ref=event_id)
+                        200, json.dumps(data, ensure_ascii=False), data=data, ref=event_id)
 
     def media(self, path: str) -> bytes:
         """Эмблема по имени файла из ответов (OA/OB, IPU, images[].path). Отдельный лимит на цикл."""
@@ -215,3 +240,17 @@ def links_from_html(html: str, prefix: str) -> list[tuple[str, str]]:
 
 def describe(resp: Any) -> str:  # pragma: no cover — для логов
     return f"{getattr(resp, 'status_code', '?')}"
+
+
+def merge_odds(base: dict[str, Any], extra: dict[str, Any]) -> None:
+    """Добавляет в ответ oce конторы и котировки другого региона (без повторов по ID конторы)."""
+    root = base["data"]["findOddsByEventId"]
+    other = ((extra.get("data") or {}).get("findOddsByEventId")) or {}
+    have = {g.get("bookmakerId") for g in root.get("odds") or []}
+    have |= {(b.get("bookmaker") or {}).get("id") for b in (root.get("settings") or {}).get("bookmakers") or []}
+    new_books = [b for b in (other.get("settings") or {}).get("bookmakers") or []
+                 if (b.get("bookmaker") or {}).get("id") not in have]
+    if new_books:
+        root.setdefault("settings", {}).setdefault("bookmakers", []).extend(new_books)
+    root.setdefault("odds", []).extend(g for g in other.get("odds") or [] if g.get("bookmakerId") not in have)
+

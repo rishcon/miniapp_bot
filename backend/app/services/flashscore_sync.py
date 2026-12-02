@@ -694,9 +694,13 @@ def _import_odds(ctx: ImportContext, doc: Document) -> None:
     quotes = fs_odds.parse_odds(doc.data or {}, sides)
     _store_quotes(ctx, fm, quotes, doc.fetched_at)
     # Состав последнего ответа: котировки, которых в нём нет, считаются снятыми с линии
-    fm.details = {**(fm.details or {}), "oddsLast": {
-        "fetchedAt": _utc(doc.fetched_at).isoformat(),
-        "keys": [presence_key(q.bookmaker_id, q.market, q.scope, q.selection, q.line) for q in quotes]}}
+    keys = [presence_key(q.bookmaker_id, q.market, q.scope, q.selection, q.line) for q in quotes]
+    if (doc.data or {}).get("_partialGeos"):
+        # запрос дополнительного региона не удался — котировки его контор не считаются снятыми
+        present = {q.bookmaker_id for q in quotes}
+        prev = ((fm.details or {}).get("oddsLast") or {}).get("keys") or []
+        keys += [k for k in prev if k[0] not in present]
+    fm.details = {**(fm.details or {}), "oddsLast": {"fetchedAt": _utc(doc.fetched_at).isoformat(), "keys": keys}}
     if not ctx.dry_run:
         ctx.db.flush()
         mirror_to_snapshots(ctx.db, fm)

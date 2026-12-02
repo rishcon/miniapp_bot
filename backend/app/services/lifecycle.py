@@ -89,16 +89,17 @@ def _check_quote(db: Session, match: Match, leg: dict[str, Any], settings: Setti
                  fresh_since: datetime | None = None) -> tuple[dict[str, Any], list[str]]:
     """Сверяет котировку события с последним ответом источника: снята → отмена, сдвиг > порога → «изменён».
     fresh_since — котировки, полученные раньше, считаются не подтверждёнными сейчас (источник их не вернул)."""
+    from app.services.odds import is_preferred
+
     sel = leg["selection"]
     line = Decimal(sel["line"]) if sel["line"] is not None else None
-    quote = next(
-        (q for q in latest_quotes(db, match.id)
-         if q.bookmaker == sel["bookmaker"] and q.market == sel["market"] and q.period == sel["period"]
-         and q.side == sel["side"] and q.line == line),
-        None,
-    )
-    if quote is not None and fresh_since is not None and _utc(quote.fetched_at) < fresh_since:
-        quote = None
+    same = [q for q in latest_quotes(db, match.id)
+            if q.market == sel["market"] and q.period == sel["period"] and q.side == sel["side"] and q.line == line
+            and (fresh_since is None or _utc(q.fetched_at) >= fresh_since)]
+    # лучший коэффициент исхода среди предпочтительных контор (как при сборке); иначе — та же контора
+    offers = sorted((q for q in same if is_preferred(q.bookmaker, settings.odds_bookmakers)),
+                    key=lambda q: q.value, reverse=True)
+    quote = offers[0] if offers else next((q for q in same if q.bookmaker == sel["bookmaker"]), None)
     leg["recheckedAt"] = _iso(now)
     if quote is None:
         leg["status"], leg["isChanged"] = "cancelled", True
@@ -107,12 +108,18 @@ def _check_quote(db: Session, match: Match, leg: dict[str, Any], settings: Setti
 
     notes = []
     old, new = Decimal(str(leg["odds"])), quote.value
+    if quote.bookmaker != sel["bookmaker"]:
+        notes.append(f"Лучший коэффициент теперь у {quote.bookmaker}: {new:.2f} (было {sel['bookmaker']} {old:.2f})")
+        leg["selection"] = {**sel, "bookmaker": quote.bookmaker}
+        leg["oddsQuote"] = {**leg["oddsQuote"], "bookmaker": quote.bookmaker}
     if old and abs(new - old) / old > Decimal(str(settings.odds_change_threshold)):
         leg["isChanged"] = True
         leg["changeReason"] = f"Коэффициент изменился: {old:.2f} → {new:.2f}"
         notes.append(leg["changeReason"])
     leg["odds"] = float(new)
     leg["oddsQuote"] = {**leg["oddsQuote"], "fetchedAt": _iso(_utc(quote.fetched_at))}
+    if offers:
+        leg["oddsCompare"] = [{"bookmaker": q.bookmaker, "odds": float(q.value)} for q in offers]
     return leg, notes
 
 

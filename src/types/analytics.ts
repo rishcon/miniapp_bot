@@ -514,6 +514,8 @@ export interface ExpressLeg {
   gamePeriod: string;
   odds: number;
   oddsQuote?: OddsQuote;
+  /** Коэффициент того же исхода у предпочтительных контор (1xBet, Winline), по убыванию. */
+  oddsCompare?: Array<{ bookmaker: string; odds: number }>;
   calculatedProbabilityPct?: number | null;
   status: ReadinessStatus;
   isChanged?: boolean;

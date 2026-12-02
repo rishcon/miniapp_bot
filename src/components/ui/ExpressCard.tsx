@@ -59,14 +59,18 @@ export function ResultDot({ status, size = 10 }: { status: LegResultStatus; size
   );
 }
 
-/** Один раз на экспресс: у какого букмекера и когда взяты коэффициенты (ТЗ — показывать всегда). */
+/** «Winline.ru» → «Winline», «1xBet.kz» → «1xBet». */
+export function bookName(name?: string | null): string {
+  return (name ?? '').replace(/\.(ru|kz|com)$/i, '');
+}
+
+/** Один раз на экспресс: когда обновлены коэффициенты (контора — у каждого события). */
 function sourceLine(legs: ExpressLeg[], timezone: string, now: Date): string {
   const quotes = legs.map((l) => l.oddsQuote).filter((q): q is NonNullable<typeof q> => Boolean(q));
   if (!quotes.length) return 'Источник коэффициентов не указан';
-  const books = [...new Set(quotes.map((q) => q.bookmaker))].join(', ');
   const latest = quotes.reduce((a, b) => (Date.parse(b.fetchedAt) > Date.parse(a.fetchedAt) ? b : a));
   const stale = legs.some((l) => l.oddsQuote && Date.parse(l.startTimeIso) > now.getTime() && isOddsQuoteStale(l.oddsQuote, now));
-  return `Коэффициенты ${books}, ${formatTimeInTimezone(latest.fetchedAt, timezone)}${stale ? ' · устарели' : ''}`;
+  return `Коэффициенты обновлены в ${formatTimeInTimezone(latest.fetchedAt, timezone)}${stale ? ' · устарели' : ''}`;
 }
 
 export function ExpressCard({
@@ -155,13 +159,15 @@ export function LegRow({
         <div className="mt-0.5 flex items-baseline justify-between gap-3">
           <span className="text-[15px] leading-snug text-[#3C3C43] dark:text-[#EBEBF5]/75 min-w-0">{leg.outcomeText}</span>
           <span className={`text-[15px] tabular-nums shrink-0 ${score ? 'font-medium text-[#111111] dark:text-[#F5F5F7]' : MUTED}`}>
-            {score || formatTimeInTimezone(leg.startTimeIso, timezone)}
+            {score || [bookName(leg.oddsQuote?.bookmaker), formatTimeInTimezone(leg.startTimeIso, timezone)].filter(Boolean).join(' · ')}
           </span>
         </div>
         {detailed && (
-          <p className={`mt-1 text-[13px] truncate ${MUTED}`}>
+          <p className={`mt-1 text-[13px] tabular-nums ${MUTED}`}>
             {leg.tournament}
-            {leg.oddsQuote ? ` · ${leg.oddsQuote.bookmaker} ${formatTimeInTimezone(leg.oddsQuote.fetchedAt, timezone)}` : ''}
+            {leg.oddsCompare && leg.oddsCompare.length > 1
+              ? ` · ${leg.oddsCompare.map((c) => `${bookName(c.bookmaker)} ${c.odds.toFixed(2)}`).join(', ')}`
+              : ''}
           </p>
         )}
       </div>
