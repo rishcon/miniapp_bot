@@ -74,14 +74,19 @@ def event_from_record(rec: Record, header: dict[str, str] | None, category: str)
     return MatchInfo(
         id=d["AA"], start_ts=to_ts(d.get("AD")), status=status_from_codes(ab, ac), status_code=ab, stage_code=ac,
         stage_text=STAGE_TEXT.get(ac or ""),
-        home=TeamRef(d.get("PX"), d.get("AE") or d.get("FH"), d.get("WU"), d.get("OA"), d.get("WM"), d.get("JA")),
-        away=TeamRef(d.get("PY"), d.get("AF") or d.get("FK"), d.get("WV"), d.get("OB"), d.get("WN"), d.get("JB")),
+        home=TeamRef(d.get("PX"), _clean_name(d.get("AE") or d.get("FH")), d.get("WU"), d.get("OA"), d.get("WM"), d.get("JA")),
+        away=TeamRef(d.get("PY"), _clean_name(d.get("AF") or d.get("FK")), d.get("WV"), d.get("OB"), d.get("WN"), d.get("JB")),
         score=_score(d, ac),
         round=d.get("ER"), tournament_name=tour or None, country_name=h.get("ZY") or (country.title() if country else None),
         country_id=h.get("ZB"), template_id=h.get("ZEE"), tournament_id=h.get("ZE"), stage_id=h.get("ZC"),
         category=category,
         extra={k: v for k, v in d.items() if k not in _KNOWN_EVENT_KEYS and v not in ("", None)},
     )
+
+
+def _clean_name(name: str | None) -> str | None:
+    """Flashscore помечает некоторые команды звёздочкой («*Реал Мадрид») — это служебная метка."""
+    return name.lstrip("*").strip() if name else name
 
 
 def parse_event_list(text: str, category: str) -> tuple[dict[str, str] | None, list[MatchInfo]]:
