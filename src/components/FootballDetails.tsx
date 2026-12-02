@@ -1,3 +1,4 @@
+import { BookmakerIcon } from './ui/BookmakerIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { IoFootballOutline, IoSwapVertical } from 'react-icons/io5';
 import { sportiqApi } from '../services/api';
@@ -546,7 +547,7 @@ export function FootballOddsOpenLatest({ details }: { details: FootballDetails }
       <div className="space-y-3">
         {books.map((b) => (
           <div key={b}>
-            <p className={`text-[13px] font-semibold ${TEXT}`}>{b}</p>
+            <p className={`text-[13px] font-semibold ${TEXT}`}><BookmakerIcon name={b} size={16} withName /></p>
             <div className={`divide-y ${DIVIDE}`}>
               {rows
                 .filter((r) => (r.bookmaker ?? '—') === b)

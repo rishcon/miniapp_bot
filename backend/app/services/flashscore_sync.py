@@ -1440,8 +1440,13 @@ def football_details(db: Session, match: Match, all_player_stats: bool = False) 
 
 
 def latest_odds(db: Session, fm: FootballMatch) -> list[dict[str, Any]]:
+    from app.config import get_settings
+
+    settings = get_settings()
     latest: dict[tuple[Any, ...], OddsOpenLatest] = {}
     for r in db.scalars(select(OddsOpenLatest).where(OddsOpenLatest.football_match_id == fm.id).order_by(OddsOpenLatest.fetched_at)):
+        if not settings.bookmaker_allowed(r.bookmaker or ""):
+            continue  # показываем только 1xBet, Winline, Olimpbet
         latest[(r.bookmaker_id, r.market, r.scope, r.selection, _dec(r.line))] = r
     return [{"bookmaker": r.bookmaker, "market": r.market, "scope": r.scope, "selection": r.selection,
              "line": float(r.line) if r.line is not None else None, "opening": _dec(r.opening), "latest": _dec(r.latest),

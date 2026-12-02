@@ -1,4 +1,5 @@
 import { triggerHaptic } from '../../services/telegram';
+import { BookmakerIcon } from './BookmakerIcon';
 import { ExpressLeg, ExpressPrediction, LegResultStatus } from '../../types/analytics';
 import { formatTimeInTimezone, getNextScheduledCheck, isOddsQuoteStale } from '../../utils/analyticsLogic';
 
@@ -152,23 +153,31 @@ export function LegRow({
           <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7] truncate">
             {leg.participantA} — {leg.participantB}
           </span>
-          <span className="text-[17px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7] shrink-0">
+          <span className="inline-flex items-center gap-1.5 text-[17px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7] shrink-0">
+            {leg.oddsQuote?.bookmaker && <BookmakerIcon name={leg.oddsQuote.bookmaker} size={18} />}
             {leg.odds.toFixed(2)}
           </span>
         </div>
         <div className="mt-0.5 flex items-baseline justify-between gap-3">
           <span className="text-[15px] leading-snug text-[#3C3C43] dark:text-[#EBEBF5]/75 min-w-0">{leg.outcomeText}</span>
           <span className={`text-[15px] tabular-nums shrink-0 ${score ? 'font-medium text-[#111111] dark:text-[#F5F5F7]' : MUTED}`}>
-            {score || [bookName(leg.oddsQuote?.bookmaker), formatTimeInTimezone(leg.startTimeIso, timezone)].filter(Boolean).join(' · ')}
+            {score || formatTimeInTimezone(leg.startTimeIso, timezone)}
           </span>
         </div>
         {detailed && (
-          <p className={`mt-1 text-[13px] tabular-nums ${MUTED}`}>
-            {leg.tournament}
-            {leg.oddsCompare && leg.oddsCompare.length > 1
-              ? ` · ${leg.oddsCompare.map((c) => `${bookName(c.bookmaker)} ${c.odds.toFixed(2)}`).join(', ')}`
-              : ''}
-          </p>
+          <div className={`mt-1 space-y-1 text-[13px] tabular-nums ${MUTED}`}>
+            <p className="truncate">{leg.tournament}</p>
+            {leg.oddsCompare && leg.oddsCompare.length > 1 && (
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {leg.oddsCompare.map((c, i) => (
+                  <span key={c.bookmaker} className={`inline-flex items-center gap-1 ${i === 0 ? 'font-semibold text-[#111111] dark:text-[#F5F5F7]' : ''}`}>
+                    <BookmakerIcon name={c.bookmaker} size={14} />
+                    {c.odds.toFixed(2)}
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
         )}
       </div>
     </button>

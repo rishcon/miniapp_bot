@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     # Букмекеры, чьи коэффициенты показываются и идут в экспресс (по приоритету).
     # Olimpbet и Winline у API-Sports отсутствуют.
     odds_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet", "Winline", "Olimpbet"])
+    # Какие конторы используются вообще (оценка вероятности и показ); «*» — все (тесты)
+    odds_allowed_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet", "Winline", "Olimpbet"])
     express_min_total_odds: float = 3.0
     express_max_per_day: int = 2
     express_leg_min_odds: float = 1.40
@@ -183,6 +185,12 @@ class Settings(BaseSettings):
     def _empty_is_none(cls, value: object) -> object:
         return None if value == "" else value
 
+    def bookmaker_allowed(self, name: str) -> bool:
+        allowed = self.odds_allowed_bookmakers
+        if "*" in allowed:
+            return True
+        return name in allowed or name.split(".")[0] in allowed
+
     @property
     def flashscore_extra_odds_geo_list(self) -> tuple[tuple[str, str], ...]:
         out = []
@@ -192,7 +200,7 @@ class Settings(BaseSettings):
                 out.append((geo.strip(), sub.strip()))
         return tuple(out)
 
-    @field_validator("odds_bookmakers", "build_local_times", mode="before")
+    @field_validator("odds_bookmakers", "odds_allowed_bookmakers", "build_local_times", mode="before")
     @classmethod
     def _split_list(cls, value: object) -> object:
         if isinstance(value, str):

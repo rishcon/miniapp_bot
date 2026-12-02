@@ -1,3 +1,4 @@
+import { BookmakerIcon } from './ui/BookmakerIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { sportiqApi } from '../services/api';
 import type { MatchItem, OddsTable as OddsTableData, OddsTableMarket, OddsTableRow } from '../types/analytics';
@@ -83,7 +84,7 @@ function MarketBlock({ market, bookmakers }: { market: OddsTableMarket; bookmake
               <th className="text-left font-normal py-1 pr-2">Исход</th>
               {books.map((b) => (
                 <th key={b} className="text-right font-normal py-1 pl-2 whitespace-nowrap">
-                  {b}
+                  <BookmakerIcon name={b} size={16} withName />
                 </th>
               ))}
             </tr>

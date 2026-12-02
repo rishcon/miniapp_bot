@@ -124,3 +124,18 @@ def test_latin_names_transliterated() -> None:
     assert ol.same_name("KNRC (Ж)", "КНРК (жен)") and ol.similar("Palmberg Schwerin (Ж)", "Шверинер (жен)")
     m = SimpleNamespace(payload={"participantA": "Альянс Воллей (Ж)", "participantB": "KNRC (Ж)"})
     assert ol.loose_orientation(m, "Штутгарт (жен)", "КНРК (жен)") is False
+
+
+def test_only_allowed_bookmakers_are_used(monkeypatch) -> None:
+    import app.config as cfg
+
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    with SessionLocal() as db:
+        fm = make_match(db, "ALLOW1", now + timedelta(hours=10))
+        add_quotes(db, fm, now, MARKET)  # 1xBet.kz, Fonbet.kz, Oinabet
+        mirror_to_snapshots(db, fm)
+        s = settings(odds_allowed_bookmakers=["1xBet", "Winline", "Olimpbet"])
+        monkeypatch.setattr(cfg, "get_settings", lambda: s)
+        books = {q.bookmaker for q in latest_quotes(db, fm.match_id)}
+        assert books == {"1xBet.kz"}  # Fonbet и Oinabet не участвуют ни в оценке, ни в показе
+        db.rollback()

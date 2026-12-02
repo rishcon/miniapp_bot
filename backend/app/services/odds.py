@@ -122,7 +122,9 @@ def _last_ok_run(db: Session, match_id: str, provider: str | None = None) -> Syn
 
 def latest_quotes(db: Session, match_id: str) -> list[Quote]:
     """Актуальные котировки из последнего успешного получения.
-    Котировки, которых не было в последнем ответе, считаются снятыми с линии."""
+    Котировки, которых не было в последнем ответе, считаются снятыми с линии.
+    Только конторы из ODDS_ALLOWED_BOOKMAKERS (1xBet, Winline, Olimpbet): остальные не участвуют ни в оценке, ни в показе."""
+    from app.config import get_settings
     from app.providers.api_sports_odds import MARKETS
     from app.services.flashscore_odds import PROVIDER as FS, is_selectable
 
@@ -138,9 +140,10 @@ def latest_quotes(db: Session, match_id: str) -> list[Quote]:
     for snap in db.scalars(select(OddsSnapshot).where(OddsSnapshot.match_id == match_id).order_by(OddsSnapshot.id)):
         latest[(snap.bookmaker, snap.provider_bet_id, snap.provider_label)] = snap
     result = []
+    settings = get_settings()
     for key, snap in latest.items():
         run = present.get(key)
-        if run is None:
+        if run is None or not settings.bookmaker_allowed(snap.bookmaker):
             continue
         if snap.provider == FS:
             selectable = is_selectable(snap.provider_bet_id)

@@ -1,3 +1,4 @@
+import { BookmakerIcon } from './BookmakerIcon';
 import { useState } from 'react';
 import { sportiqApi } from '../../services/api';
 import {
@@ -307,7 +308,7 @@ export function OddsSourceNote({
         stale ? 'text-[#B25000] dark:text-[#FF9F0A]' : 'text-[#8E8E93]'
       }`}
     >
-      {quote.bookmaker} · {formatTimeInTimezone(quote.fetchedAt, timezone)}
+      <BookmakerIcon name={quote.bookmaker} size={12} withName /> · {formatTimeInTimezone(quote.fetchedAt, timezone)}
       {stale && ' · коэффициент мог устареть'}
     </p>
   );
