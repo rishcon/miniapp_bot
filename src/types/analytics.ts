@@ -639,6 +639,8 @@ export interface ExpressHistoryLeg {
   odds: number;
   actualScore: string;
   status: HistoryStatus;
+  /** Начало матча — чтобы показать «идёт» до расчёта. */
+  startTimeIso?: string | null;
 }
 
 export interface ExpressHistoryItem {

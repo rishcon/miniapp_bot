@@ -33,7 +33,7 @@ import { HistoryStats, StatItem } from './HistoryStats';
 import { BookmakerIcon } from './ui/BookmakerIcon';
 import { BookTotals } from './ui/BookTotals';
 import { BottomSheet } from './ui/BottomSheet';
-import { CARD, CARD_DIVIDE, TINT } from './ui/ExpressCard';
+import { CARD, CARD_DIVIDE, liveLabel, LiveTime, TINT } from './ui/ExpressCard';
 import { LargeTitle } from './ui/LargeTitle';
 import { Segmented } from './ui/Segmented';
 import {
@@ -67,6 +67,92 @@ const HISTORY_DOT: Record<HistoryStatus, LegResultStatus> = {
   refund: 'refund',
   cancelled: 'cancelled',
 };
+
+/** Итог события в «Истории»: до расчёта начавшийся матч — «идёт». */
+function historyLegStatus(leg: ExpressHistoryItem['legs'][number], now: Date): LegResultStatus {
+  if (leg.status === 'pending' && leg.startTimeIso && Date.parse(leg.startTimeIso) <= now.getTime()) return 'live';
+  return HISTORY_DOT[leg.status];
+}
+
+/** Экспресс в «Истории» — как на вкладке «Экспрессы»: шапка с итогом и кэфом, события с заливкой итога. */
+function HistoryExpressCard({
+  item,
+  now,
+  onOpen,
+  onSelectMatch,
+}: {
+  item: ExpressHistoryItem;
+  now: Date;
+  onOpen: () => void;
+  onSelectMatch?: (matchId: string) => void;
+}) {
+  const legStatuses = item.legs.map((l) => historyLegStatus(l, now));
+  const status: LegResultStatus =
+    item.status === 'pending' && legStatuses.includes('live') ? 'live' : HISTORY_DOT[item.status];
+  return (
+    <section aria-label={`${item.title}: ${EXPRESS_STATUS[item.status]}`} className={`${CARD} ${CARD_DIVIDE}`}>
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`relative overflow-hidden w-full text-left px-4 pt-3.5 pb-3 flex items-center justify-between gap-3 pressable result-tint ${TINT[status].bg}`}
+      >
+        <span className="min-w-0">
+          <span className="block text-[18px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">
+            {item.title}
+            {item.custom && <span className="ml-2 text-[14px] font-medium text-[#8E8E93]">мой</span>}
+          </span>
+          <span className="block mt-0.5 text-[15px] font-medium text-[#3C3C43] dark:text-[#EBEBF5]/80">
+            {status === 'live' ? 'Идёт' : EXPRESS_STATUS[item.status]}
+          </span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="inline-flex items-center gap-1.5 text-[24px] leading-none font-bold tabular-nums tracking-tight text-[#111111] dark:text-[#F5F5F7]">
+            {item.bookmaker && <BookmakerIcon name={item.bookmaker} size={18} />}
+            {item.totalOdds.toFixed(2)}
+          </span>
+          <span className="block mt-1 text-[12px] font-medium text-[#8E8E93]">общий кэф</span>
+        </span>
+      </button>
+      {item.legs.map((leg, i) => {
+        const st = legStatuses[i];
+        const right =
+          leg.actualScore && leg.actualScore !== '—'
+            ? leg.actualScore
+            : st === 'live' && leg.startTimeIso
+              ? liveLabel(leg.startTimeIso, now)
+              : '';
+        return (
+          <button
+            key={`${leg.matchId ?? i}`}
+            type="button"
+            onClick={() => (leg.matchId && onSelectMatch ? onSelectMatch(leg.matchId) : onOpen())}
+            className={`relative overflow-hidden w-full text-left px-4 py-3 block pressable result-tint ${TINT[st].bg} ${st === 'live' ? 'live-sheen' : ''}`}
+          >
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 flex items-center gap-1.5">
+                <SportIcon sport={leg.sport} className="w-[14px] h-[14px] shrink-0 text-[#8E8E93]" />
+                <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7] truncate">
+                  {leg.participantA} — {leg.participantB}
+                </span>
+              </span>
+              <span className="text-[16px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7] shrink-0">
+                {leg.odds.toFixed(2)}
+              </span>
+            </span>
+            <span className="mt-0.5 flex items-baseline justify-between gap-3">
+              <span className="text-[15px] leading-snug text-[#3C3C43] dark:text-[#EBEBF5]/75 min-w-0">{leg.outcomeText}</span>
+              {right && (
+                <span className="text-[15px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7] shrink-0">
+                  {st === 'live' ? <LiveTime label={right} /> : right}
+                </span>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
 
 const EXPRESS_STATUS: Record<HistoryStatus, string> = {
   won: 'Прошёл',
@@ -110,6 +196,11 @@ export function HistoryPage({
   isTruncated = false,
   onRangeChange,
 }: HistoryPageProps) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
   const initialFilters: HistoryFilters = {
     sport: 'all',
     dateFrom: shiftIsoDate(todayDate, -90),
@@ -239,34 +330,25 @@ export function HistoryPage({
           {groupByDate(filteredExpresses).map(([date, items]) => (
             <section key={date} aria-label={dayHeader(date)} className="space-y-2">
               <h3 className="px-1 text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{dayHeader(date)}</h3>
-              <div className={`${CARD} ${CARD_DIVIDE}`}>
+              <div className="space-y-3">
                 {items.map((exp) => (
-                  <button
+                  <HistoryExpressCard
                     key={exp.id}
-                    type="button"
-                    onClick={() => {
+                    item={exp}
+                    now={now}
+                    onOpen={() => {
                       triggerHaptic('light');
                       setSelectedDetail({ kind: 'express', item: exp });
                     }}
-                    className={`relative overflow-hidden w-full text-left px-4 py-3 flex items-center gap-3 pressable result-tint ${TINT[HISTORY_DOT[exp.status]].bg}`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
-                          {exp.title}
-                          {exp.custom && <span className="ml-1.5 text-[13px] font-normal text-[#8E8E93]">мой</span>}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 text-[17px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7]">
-                          {exp.bookmaker && <BookmakerIcon name={exp.bookmaker} size={16} />}
-                          {exp.totalOdds.toFixed(2)}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex items-baseline justify-between gap-3 text-[15px] text-[#8E8E93]">
-                        <span className="truncate">{exp.legs.map((l) => l.participantA).join(', ')}</span>
-                        <span className="shrink-0">{EXPRESS_STATUS[exp.status]}</span>
-                      </div>
-                    </div>
-                  </button>
+                    onSelectMatch={
+                      onSelectMatch
+                        ? (id) => {
+                            if (availableMatchIds.has(id)) onSelectMatch(id);
+                            else setSelectedDetail({ kind: 'express', item: exp });
+                          }
+                        : undefined
+                    }
+                  />
                 ))}
               </div>
             </section>

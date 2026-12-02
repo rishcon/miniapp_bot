@@ -63,6 +63,17 @@ export const TINT: Record<LegResultStatus, { bg: string }> = {
   cancelled: { bg: '' },
 };
 
+/** Время идущего матча: штрих минуты мигает, как на табло. */
+export function LiveTime({ label }: { label: string }) {
+  if (!label.endsWith('′')) return <>{label}</>;
+  return (
+    <>
+      {label.slice(0, -1)}
+      <span className="live-tick">′</span>
+    </>
+  );
+}
+
 /** Сколько прошло с начала: «35′», «1:12» (живой минуты у источника нет). */
 export function liveLabel(startIso: string, now: Date): string {
   const min = Math.max(0, Math.floor((now.getTime() - Date.parse(startIso)) / 60_000));
@@ -210,7 +221,7 @@ export function LegRow({
         <div className="mt-0.5 flex items-baseline justify-between gap-3">
           <span className="text-[15px] leading-snug text-[#3C3C43] dark:text-[#EBEBF5]/75 min-w-0">{leg.outcomeText}</span>
           <span className={`text-[15px] tabular-nums shrink-0 ${score || status === 'live' ? 'font-semibold text-[#111111] dark:text-[#F5F5F7]' : MUTED}`}>
-            {right}
+            {status === 'live' && !score ? <LiveTime label={right} /> : right}
           </span>
         </div>
         {detailed && (

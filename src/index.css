@@ -228,32 +228,71 @@
   transition: color 220ms ease, opacity 220ms ease;
 }
 
-/* Идущий матч: медленный мягкий блик по строке (без точек и полос) */
+/* Идущий матч: тёплый фон медленно переливается, по строке проходит световой блик,
+   штрих минуты мигает как на табло. Всё мягко и медленно — без мигания блока целиком. */
+@keyframes liveAurora {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
 @keyframes liveSheen {
-  0% { transform: translateX(-100%); }
-  55%, 100% { transform: translateX(100%); }
+  0% { transform: translateX(-120%) skewX(-12deg); }
+  60%, 100% { transform: translateX(220%) skewX(-12deg); }
+}
+@keyframes liveTick {
+  0%, 45% { opacity: 1; }
+  55%, 95% { opacity: 0.15; }
+  100% { opacity: 1; }
 }
 .live-sheen {
   isolation: isolate;
+  background-image: linear-gradient(
+    115deg,
+    rgba(255, 149, 0, 0.05) 0%,
+    rgba(255, 204, 0, 0.22) 30%,
+    rgba(255, 94, 58, 0.14) 60%,
+    rgba(255, 149, 0, 0.06) 100%
+  );
+  background-size: 280% 100%;
+  animation: liveAurora 6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+.dark .live-sheen {
+  background-image: linear-gradient(
+    115deg,
+    rgba(255, 159, 10, 0.03) 0%,
+    rgba(255, 214, 10, 0.14) 30%,
+    rgba(255, 105, 64, 0.1) 60%,
+    rgba(255, 159, 10, 0.04) 100%
+  );
 }
 .live-sheen::after {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
   z-index: -1;
-  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.55) 50%, transparent 75%);
-  animation: liveSheen 3.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+  animation: liveSheen 3.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
   pointer-events: none;
 }
 .dark .live-sheen::after {
-  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.07) 50%, transparent 75%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.09), transparent);
 }
+.live-tick {
+  animation: liveTick 1.2s ease-in-out infinite;
+}
+
 /* Итог меняется плавно: цвет строки перетекает, а не переключается */
 .result-tint {
   transition: background-color 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .live-sheen,
+  .live-tick {
+    animation: none;
+  }
   .live-sheen::after {
     display: none;
   }

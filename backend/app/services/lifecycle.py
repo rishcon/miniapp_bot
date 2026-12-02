@@ -499,6 +499,7 @@ def settle(db: Session, settings: Settings) -> int:
                 "participantA": leg["participantA"], "participantB": leg["participantB"],
                 "participantALogoUrl": leg.get("participantALogoUrl"), "participantBLogoUrl": leg.get("participantBLogoUrl"),
                 "outcomeText": leg["outcomeText"], "odds": leg["odds"], "actualScore": actual, "status": status,
+                "startTimeIso": leg.get("startTimeIso"),
                 "previousOutcomeText": initial["outcomeText"] if initial["outcomeText"] != leg["outcomeText"] else None,
                 "previousOdds": initial["odds"] if initial["odds"] != leg["odds"] else None,
                 "changeReason": leg.get("changeReason"),
