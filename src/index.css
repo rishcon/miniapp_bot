@@ -14,15 +14,16 @@
 @layer base {
   html,
   body {
-    /* Inter (переменный, с оптическими размерами): хорошая кириллица и ровные цифры кэфов.
-       Файлы шрифта — в сборке приложения (без внешних запросов). */
-    font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    font-optical-sizing: auto;
-    /* cv05 — латинская «l» с хвостиком (не путается с «I» и «1»); calt — контекстные формы */
-    font-feature-settings: "cv05", "calt";
+    /* Manrope (переменный): современный, мягкий, с хорошей кириллицей; цифры кэфов — моноширинные (tnum).
+       Файлы шрифта — в сборке приложения (без внешних запросов). Обычный текст чуть плотнее 400 —
+       у Manrope тонкий регуляр плохо читается мелким кеглем на телефоне. */
+    font-family: "Manrope Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-weight: 460;
+    font-feature-settings: "calt";
     font-size: 15px;
     line-height: 1.45;
-    letter-spacing: -0.006em;
+    letter-spacing: 0;
+    word-spacing: 0.04em; /* у Manrope узкий пробел: слова сливаются в длинных строках */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -32,7 +33,7 @@
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
-    font-feature-settings: "cv05", "calt", "tnum";
+    font-feature-settings: "calt", "tnum";
   }
 
   h1, h2, h3 {

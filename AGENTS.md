@@ -818,3 +818,9 @@ GitHub Actions на аккаунте **заблокированы по билл�
 **Проверки:** frontend lint, 19/19; снимки 390 px светлая/тёмная (временная демо-сборка с кнопкой своего экспресса, файл App.tsx восстановлен).
 **Коммиты:** см. `git log` («Expresses tab, Inter font…»).
 
+### 2026-12-02 — Claude Opus 5.5 (Claude Code) — шрифт Manrope
+**Запрос пользователя:** другой шрифт; выбран Manrope (из Manrope / Golos Text / Onest / Montserrat).
+**Сделано:** `@fontsource-variable/manrope` (wght, 200–800) вместо Inter; базовый вес 460 (тонкий регуляр Manrope плохо читается мелким кеглем), `word-spacing: 0.04em` (узкий пробел), цифры — `tnum`.
+**Проверки:** frontend lint, 19/19; снимки 390 px.
+**Коммиты:** см. `git log` («Manrope font»).
+
