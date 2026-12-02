@@ -504,7 +504,7 @@ def finishing_competitions(db: Session, now: datetime) -> dict[str, list[int]]:
     return out
 
 
-def refresh_card(db: Session, fm: FootballMatch, comp: Competition) -> bool:
+def update_linked_card(db: Session, fm: FootballMatch, comp: Competition) -> bool:
     """Обновить связанную карточку одного матча из архива (как sync_cards, без обхода окна)."""
     if not fm.match_id:
         return False
@@ -532,7 +532,7 @@ def refresh_finishing(db: Session, client: FlashscoreClient, now: datetime) -> i
         for fid in fm_ids:
             fm = db.get(FootballMatch, fid)
             if fm is not None:
-                refresh_card(db, fm, comp)
+                update_linked_card(db, fm, comp)
         db.commit()
         done += 1
     return done

@@ -356,3 +356,40 @@ def test_finished_match_awaited_and_live_score_hidden() -> None:
         assert payload["status"] == "live" and payload["score"] is None and payload["periodScores"] == []
         db.execute(delete(FootballMatch).where(FootballMatch.external_id.in_(("khl-fin", "khl-live"))))
         db.commit()
+
+
+def test_refresh_finishing_updates_card_from_result(monkeypatch) -> None:  # noqa: ANN001
+    """Страница турнира дала итог — карточка связанного матча сразу показывает «завершён» и счёт."""
+    from datetime import timedelta
+
+    from sqlalchemy import delete
+
+    from app.models import ExternalEntityLink
+
+    t0 = NOW + timedelta(days=41)
+    with SessionLocal() as db:
+        fm = FootballMatch(source="flashscore", external_id="khl-done", competition_id="hk-khl", status="live",
+                           start_time=t0 - timedelta(hours=3), format_version="1", extra={}, details={}, completeness={})
+        db.add(fm)
+        db.flush()
+        m = Match(id="fs-hockey-khl-done", sport="hockey", competition_id="hk-khl", date="2099-01-01",
+                  start_time=fm.start_time, status="live", is_demo=False,
+                  payload={"participantA": "A", "participantB": "B", "status": "live", "score": None})
+        db.add(m)
+        fm.match_id = m.id
+        if net.page_link(db, "hk-khl") is None:
+            db.add(ExternalEntityLink(provider="flashscore", entity_type="competition_page", internal_ref="hk-khl",
+                                      external_id="/hockey/russia/khl/", status="confirmed", sport="hockey", evidence={}))
+        db.commit()
+
+        def fake_page(db_, client, comp, report, now, force=False):  # noqa: ANN001
+            row = db_.get(FootballMatch, fm.id)
+            row.status, row.home_score, row.away_score = "finished", 6, 0
+
+        monkeypatch.setattr(net, "sync_competition", fake_page)
+        assert net.refresh_finishing(db, object(), t0) == 1  # type: ignore[arg-type]
+        card = db.get(Match, "fs-hockey-khl-done")
+        assert card.status == "finished" and card.payload["score"] == "6:0"
+        db.execute(delete(Match).where(Match.id == "fs-hockey-khl-done"))
+        db.execute(delete(FootballMatch).where(FootballMatch.external_id == "khl-done"))
+        db.commit()
