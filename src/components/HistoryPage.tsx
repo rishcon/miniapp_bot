@@ -57,11 +57,6 @@ interface HistoryPageProps {
   onRangeChange?: (dateFrom: string, dateTo: string) => void;
 }
 
-const SUB_TABS = [
-  { id: 'expresses', label: 'Экспрессы' },
-  { id: 'events', label: 'События' },
-] as const;
-
 const HISTORY_DOT: Record<HistoryStatus, LegResultStatus> = {
   won: 'won',
   lost: 'lost',
@@ -119,7 +114,8 @@ export function HistoryPage({
     status: 'all',
   };
 
-  const [subTab, setSubTab] = useState<HistorySubTab>('expresses');
+  // Вкладка «События» убрана (дублировала события экспрессов); статистика — по экспрессам
+  const subTab: HistorySubTab = 'expresses';
   const [filters, setFilters] = useState<HistoryFilters>(initialFilters);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState<SelectedHistoryDetail>(null);
@@ -209,12 +205,6 @@ export function HistoryPage({
         }
       />
 
-      <Segmented
-        options={SUB_TABS}
-        value={subTab}
-        onChange={(v) => setSubTab(v)}
-        label="Раздел истории"
-      />
 
       <div key={subTab} className="tab-enter space-y-6">
         <HistoryStats

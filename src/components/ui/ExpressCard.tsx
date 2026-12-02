@@ -11,6 +11,8 @@ interface ExpressCardProps {
 }
 
 export const MUTED = 'text-[#8E8E93]';
+/** Собственная модель на проверке: в интерфейсе не показывается до подтверждения пользы. */
+const SHOW_MODEL = false;
 export const CARD = 'rounded-[16px] bg-[#F2F2F7] dark:bg-[#1C1C1E] overflow-hidden';
 export const CARD_DIVIDE = 'divide-y divide-black/[0.07] dark:divide-white/[0.08]';
 const LINE = 'border-black/[0.07] dark:border-white/[0.08]';
@@ -167,7 +169,7 @@ export function LegRow({
         {detailed && (
           <div className={`mt-1 space-y-1 text-[13px] tabular-nums ${MUTED}`}>
             <p className="truncate">{leg.tournament}</p>
-            {leg.modelCheck && (
+            {SHOW_MODEL && leg.modelCheck && (
               <p>
                 Рынок {Math.round(leg.modelCheck.marketPct)}% · модель {Math.round(leg.modelCheck.modelPct)}%
                 {leg.modelCheck.agrees ? ' · согласна' : ' · не согласна'}

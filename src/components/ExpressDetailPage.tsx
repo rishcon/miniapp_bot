@@ -1,14 +1,11 @@
 import { ReactNode, useState } from 'react';
 import {
-  IoAlertCircleOutline,
   IoCheckmarkCircleOutline,
   IoChevronBack,
   IoChevronDown,
   IoChevronForward,
   IoDocumentTextOutline,
-  IoLinkOutline,
   IoNewspaperOutline,
-  IoOpenOutline,
   IoTimeOutline,
 } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
@@ -372,66 +369,6 @@ export function ExpressDetailPage({
             )}
           </ExpandableSection>
 
-          <ExpandableSection
-            id="limitations"
-            title="Ограничения и риски"
-            icon={<IoAlertCircleOutline className="w-[18px] h-[18px]" aria-hidden="true" />}
-            isOpen={openSections.limitations}
-            onToggle={toggleSection}
-          >
-            {express.limitations.length === 0 ? (
-              <p className="text-[14px] text-[#6E6E73] dark:text-[#8E8E93]">
-                Существенных ограничений не зафиксировано.
-              </p>
-            ) : (
-              <ul className="space-y-1.5 text-[13px] text-[#3A3A3C] dark:text-[#AEAEB2]">
-                {express.limitations.map((item, idx) => (
-                  <li key={idx}>— {item}</li>
-                ))}
-              </ul>
-            )}
-          </ExpandableSection>
-
-          <ExpandableSection
-            id="sources"
-            title="Источники"
-            icon={<IoLinkOutline className="w-[18px] h-[18px]" aria-hidden="true" />}
-            isOpen={openSections.sources}
-            onToggle={toggleSection}
-          >
-            {express.sources.length === 0 ? (
-              <p className="text-[14px] text-[#6E6E73] dark:text-[#8E8E93]">
-                Данные недоступны.
-              </p>
-            ) : (
-              <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
-                {express.sources.map((src) => (
-                  <div
-                    key={src.id}
-                    className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-2 text-[13px]"
-                  >
-                    <div className="min-w-0">
-                      <a
-                        href={src.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-[#007AFF] dark:text-[#0A84FF] hover:underline inline-flex items-center gap-1"
-                      >
-                        <span className="truncate">{src.name}</span>
-                        <IoOpenOutline className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      </a>
-                      <p className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-                        {src.category}
-                      </p>
-                    </div>
-                    <span className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums shrink-0">
-                      {formatTimeInTimezone(src.updatedAt, settings.timezone)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </ExpandableSection>
         </div>
       </section>
       </div>

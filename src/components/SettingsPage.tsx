@@ -387,7 +387,7 @@ export function SettingsPage({
   if (subSection === 'sources') {
     return (
       <div className="page-enter pb-4 space-y-4">
-        <SubPageHeader title="Источники данных" onBack={() => setSubSection('root')} />
+        <SubPageHeader title="Источники данных" onBack={() => setSubSection('about')} />
         <div className="px-4 space-y-6">
           {import.meta.env.DEV && (
           <div className="space-y-2">
@@ -509,6 +509,13 @@ export function SettingsPage({
     );
   }
 
+  const offline = dataSources.filter((s) => s.status !== 'online');
+  const sourcesSummary = dataSources.length === 0
+    ? '—'
+    : offline.length === 0
+      ? 'Все работают'
+      : `Сбои: ${offline.length}`;
+
   if (subSection === 'about') {
     return (
       <div className="page-enter pb-4 space-y-4">
@@ -529,23 +536,36 @@ export function SettingsPage({
               <span className="text-[#6E6E73] dark:text-[#8E8E93]">Часовой пояс</span>
               <span className="text-[#111111] dark:text-[#F5F5F7]">{settings.timezone}</span>
             </div>
-            <div className="py-3 px-1 flex items-center justify-between gap-2">
-              <span className="text-[#6E6E73] dark:text-[#8E8E93]">Режим данных</span>
-              <span className="text-[#111111] dark:text-[#F5F5F7]">
-                {settings.dataMode === 'demo' ? 'Демонстрационный' : 'FastAPI backend'}
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setSubSection('sources');
+              }}
+              className="w-full py-3 px-1 flex items-center justify-between gap-2 text-left pressable"
+            >
+              <span className="text-[#6E6E73] dark:text-[#8E8E93]">Источники данных</span>
+              <span className="flex items-center gap-1.5 text-[#111111] dark:text-[#F5F5F7]">
+                {sourcesSummary}
+                <IoChevronForward className="w-4 h-4 text-[#C7C7CC] dark:text-[#48484A]" aria-hidden="true" />
               </span>
-            </div>
+            </button>
           </div>
 
-          <div className="space-y-2 text-[13px] text-[#3A3A3C] dark:text-[#AEAEB2] px-1">
-            <p className="font-semibold text-[#111111] dark:text-[#F5F5F7]">
-              Принципы формирования аналитики
+          <div className="space-y-2 text-[15px] text-[#3A3A3C] dark:text-[#AEAEB2] px-1 leading-snug">
+            <p className="font-semibold text-[#111111] dark:text-[#F5F5F7]">О методике</p>
+            <p>
+              Экспрессы собираются из исходов, которые букмекеры в совокупности считают самыми вероятными
+              (вероятность — по 1xBet, Winline и Olimpbet без маржи), в рамках правил: 2–3 события, кэф события
+              1.40–2.10, общий кэф от 3.00. Коэффициент — лучший из трёх контор.
             </p>
             <p>
-              Поддерживаются 5 видов спорта: футбол (мужчины), хоккей (мужчины), волейбол (мужчины и женщины), баскетбол (мужчины и женщины) и теннис (одиночный разряд, мужчины и женщины). Товарищеские и благотворительные матчи не анализируются.
+              Перед сборкой ИИ проверяет новости, травмы и составы и может снять событие; за 30 минут до начала —
+              повторная проверка коэффициента и состава.
             </p>
-            <p className="text-[#6E6E73] dark:text-[#8E8E93]">
-              В демонстрационном режиме отображаются подготовленные примеры отчётов. Расчётные вероятности заполняются только после подключения серверного расчётного модуля.
+            <p className="text-[#8E8E93]">
+              Это оценка рынка, а не гарантия результата. Собственная модель проходит проверку на истории и на выбор
+              пока не влияет. Товарищеские и благотворительные матчи не анализируются.
             </p>
           </div>
         </div>
@@ -680,25 +700,6 @@ export function SettingsPage({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic('light');
-            setSubSection('sources');
-          }}
-          className="w-full py-3 px-1 flex items-center justify-between gap-3 min-h-[48px] ios-pressable hover:opacity-75 transition-opacity"
-        >
-          <span className="flex items-center gap-3 min-w-0">
-            <IoServerOutline className="w-[19px] h-[19px] text-[#6E6E73] dark:text-[#AEAEB2] shrink-0" aria-hidden="true" />
-            <span className="text-[15px] text-[#111111] dark:text-[#F5F5F7]">
-              Источники данных
-            </span>
-          </span>
-          <span className="flex items-center gap-1.5 text-[14px] text-[#6E6E73] dark:text-[#8E8E93] shrink-0">
-            <span>{settings.dataMode === 'demo' ? 'Демо' : 'FastAPI'}</span>
-            <IoChevronForward className="w-4 h-4 text-[#C7C7CC] dark:text-[#48484A]" aria-hidden="true" />
-          </span>
-        </button>
       </div>
 
       {/* Группа 3: О приложении */}

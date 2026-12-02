@@ -4,9 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   IoChevronBack,
   IoChevronForward,
-  IoGlobeOutline,
   IoRefresh,
-  IoLogoYoutube,
   IoOpenOutline,
 } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
@@ -33,7 +31,6 @@ import {
   UserSettings,
 } from '../types/analytics';
 import {
-  EXTERNAL_SOURCE_CATEGORY_LABELS,
   formatCalculatedProbability,
   formatDateTimeInTimezone,
   formatDisplayDate,
@@ -67,9 +64,7 @@ type MatchTabId = 'overview' | 'stats' | 'analytics' | 'odds' | 'sources';
 const MATCH_TABS: Array<{ id: MatchTabId; label: string }> = [
   { id: 'overview', label: 'Обзор' },
   { id: 'stats', label: 'Статистика' },
-  { id: 'analytics', label: 'Аналитика' },
   { id: 'odds', label: 'Коэффициенты' },
-  { id: 'sources', label: 'Источники' },
 ];
 
 function SectionBlock({
@@ -91,10 +86,8 @@ function SectionBlock({
   );
 }
 
-const REPORT_OPTIONS = [
-  { id: 'preliminary', label: 'Предварительный' },
-  { id: 'recheck', label: 'Повторный' },
-] as const;
+/** Собственная модель на проверке: вероятности не показываются, пока проверка не подтвердит пользу. */
+const SHOW_MODEL = false;
 
 /** Текст в три строки с «Ещё» — длинные обоснования не занимают экран. */
 function ClampText({ text }: { text: string }) {
@@ -247,14 +240,9 @@ export function MatchDetailPage({
     autoRefreshedFor.current = match.id;
     if (match.status === 'upcoming' || match.status === 'live') void runRefresh(true);
   }, [canRefresh, match.id, match.status, runRefresh]);
-  const [reportVersion, setReportVersion] = useState<'preliminary' | 'recheck'>(
-    hasRecheck ? 'recheck' : 'preliminary',
-  );
-
-  const selectedReport =
-    reportVersion === 'recheck'
-      ? match.reports.recheck
-      : match.reports.preliminary;
+  // Показывается один, последний отчёт: повторный (если уже есть), иначе предварительный
+  const reportVersion: 'preliminary' | 'recheck' = hasRecheck ? 'recheck' : 'preliminary';
+  const selectedReport = hasRecheck ? match.reports.recheck : match.reports.preliminary;
 
   const { prediction } = match;
   const isTennis = match.sport === 'tennis';
@@ -448,12 +436,9 @@ export function MatchDetailPage({
             {/* Отчёты */}
             {(hasPrelim || hasRecheck) && (
               <section className="space-y-3">
-                <Segmented
-                  options={REPORT_OPTIONS}
-                  value={reportVersion}
-                  onChange={(v) => setReportVersion(v)}
-                  label="Версия отчёта"
-                />
+                <p className="px-1 text-[13px] font-semibold text-[#8E8E93]">
+                  {reportVersion === 'recheck' ? 'Повторная проверка' : 'Предварительный отчёт'}
+                </p>
                 {selectedReport ? (
                   <div key={reportVersion} className={`${CARD} px-4 py-4 space-y-3 tab-enter`}>
                     <div className="flex items-baseline justify-between gap-2">
@@ -520,10 +505,10 @@ export function MatchDetailPage({
                 <InfoRow label="Место" value={[match.venue, match.city].filter(Boolean).join(', ')} />
               )}
               <InfoRow label="Начало" value={formatDateTimeInTimezone(match.startTimeIso, settings.timezone)} />
-              {prediction.calculatedProbabilityPct !== null && prediction.calculatedProbabilityPct !== undefined && (
+              {SHOW_MODEL && prediction.calculatedProbabilityPct !== null && prediction.calculatedProbabilityPct !== undefined && (
                 <InfoRow label="Вероятность (модель)" value={formatCalculatedProbability(prediction.calculatedProbabilityPct)} />
               )}
-              {match.modelV1 && (
+              {SHOW_MODEL && match.modelV1 && (
                 <InfoRow
                   label="Модель: исход"
                   value={[
@@ -534,11 +519,6 @@ export function MatchDetailPage({
                     .filter(Boolean)
                     .join(' · ')}
                 />
-              )}
-              {prediction.limitations && (
-                <Disclosure title="Ограничения" flat>
-                  <p className="text-[14px] text-[#8E8E93] leading-snug">{prediction.limitations}</p>
-                </Disclosure>
               )}
               {(prediction.previousVersion || prediction.changeHistory.length > 0) && (
                 <Disclosure title={`История изменений${prediction.changeHistory.length ? ` · ${prediction.changeHistory.length}` : ''}`} flat>
@@ -930,7 +910,7 @@ export function MatchDetailPage({
           </>
         )}
 
-        {activeTab === 'analytics' && (
+        {activeTab === 'stats' && (
           <>
             <FactorList
               title="Условия и контекст"
@@ -1158,121 +1138,8 @@ export function MatchDetailPage({
           </>
         )}
 
-        {activeTab === 'sources' && (
+        {activeTab === 'stats' && (
           <>
-            <SectionBlock
-              title="Мнения сторонних аналитиков"
-              subtitle={
-                match.externalOpinions.available
-                  ? `Публикаций: ${match.externalOpinions.publicationsStudied}`
-                  : undefined
-              }
-            >
-              {!match.externalOpinions.available ? (
-                <NoDataMessage />
-              ) : (
-                <div className="space-y-3 text-[13px]">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#111111] dark:text-[#F5F5F7] tabular-nums">
-                    <span>Совпадающие: {match.externalOpinions.alignedCount}</span>
-                    <span>Противоположные: {match.externalOpinions.opposingCount}</span>
-                    {match.externalOpinions.neutralCount > 0 && (
-                      <span>Нейтральные: {match.externalOpinions.neutralCount}</span>
-                    )}
-                  </div>
-                  <p className="text-[12px] text-[#6E6E73] dark:text-[#8E8E93]">
-                    Количество совпадающих мнений не является вероятностью спортивного результата.
-                  </p>
-
-                  {match.externalOpinions.outcomeDistribution.length > 0 && (
-                    <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-t border-b border-[#E5E5EA] dark:border-[#2C2C2E]">
-                      {match.externalOpinions.outcomeDistribution.map((bucket, idx) => (
-                        <div
-                          key={idx}
-                          className="py-1.5 flex items-center justify-between gap-2"
-                        >
-                          <span className="text-[#111111] dark:text-[#F5F5F7]">
-                            {bucket.outcomeLabel}
-                          </span>
-                          <span className="tabular-nums font-semibold text-[#6E6E73] dark:text-[#8E8E93]">
-                            {bucket.count}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {match.externalOpinions.preliminaryVsFinalComparison && (
-                    <div className="p-3 rounded-[10px] bg-[#F5F5F7] dark:bg-[#2C2C2E] space-y-0.5">
-                      <p className="text-[12px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
-                        Динамика оценок
-                      </p>
-                      <p className="text-[#3A3A3C] dark:text-[#AEAEB2]">
-                        {match.externalOpinions.preliminaryVsFinalComparison}
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="space-y-3">
-                    {opinionCategoryOrder.map((categoryKey) => {
-                      const list = groupedOpinions[categoryKey];
-                      if (list.length === 0) return null;
-                      const CategoryIcon =
-                        categoryKey === 'youtube' ? IoLogoYoutube : IoGlobeOutline;
-
-                      return (
-                        <div key={categoryKey} className="space-y-1.5">
-                          <p className="text-[12px] font-semibold text-[#6E6E73] dark:text-[#8E8E93] flex items-center gap-1.5">
-                            <CategoryIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                            <span>{EXTERNAL_SOURCE_CATEGORY_LABELS[categoryKey]}</span>
-                          </p>
-                          <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-t border-[#E5E5EA] dark:border-[#2C2C2E]">
-                            {list.map((op) => (
-                              <div key={op.id} className="py-2 last:pb-0 space-y-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  {op.url ? (
-                                    <a
-                                      href={op.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="font-semibold text-[#007AFF] dark:text-[#0A84FF] hover:underline inline-flex items-center gap-1 min-w-0"
-                                    >
-                                      <span className="truncate">
-                                        {op.author} · {op.outlet}
-                                      </span>
-                                      <IoOpenOutline className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                    </a>
-                                  ) : (
-                                    <span className="font-semibold text-[#111111] dark:text-[#F5F5F7]">
-                                      {op.author} · {op.outlet}
-                                    </span>
-                                  )}
-                                  <span
-                                    className="text-[12px] shrink-0 text-[#8E8E93]"
-                                  >
-                                    {op.alignment === 'aligned'
-                                      ? 'Совпадает'
-                                      : op.alignment === 'opposing'
-                                        ? 'Противоположно'
-                                        : 'Нейтрально'}
-                                  </span>
-                                </div>
-                                <p className="text-[#3A3A3C] dark:text-[#AEAEB2]">
-                                  {op.stance}
-                                </p>
-                                <p className="text-[11.5px] text-[#8E8E93] tabular-nums">
-                                  {formatDateTimeInTimezone(op.publishedAt, settings.timezone)}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </SectionBlock>
-
             <SectionBlock title="Первичные источники">
               {match.sources.length === 0 ? (
                 <NoDataMessage />

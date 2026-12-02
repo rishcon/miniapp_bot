@@ -85,6 +85,12 @@ export function MatchesPage({
     [matches],
   );
 
+  // Виды спорта без матчей в выбранный день не показываются (например, теннис в межсезонье)
+  const sportsOnDay = useMemo(
+    () => new Set(allowedMatches.filter((m) => m.date === filters.date).map((m) => m.sport)),
+    [allowedMatches, filters.date],
+  );
+
   const tournaments = useMemo(() => {
     const base = allowedMatches.filter(
       (m) =>
@@ -217,7 +223,7 @@ export function MatchesPage({
 
       {/* Виды спорта — «таблетки» с горизонтальной прокруткой */}
       <div className="-mx-4 px-4 flex items-center gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Вид спорта">
-        {SPORT_TABS.map((tab) => {
+        {SPORT_TABS.filter((tab) => tab.id === 'all' || tab.id === filters.sport || sportsOnDay.has(tab.id)).map((tab) => {
           const active = filters.sport === tab.id;
           return (
             <button

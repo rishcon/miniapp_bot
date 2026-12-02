@@ -29,6 +29,8 @@ interface TodayPageProps {
   /** «Собрать свой экспресс»: ошибка — исключение с понятным текстом. */
   onBuildCustom?: (params: CustomExpressParams) => Promise<void>;
   onDeleteExpress?: (expressId: string) => Promise<void>;
+  /** Виды спорта с предстоящими матчами (для своего экспресса). */
+  customSports?: UserSettings['selectedSports'];
 }
 
 /** Текущее время, обновляемое раз в 30 секунд (обратный отсчёт до матча). */
@@ -182,6 +184,7 @@ export function TodayPage({
   expressesError = null,
   onBuildCustom,
   onDeleteExpress,
+  customSports,
 }: TodayPageProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -403,7 +406,7 @@ export function TodayPage({
           onClose={() => setSheetOpen(false)}
           todayDate={todayDate}
           initialDate={selectedDate}
-          sports={settings.selectedSports}
+          sports={customSports && customSports.length ? customSports : settings.selectedSports}
           onBuild={onBuildCustom}
         />
       )}

@@ -1001,7 +1001,7 @@ def import_documents(db: Session, docs: list[Document], *, source_file: str | No
     run.finished_at = utcnow()
     run.items_received, run.items_saved = len(docs), processed
     run.details = {k: v for k, v in report.items() if k != "errors"} | {"errors": ctx.errors[:20]}
-    _touch_source(db)
+    _touch_source(db, from_network=source_file is None)
     db.commit()
     return report
 
@@ -1065,16 +1065,24 @@ def inspect_har(path: str | Path) -> dict[str, Any]:
     return summarize(read_har(path))
 
 
-def _touch_source(db: Session) -> None:
+def _touch_source(db: Session, from_network: bool = False) -> None:
     src = db.get(DataSource, DATA_SOURCE_ID)
     if src is None:
         src = DataSource(id=DATA_SOURCE_ID, name="Flashscore", scope="Футбол: таблицы, матчи, статистика, составы, игроки, H2H, "
                                                                      "события, коэффициенты (импорт сохранённых ответов)",
                          status="degraded", is_demo=False)
         db.add(src)
-    # degraded: данные есть, но обновляются только ручным импортом HAR (нет разрешённого сетевого доступа)
-    src.status = "degraded"
     src.last_sync = utcnow()
+    if from_network:
+        # сетевой сбор: статус ведёт update_source_status (отказы доступа → degraded); успешный импорт — online
+        if src.status != "offline":
+            src.status = "online"
+        return
+    # импорт HAR без сетевого сбора: данные есть, но обновляются только вручную
+    from app.config import get_settings
+
+    if not get_settings().flashscore_network_allowed:
+        src.status = "degraded"
 
 
 # --- карточка матча -----------------------------------------------------------------------------

@@ -310,6 +310,12 @@ export default function App() {
     }
   }, []);
 
+  /** Виды спорта для своего экспресса: из настроек и только те, у которых есть предстоящие матчи. */
+  const customSports = useMemo(() => {
+    const withMatches = new Set(matches.filter((m) => m.status === 'upcoming').map((m) => m.sport));
+    return settings.selectedSports.filter((s) => withMatches.has(s));
+  }, [matches, settings.selectedSports]);
+
   /** «Собрать свой экспресс»: после сборки — переход на день экспресса и обновление списка. */
   const handleBuildCustom = useCallback(
     async (params: CustomExpressParams) => {
@@ -534,6 +540,7 @@ export default function App() {
                 onSelectMatch={handleSelectMatch}
                 onRefresh={() => void refreshAll()}
                 onBuildCustom={settings.dataMode === 'demo' ? undefined : handleBuildCustom}
+                customSports={customSports}
                 onDeleteExpress={handleDeleteExpress}
               />
             </PullToRefresh>
