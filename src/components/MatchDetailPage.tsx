@@ -76,12 +76,12 @@ function SectionBlock({
   subtitle?: string;
   children: React.ReactNode;
 }) {
-  // источник/пояснение — сноской под разделом, а не рядом с заголовком
+  // заголовок раздела, содержимое — в сером скруглённом блоке (как на остальных экранах); пояснение — сноской
   return (
     <section className="space-y-2">
-      <h2 className="text-[13px] font-medium text-[#8E8E93]">{title}</h2>
-      <div>{children}</div>
-      {subtitle && <p className="text-[12px] text-[#8E8E93] leading-snug">{subtitle}</p>}
+      <h2 className="px-1 text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{title}</h2>
+      <div className={`${CARD} px-4 py-3.5 text-[15px]`}>{children}</div>
+      {subtitle && <p className="px-1 text-[13px] text-[#8E8E93] leading-snug">{subtitle}</p>}
     </section>
   );
 }
@@ -162,6 +162,47 @@ function FactorRow({ title, detail }: { title: string; detail?: FactorDetail }) 
   );
 }
 
+type StatsView = 'match' | 'form' | 'lineups' | 'h2h' | 'table' | 'context';
+
+/** Разделы вкладки «Статистика»: один раздел на экране вместо длинной ленты. */
+function StatsNav({
+  views,
+  value,
+  onChange,
+}: {
+  views: Array<{ id: StatsView; label: string }>;
+  value: StatsView;
+  onChange: (v: StatsView) => void;
+}) {
+  return (
+    <div className="-mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Раздел статистики">
+      {views.map((v) => {
+        const active = v.id === value;
+        return (
+          <button
+            key={v.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => {
+              if (active) return;
+              triggerHaptic('selection');
+              onChange(v.id);
+            }}
+            className={`shrink-0 min-h-[36px] px-4 rounded-full text-[15px] font-medium transition-colors pressable ${
+              active
+                ? 'bg-[#111111] text-white dark:bg-[#F5F5F7] dark:text-[#111111]'
+                : 'bg-[#7676801F] dark:bg-[#7676803D] text-[#111111] dark:text-[#F5F5F7]'
+            }`}
+          >
+            {v.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Факторы: заполненные — списком, отсутствующие — одной строкой (без пустых блоков). */
 function FactorList({ title, items }: { title: string; items: Array<[string, FactorDetail | undefined]> }) {
   const present = items.filter(([, d]) => d);
@@ -211,6 +252,19 @@ export function MatchDetailPage({
   const [refreshNote, setRefreshNote] = useState<string | null>(null);
   const football = useFootballDetails(match, reloadKey);
   const oddsTable = useOddsTable(match, activeTab === 'odds', reloadKey);
+  const played = match.status === 'live' || match.status === 'finished';
+  const statsViews: Array<{ id: StatsView; label: string }> = [
+    ...(played && football.details ? [{ id: 'match' as const, label: 'Матч' }] : []),
+    { id: 'form', label: 'Форма' },
+    { id: 'lineups', label: 'Составы' },
+    { id: 'h2h', label: 'Встречи' },
+    { id: 'table', label: 'Таблица' },
+    { id: 'context', label: 'Контекст' },
+  ];
+  const [statsView, setStatsView] = useState<StatsView>(played ? 'match' : 'form');
+  useEffect(() => {
+    if (!statsViews.some((v) => v.id === statsView)) setStatsView(statsViews[0].id);
+  }, [statsViews, statsView]);
   const canRefresh = Boolean(onRefreshMatch) && settings.dataMode !== 'demo';
 
   const runRefresh = useCallback(
@@ -559,20 +613,25 @@ export function MatchDetailPage({
         {activeTab === 'stats' && (
           <>
             <FootballDetailsNotice loading={football.loading} error={football.error} />
-            {football.details && (
+            <StatsNav views={statsViews} value={statsView} onChange={setStatsView} />
+            {statsView === 'match' && football.details && (
               <>
                 <FootballTeamStats details={football.details} />
-                {match.sport === 'football' && <FootballPitch details={football.details} />}
                 <FootballIncidents details={football.details} />
                 <FootballPlayerStats details={football.details} />
-                {match.sport === 'football' && <FootballMetrics details={football.details} />}
-                <FootballLimitations details={football.details} />
               </>
             )}
+            {statsView === 'lineups' && football.details && match.sport === 'football' && (
+              <FootballPitch details={football.details} />
+            )}
+            {statsView === 'form' && football.details && match.sport === 'football' && (
+              <FootballMetrics details={football.details} />
+            )}
+            {statsView === 'lineups' && (
+              <>
             {/* Составы и травмы */}
             <SectionBlock
               title="Составы"
-              subtitle={match.lineups.confirmed ? 'Подтверждены' : 'Предварительная заявка'}
             >
               {match.lineups.sideAPlayers.length === 0 &&
               match.lineups.sideBPlayers.length === 0 ? (
@@ -685,7 +744,11 @@ export function MatchDetailPage({
                 </div>
               )}
             </SectionBlock>
+              </>
+            )}
 
+            {statsView === 'form' && (
+              <>
             {/* Последние матчи */}
             <SectionBlock title="Последние матчи">
               {match.recentA.length === 0 && match.recentB.length === 0 ? (
@@ -743,7 +806,11 @@ export function MatchDetailPage({
                 </div>
               )}
             </SectionBlock>
+              </>
+            )}
 
+            {statsView === 'h2h' && (
+              <>
             {/* Личные встречи */}
             <SectionBlock title="Личные встречи">
               {match.headToHead.length === 0 ? (
@@ -771,7 +838,11 @@ export function MatchDetailPage({
                 </div>
               )}
             </SectionBlock>
+              </>
+            )}
 
+            {statsView === 'table' && (
+              <>
             {/* Турнирное положение */}
             <SectionBlock title="Турнирная таблица">
               {match.standings.length === 0 ? (
@@ -878,7 +949,11 @@ export function MatchDetailPage({
                 </div>
               </SectionBlock>
             )}
+              </>
+            )}
 
+            {statsView === 'form' && (
+              <>
             {/* Следующие матчи */}
             <SectionBlock title="Ближайший календарь">
               {match.upcomingSchedule.length === 0 ? (
@@ -901,10 +976,12 @@ export function MatchDetailPage({
                 </div>
               )}
             </SectionBlock>
+              </>
+            )}
           </>
         )}
 
-        {activeTab === 'stats' && (
+        {activeTab === 'stats' && statsView === 'context' && (
           <>
             <FactorList
               title="Условия и контекст"
@@ -1044,7 +1121,7 @@ export function MatchDetailPage({
           />
         )}
 
-        {activeTab === 'stats' && (
+        {activeTab === 'stats' && statsView === 'context' && (
           <>
 
             <SectionBlock

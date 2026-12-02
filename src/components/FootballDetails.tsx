@@ -56,12 +56,12 @@ export function useFootballDetails(match: MatchItem, reloadKey = 0): {
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <section className={`space-y-2 pb-6 border-b ${LINE} last:border-b-0 last:pb-0`}>
+    <section className="space-y-2">
       <div className="px-1 flex items-baseline justify-between gap-2">
-        <h2 className={`text-[13px] font-semibold ${MUTED}`}>{title}</h2>
-        {subtitle && <span className={`text-[12px] ${MUTED} truncate`}>{subtitle}</span>}
+        <h2 className="text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{title}</h2>
+        {subtitle && <span className={`text-[13px] ${MUTED} truncate`}>{subtitle}</span>}
       </div>
-      <div className="px-1">{children}</div>
+      <div className="rounded-[16px] bg-[#F2F2F7] dark:bg-[#1C1C1E] px-4 py-3.5">{children}</div>
     </section>
   );
 }
