@@ -161,7 +161,12 @@ def parse_event(ev: dict[str, Any], sport: str, swapped: bool = False) -> list[N
 
 
 def competitor_names(ev: dict[str, Any]) -> tuple[str | None, str | None]:
+    """(участник «1», участник «2») — как в П1/Ф1 и П2/Ф2. «1» — хозяин из homeCompetitorIds: порядок в списке
+    competitors с ним не связан (Торпедо — Сочи 02.12.2026: список [Сочи, Торпедо НН], П1 1.44 — Торпедо)."""
     comps = [c for c in ev.get("competitors") or [] if c.get("type") in (None, "TEAM", "PLAYER")]
     if len(comps) != 2:
         return None, None
+    home = set(ev.get("homeCompetitorIds") or [])
+    if home and comps[1].get("id") in home and comps[0].get("id") not in home:
+        comps = [comps[1], comps[0]]
     return comps[0].get("name"), comps[1].get("name")

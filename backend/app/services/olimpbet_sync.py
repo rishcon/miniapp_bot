@@ -215,6 +215,30 @@ def link_for(db: Session, match_id: str) -> ProviderMatchLink | None:
                                                      ProviderMatchLink.match_id == match_id))
 
 
+def mirrored(db: Session, match_id: str, odds: list[Any]) -> bool:
+    """Победа хозяев у Olimpbet ближе к победе гостей у остальных контор, чем к победе хозяев (по логарифму)."""
+    import math
+
+    from app.services.odds import latest_quotes
+
+    ours = {(o.period, o.side): float(o.value) for o in odds if o.market == "win"}
+    ref: dict[tuple[str, str], list[float]] = {}
+    for q in latest_quotes(db, match_id):
+        if q.market == "win" and q.provider != PROVIDER:
+            ref.setdefault((q.period, q.side), []).append(float(q.value))
+    votes = 0
+    for period in {p for p, _ in ours}:
+        h, a = ours.get((period, "home")), ours.get((period, "away"))
+        rh, ra = ref.get((period, "home")), ref.get((period, "away"))
+        if not (h and a and rh and ra):
+            continue
+        rh_m, ra_m = sorted(rh)[len(rh) // 2], sorted(ra)[len(ra) // 2]
+        same = abs(math.log(h / rh_m)) + abs(math.log(a / ra_m))
+        cross = abs(math.log(h / ra_m)) + abs(math.log(a / rh_m))
+        votes += 1 if cross < same else -1
+    return votes > 0
+
+
 def refresh_match_odds(db: Session, settings: Settings, match_id: str, now: datetime | None = None,
                        client: OlimpbetClient | None = None, force: bool = False) -> SyncRun | None:
     """Коэффициенты Olimpbet одного матча (1 запрос). None — нет ссылки, вне окна или Olimpbet выключен."""
@@ -243,6 +267,9 @@ def refresh_match_odds(db: Session, settings: Settings, match_id: str, now: date
                 run.status, run.error = "error", f"Команды не совпали: {n1} — {n2}"
             else:
                 odds = parse_event(ev, match.sport, swapped)
+                if mirrored(db, match_id, odds):  # страховка: исход зеркален 1xBet/Winline — стороны перепутаны
+                    odds = parse_event(ev, match.sport, not swapped)
+                    run.details = {"flipped": True}
         if run.status != "error":
             fetched = utcnow()
             run.items_received = len(odds)

@@ -139,3 +139,30 @@ def test_only_allowed_bookmakers_are_used(monkeypatch) -> None:
         books = {q.bookmaker for q in latest_quotes(db, fm.match_id)}
         assert books == {"1xBet.kz"}  # Fonbet и Oinabet не участвуют ни в оценке, ни в показе
         db.rollback()
+
+
+def test_home_competitor_defines_side_one() -> None:
+    from app.providers.olimpbet import competitor_names
+
+    ev = {"competitors": [{"id": 809, "name": "Сочи", "type": "TEAM"}, {"id": 812, "name": "Торпедо НН", "type": "TEAM"}],
+          "homeCompetitorIds": [812]}
+    assert competitor_names(ev) == ("Торпедо НН", "Сочи")
+    ev["homeCompetitorIds"] = []
+    assert competitor_names(ev) == ("Сочи", "Торпедо НН")
+
+
+def test_mirrored_odds_are_detected(monkeypatch) -> None:
+    from app.providers.api_sports_odds import NormalizedOdd
+    from app.services.odds import Quote
+
+    def nq(side, v):
+        return NormalizedOdd(bookmaker="Olimpbet", provider_bet_id="ol:1000", provider_label=side, market="win",
+                             period="regular_time", side=side, line=None, value=Decimal(v), selectable=True,
+                             source_updated_at=None)
+
+    ref = [Quote(bookmaker=b, market="win", period="regular_time", side=s, line=None, value=Decimal(v), selectable=True,
+                 fetched_at=datetime.now(timezone.utc), source_updated_at=None, provider_label=s, provider="flashscore")
+           for b in ("1xBet.kz", "Winline.ru") for s, v in (("home", "1.48"), ("draw", "5.3"), ("away", "6.01"))]
+    monkeypatch.setattr("app.services.odds.latest_quotes", lambda db, mid: ref)
+    assert ol.mirrored(None, "m", [nq("home", "5.87"), nq("draw", "5.18"), nq("away", "1.44")]) is True
+    assert ol.mirrored(None, "m", [nq("home", "1.44"), nq("draw", "5.18"), nq("away", "5.87")]) is False
