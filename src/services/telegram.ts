@@ -82,7 +82,13 @@ export function syncTelegramSafeArea(): void {
   const root = document.documentElement;
   if (tg.safeAreaInset) {
     root.style.setProperty('--tg-safe-top', `${tg.safeAreaInset.top}px`);
+    // Telegram в не-полноэкранном режиме сообщает 0, хотя полоска «домой» iPhone перекрывает низ —
+    // поэтому берётся наибольшее из системного отступа и значения Telegram (см. .safe-bottom)
     root.style.setProperty('--tg-safe-bottom', `${tg.safeAreaInset.bottom}px`);
+  }
+  // iPhone без кнопки «домой» (высота экрана ≥ 812 pt): минимум под индикатор, если все отступы пришли нулевыми
+  if (tg.platform === 'ios' && Math.max(window.screen.height, window.screen.width) >= 812) {
+    root.style.setProperty('--ios-home-min', '20px');
   }
   if (tg.contentSafeAreaInset) {
     root.style.setProperty('--tg-content-safe-top', `${tg.contentSafeAreaInset.top}px`);

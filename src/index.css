@@ -9,6 +9,7 @@
   --tg-safe-bottom: env(safe-area-inset-bottom, 0px);
   --tg-content-safe-top: 0px;
   --tg-content-safe-bottom: 0px;
+  --ios-home-min: 0px;
 }
 
 @layer base {
@@ -57,7 +58,7 @@
 }
 
 .safe-bottom {
-  padding-bottom: calc(var(--tg-safe-bottom) + var(--tg-content-safe-bottom));
+  padding-bottom: calc(max(var(--tg-safe-bottom), env(safe-area-inset-bottom, 0px), var(--ios-home-min)) + var(--tg-content-safe-bottom));
 }
 
 .no-scrollbar::-webkit-scrollbar {
