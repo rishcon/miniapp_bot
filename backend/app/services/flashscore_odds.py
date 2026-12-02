@@ -127,6 +127,9 @@ def _utc(dt: datetime) -> datetime:
 
 
 SWAP = {"home": "away", "away": "home"}
+# Winline.ru во Flashscore всегда приходит с active=false (во всех проектах; значения при этом живые —
+# сверено 02.12.2026 с 1xBet/Fonbet/Oinabet): снятие определяется только отсутствием котировки в ответе
+ACTIVE_FLAG_UNRELIABLE = {454}
 
 
 def normalize_row(r: OddsOpenLatest, sport: str = "football", swapped: bool = False) -> NormalizedOdd | None:
@@ -177,7 +180,7 @@ def current_quotes(db: Session, fm: FootballMatch) -> tuple[list[NormalizedOdd],
     for key, r in latest.items():
         if present is not None and key not in present:
             continue
-        if r.active is False:
+        if r.active is False and r.bookmaker_id not in ACTIVE_FLAG_UNRELIABLE:
             continue
         odd = normalize_row(r, sport, swapped)
         if odd is not None:

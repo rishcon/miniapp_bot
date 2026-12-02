@@ -121,3 +121,24 @@ def test_recheck_moves_to_better_bookmaker_instead_of_cancelling(monkeypatch) ->
     assert out["selection"]["bookmaker"] == "1xBet.kz" and out["odds"] == 1.82
     assert out["oddsCompare"] == [{"bookmaker": "1xBet.kz", "odds": 1.82}]
     assert "1xBet.kz" in notes[0]
+
+
+def test_winline_inactive_flag_is_ignored() -> None:
+    from app.models.football import OddsOpenLatest
+    from app.services.flashscore_odds import current_quotes, presence_key
+
+    with SessionLocal() as db:
+        from tests.test_flashscore_odds import make_match
+
+        fm = make_match(db, "WLACT", T + timedelta(hours=10))
+        rows = [(454, "Winline.ru", False), (471, "1xBet.kz", False)]
+        for bid, name, active in rows:
+            db.add(OddsOpenLatest(football_match_id=fm.id, source="flashscore", bookmaker_id=bid, bookmaker=name,
+                                  market="HOME_DRAW_AWAY", scope="FULL_TIME", selection="home", line=None, opening=1.9,
+                                  latest=1.9, active=active, result=None, fetched_at=T))
+        fm.details = {"oddsLast": {"fetchedAt": T.isoformat(), "keys": [
+            presence_key(bid, "HOME_DRAW_AWAY", "FULL_TIME", "home", None) for bid, _, _ in rows]}}
+        db.flush()
+        odds, _ = current_quotes(db, fm)
+        assert [o.bookmaker for o in odds] == ["Winline.ru"]  # у 1xBet active=false значит «снято»
+        db.rollback()
