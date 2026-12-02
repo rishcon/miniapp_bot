@@ -298,3 +298,74 @@ def blend_prob(w: tuple[float, float, float], pm: float, pmod: float) -> float:
 
 def logloss(rows: list[dict[str, Any]], key: str) -> float:
     return -sum(math.log(min(max(r[key] if r["y"] else 1 - r[key], 1e-6), 1)) for r in rows) / max(1, len(rows))
+
+
+# --- применение: прогнозы предстоящих матчей карточек SPORTIQ ------------------------------------------
+
+METHOD = "model-v1"
+WIN_PERIOD = {"football": "regular_time", "hockey": "regular_time", "basketball": "match", "volleyball": "match"}
+
+
+def predictions_for(db: Session, matches: list[Any]) -> dict[str, Prediction]:
+    """Прогнозы для карточек (Match) по рейтингам на текущий момент; ключ — Match.id."""
+    by_sport: dict[str, set[str]] = defaultdict(set)
+    for m in matches:
+        if m.sport in WIN_PERIOD:
+            by_sport[m.sport].add(m.id)
+    out: dict[str, Prediction] = {}
+    for sport, ids in by_sport.items():
+        fmap = {fm.id: fm.match_id for fm in db.scalars(select(FootballMatch).where(FootballMatch.match_id.in_(ids)))}
+        if not fmap:
+            continue
+        for fid, pred in build_predictions(db, sport, set(fmap), until=datetime.now(timezone.utc)).items():
+            out[fmap[fid]] = pred
+    return out
+
+
+def win_summary(pred: Prediction) -> dict[str, Any]:
+    period = WIN_PERIOD[pred.sport]
+    sides = ("home", "draw", "away") if period == "regular_time" else ("home", "away")
+    probs = {s: pred.prob("win", period, s, None) for s in sides}
+    return {"method": METHOD, "period": period, "games": list(pred.games),
+            "win": {s: round(p * 100, 1) for s, p in probs.items() if p is not None}}
+
+
+def leg_check(pred: Prediction | None, market: str, period: str, side: str, line: Any,
+              market_prob: float) -> dict[str, Any] | None:
+    """Режим наблюдения: согласна ли модель с выбором рынка. На отбор не влияет."""
+    if pred is None:
+        return None
+    p = pred.prob(market, period, side, None if line is None else Decimal(str(line)))
+    if p is None:
+        return None
+    return {"method": METHOD, "modelPct": round(p * 100, 1), "marketPct": round(market_prob * 100, 1),
+            "agrees": p >= market_prob, "mode": "observe"}
+
+
+def refresh_card_predictions(db: Session, horizon_hours: int = 72) -> int:
+    """Вероятности исхода по модели в payload предстоящих карточек (поле modelV1)."""
+    from datetime import timedelta
+
+    from app.models import Match
+
+    now = datetime.now(timezone.utc)
+    ms = list(db.scalars(select(Match).where(Match.is_demo.is_(False), Match.status == "upcoming",
+                                             Match.start_time >= now, Match.start_time <= now + timedelta(hours=horizon_hours))))
+    preds = predictions_for(db, ms)
+    n = 0
+    stamp = now.isoformat()
+    for m in ms:
+        pred = preds.get(m.id)
+        new = {**win_summary(pred), "updatedAt": stamp} if pred else None
+        old = (m.payload or {}).get("modelV1")
+        if (old or {}).get("win") == (new or {}).get("win") and bool(old) == bool(new):
+            continue
+        payload = dict(m.payload)
+        if new:
+            payload["modelV1"] = new
+        else:
+            payload.pop("modelV1", None)
+        m.payload = payload
+        n += 1
+    db.commit()
+    return n

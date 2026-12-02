@@ -363,8 +363,26 @@ export interface MatchPredictionSummary {
   precheck?: PickPrecheck | null;
 }
 
+/** Собственная модель model-v1 (режим наблюдения: на выбор исхода не влияет). */
+export interface ModelWinSummary {
+  method: string;
+  period: string;
+  games?: number[];
+  win: { home?: number; draw?: number; away?: number };
+  updatedAt?: string;
+}
+
+export interface ModelLegCheck {
+  method: string;
+  modelPct: number;
+  marketPct: number;
+  agrees: boolean;
+  mode?: string;
+}
+
 export interface MatchItem {
   id: string;
+  modelV1?: ModelWinSummary;
   sport: SportId;
   country: string;
   countryCode?: string;
@@ -516,6 +534,7 @@ export interface ExpressLeg {
   oddsQuote?: OddsQuote;
   /** Коэффициент того же исхода у предпочтительных контор (1xBet, Winline), по убыванию. */
   oddsCompare?: Array<{ bookmaker: string; odds: number }>;
+  modelCheck?: ModelLegCheck;
   calculatedProbabilityPct?: number | null;
   status: ReadinessStatus;
   isChanged?: boolean;

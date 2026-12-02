@@ -107,6 +107,8 @@ def main() -> None:
     backfill.add_argument("--ahead", type=int, default=1)
     backfill.add_argument("--sport", choices=sorted(HOSTS), action="append")
     sub.add_parser("enrich")
+    mf = sub.add_parser("model-filter-eval", help="model-v1 как фильтр market-v1: итоги «согласна / против»")
+    mf.add_argument("--since", required=True)
     me = sub.add_parser("model-eval", help="model-v1 против рынка на сыгранных матчах (обучение/проверка по времени)")
     me.add_argument("--since", required=True, help="YYYY-MM-DD")
     me.add_argument("--variant", default="latest", choices=["latest", "opening"])
@@ -353,6 +355,13 @@ def main() -> None:
             with _tennis_client() as tc:
                 print(f"Обновлено записей рейтинга: {sync_tennis_rankings(db, tc, settings, force=True)}")
 
+
+        elif args.command == "model-filter-eval":
+            import json as _json
+
+            from app.services.model_eval import filter_report
+
+            print(_json.dumps(filter_report(db, date.fromisoformat(args.since)), ensure_ascii=False, indent=1))
 
         elif args.command == "model-eval":
             import json as _json

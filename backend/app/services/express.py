@@ -36,6 +36,7 @@ from app.models import (
     utcnow,
 )
 from app.providers.api_sports_odds import PERIOD_LABELS
+from app.services import model_v1
 from app.services.pick_check import leg_precheck
 from app.services.odds import MarketView, Quote, consensus, is_preferred, latest_quotes, source_label
 
@@ -227,7 +228,8 @@ LIMITATIONS = [
     "Отбор основан на коэффициентах букмекеров (market-v1). Перед сборкой ИИ ищет в интернете травмы, дисквалификации "
     "и ротацию, а правила проверяют отдых и погоду: проверка может только снять событие, но не выбирает исход. "
     "Собственная модель не применялась.",
-    "Расчётная вероятность не указывается до проверки модели на исторических данных.",
+    "Расчётная вероятность — собственная модель model-v1 (рейтинги команд по истории). Модель на проверке: "
+    "на выбор исхода не влияет; на истории сама по себе рынок не превзошла.",
 ]
 
 
@@ -350,7 +352,7 @@ def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], repo
         "outcomeType": leg["outcomeType"],
         "gamePeriod": leg["gamePeriod"],
         "odds": leg["odds"],
-        "calculatedProbabilityPct": None,
+        "calculatedProbabilityPct": leg.get("calculatedProbabilityPct"),
         "verdict": leg["outcomeText"],
         "summary": leg_reasoning(leg),
         "factors": [{"title": "Коэффициенты букмекеров", "explanation": leg_reasoning(leg),
@@ -359,10 +361,10 @@ def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], repo
     }
     payload["prediction"] = {
         "outcomeText": leg["outcomeText"], "outcomeType": leg["outcomeType"], "gamePeriod": leg["gamePeriod"],
-        "odds": leg["odds"], "calculatedProbabilityPct": None, "status": leg["status"], "isChanged": leg.get("isChanged", False),
+        "odds": leg["odds"], "calculatedProbabilityPct": leg.get("calculatedProbabilityPct"), "status": leg["status"], "isChanged": leg.get("isChanged", False),
         "generatedAt": _iso(generated_at), "recheckScheduledAt": None, "reasoning": leg_reasoning(leg),
         "limitations": " ".join(LIMITATIONS), "changeHistory": history, "changeReason": leg.get("changeReason"),
-        "precheck": leg.get("precheck"),
+        "precheck": leg.get("precheck"), "modelCheck": leg.get("modelCheck"),
     }
     payload["predictionStatus"] = leg["status"]
     payload["analyticsAvailable"] = True
@@ -429,6 +431,10 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     candidates = [c for m in matches if (c := best_candidate(m, latest_quotes(db, m.id), settings))]
     checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client)
     combos = choose_expresses(candidates, settings)[:slots]
+    try:
+        model_preds = model_v1.predictions_for(db, [c.match for combo in combos for c in combo])
+    except Exception:  # noqa: BLE001 — модель в режиме наблюдения не должна мешать сборке
+        model_preds = {}
 
     created = []
     for index, combo in enumerate(combos, start=len(existing) + 1):
@@ -437,6 +443,11 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         for c, leg in zip(combo, legs):
             if c.match.id in checks:
                 leg["precheck"] = leg_precheck(checks[c.match.id])
+            mc = model_v1.leg_check(model_preds.get(c.match.id), c.quote.market, c.quote.period, c.quote.side,
+                                    c.quote.line, c.probability)
+            if mc:  # режим наблюдения: вероятность модели показывается, на отбор не влияет
+                leg["modelCheck"] = mc
+                leg["calculatedProbabilityPct"] = mc["modelPct"]
         report_id = f"exp-{local_date}-{index}"
         report = ExpressReport(id=report_id, date=local_date, title=f"Экспресс №{index}", is_demo=False)
         db.add(report)

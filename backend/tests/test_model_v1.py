@@ -64,3 +64,33 @@ def test_blend_fit_recovers_market_when_model_is_noise() -> None:
         rows.append({"pm": pm, "pmod": rnd.uniform(0.2, 0.8), "y": 1 if rnd.random() < pm else 0})
     a, b, c = mv.fit_blend(rows)
     assert abs(b - 1) < 0.35 and abs(c) < 0.25
+
+
+def test_card_prediction_and_leg_check_observe_mode() -> None:
+    from app.models import Match
+
+    with SessionLocal() as db:
+        a, b = Team(sport="football", name="Альфа"), Team(sport="football", name="Бета")
+        db.add_all([a, b])
+        db.flush()
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        for i in range(12):
+            h, w = (a, b) if i % 2 == 0 else (b, a)
+            db.add(FootballMatch(source="flashscore", external_id=f"MC{i}", competition_id=COMP,
+                                 start_time=now - timedelta(days=60 - 4 * i), status="finished", home_team_id=h.id,
+                                 away_team_id=w.id, format_version="t", home_score=3 if h is a else 0, away_score=0 if h is a else 3))
+        mid = "fs-football-MCUP"
+        db.add(Match(id=mid, sport="football", competition_id=COMP, date=now.date().isoformat(),
+                     start_time=now + timedelta(hours=20), status="upcoming", is_demo=False,
+                     payload={"id": mid, "participantA": "Альфа", "participantB": "Бета"}))
+        db.add(FootballMatch(source="flashscore", external_id="MCUP", match_id=mid, competition_id=COMP,
+                             start_time=now + timedelta(hours=20), status="upcoming", home_team_id=a.id, away_team_id=b.id,
+                             format_version="t"))
+        db.flush()
+        assert mv.refresh_card_predictions(db) >= 1
+        card = db.get(Match, mid).payload["modelV1"]
+        assert card["method"] == "model-v1" and card["win"]["home"] > card["win"]["away"]
+        pred = mv.predictions_for(db, [db.get(Match, mid)])[mid]
+        chk = mv.leg_check(pred, "win", "regular_time", "home", None, 0.5)
+        assert chk["mode"] == "observe" and chk["agrees"] is True and chk["marketPct"] == 50.0
+        db.rollback()

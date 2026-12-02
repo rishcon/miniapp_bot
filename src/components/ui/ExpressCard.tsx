@@ -167,6 +167,12 @@ export function LegRow({
         {detailed && (
           <div className={`mt-1 space-y-1 text-[13px] tabular-nums ${MUTED}`}>
             <p className="truncate">{leg.tournament}</p>
+            {leg.modelCheck && (
+              <p>
+                Рынок {Math.round(leg.modelCheck.marketPct)}% · модель {Math.round(leg.modelCheck.modelPct)}%
+                {leg.modelCheck.agrees ? ' · согласна' : ' · не согласна'}
+              </p>
+            )}
             {leg.oddsCompare && leg.oddsCompare.length > 1 && (
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {leg.oddsCompare.map((c, i) => (

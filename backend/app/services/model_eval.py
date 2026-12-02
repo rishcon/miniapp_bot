@@ -121,3 +121,35 @@ def evaluate(db: Session, since: date, variant: str = "latest", train_share: flo
             "modelOnly": {str(t): _strategy(te, "pmod", t) for t in (0.05, 0.1)},
         }
     return report
+
+
+def filter_report(db: Session, since: date) -> dict[str, Any]:
+    """Модель как фильтр выбора market-v1 (правило без подгонки: «вероятность модели ≥ рыночной»):
+    итоги ставок, где модель согласна и где против — по видам спорта, на начальных и последних коэффициентах."""
+    out: dict[str, Any] = {}
+    for variant in ("opening", "latest"):
+        rows = collect(db, since, variant)
+        by: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        for r in rows:
+            if LEG_MIN <= r["odds"] <= LEG_MAX and r["odds"] * r["pm"] >= 0.95:
+                by[r["match"]].append(r)
+        picks = [max(rs, key=lambda r: r["pm"]) for rs in by.values()]
+
+        def stat(ps: list[dict[str, Any]]) -> dict[str, Any]:
+            n = len(ps)
+            if not n:
+                return {"bets": 0}
+            won = sum(p["y"] for p in ps)
+            profit = sum((p["odds"] - 1) if p["y"] else -1 for p in ps)
+            return {"bets": n, "hit": round(won / n, 4), "expected": round(sum(p["pm"] for p in ps) / n, 4),
+                    "roi": round(profit / n, 4), "roiSe": round(math.sqrt(sum(((p["odds"] - 1) if p["y"] else -1) ** 2
+                                                                          for p in ps) / n - (profit / n) ** 2) / math.sqrt(n), 4)}
+
+        res = {"all": stat(picks), "agree": stat([p for p in picks if p["pmod"] >= p["pm"]]),
+               "disagree": stat([p for p in picks if p["pmod"] < p["pm"]]), "bySport": {}}
+        for s in SPORTS:
+            ps = [p for p in picks if p["sport"] == s]
+            res["bySport"][s] = {"agree": stat([p for p in ps if p["pmod"] >= p["pm"]]),
+                                 "disagree": stat([p for p in ps if p["pmod"] < p["pm"]])}
+        out[variant] = res
+    return out

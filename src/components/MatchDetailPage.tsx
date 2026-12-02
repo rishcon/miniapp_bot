@@ -505,7 +505,19 @@ export function MatchDetailPage({
                 <InfoRow label="Место" value={[match.venue, match.city].filter(Boolean).join(', ')} />
               )}
               <InfoRow label="Начало" value={formatDateTimeInTimezone(match.startTimeIso, settings.timezone)} />
-              <InfoRow label="Вероятность" value={formatCalculatedProbability(prediction.calculatedProbabilityPct)} />
+              <InfoRow label="Вероятность (модель)" value={formatCalculatedProbability(prediction.calculatedProbabilityPct)} />
+              {match.modelV1 && (
+                <InfoRow
+                  label="Модель: исход"
+                  value={[
+                    match.modelV1.win.home !== undefined ? `П1 ${Math.round(match.modelV1.win.home)}%` : null,
+                    match.modelV1.win.draw !== undefined ? `Х ${Math.round(match.modelV1.win.draw)}%` : null,
+                    match.modelV1.win.away !== undefined ? `П2 ${Math.round(match.modelV1.win.away)}%` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                />
+              )}
               {prediction.limitations && (
                 <Disclosure title="Ограничения" flat>
                   <p className="text-[14px] text-[#8E8E93] leading-snug">{prediction.limitations}</p>

@@ -350,10 +350,40 @@ def flashscore_network_step(settings: Settings, now: datetime) -> None:
             logger.info("Flashscore: запросов %s; %s", report.requests, report.counts)
         except Exception:  # noqa: BLE001
             logger.exception("Цикл Flashscore завершился ошибкой")
+        history_backfill(settings)  # в том же потоке: Flashscore не опрашивается двумя потоками сразу
 
     # Цикл идёт ~15 минут: в отдельном потоке, чтобы не задерживать повторные проверки, расчёт и уведомления
     _net_thread = threading.Thread(target=run, name="flashscore-net", daemon=True)
     _net_thread.start()
+
+
+def history_backfill(settings: Settings) -> None:
+    """История коэффициентов для проверки модели: на остаток суточного лимита Flashscore (резерв штатной работе),
+    не больше MODEL_HISTORY_REQUESTS_PER_CYCLE за цикл; от новых матчей к старым до MODEL_HISTORY_SINCE."""
+    if not settings.model_history_since:
+        return
+    from app.services.flashscore_network import backfill_history_odds
+
+    try:
+        since = datetime.fromisoformat(settings.model_history_since).replace(tzinfo=timezone.utc)
+        with SessionLocal() as db:
+            run = backfill_history_odds(db, settings, since, max_requests=settings.model_history_requests_per_cycle,
+                                        reserve=settings.model_history_reserve)
+        if run.requests_made:
+            logger.info("История коэффициентов: %s запросов, %s", run.requests_made, run.details)
+    except Exception:  # noqa: BLE001
+        logger.exception("Догрузка истории коэффициентов завершилась ошибкой")
+
+
+def model_step(now: datetime) -> None:
+    """Вероятности model-v1 в карточках предстоящих матчей (режим наблюдения) — раз в час."""
+    if not _due("model_v1_cycle", 60, now):
+        return
+    from app.services.model_v1 import refresh_card_predictions
+
+    with SessionLocal() as db:
+        n = refresh_card_predictions(db)
+    logger.info("model-v1: обновлено карточек %s", n)
 
 
 def flashscore_prematch_step(settings: Settings, now: datetime) -> None:
@@ -441,6 +471,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                          ("flashscore_network", lambda: flashscore_network_step(settings, now)),
                          ("flashscore_prematch", lambda: flashscore_prematch_step(settings, now)),
                          ("olimpbet", lambda: olimpbet_step(settings, now)),
+                         ("model_v1", lambda: model_step(now)),
                          ("enrich", lambda: enrich_step(clients, now))):
             try:
                 fn()

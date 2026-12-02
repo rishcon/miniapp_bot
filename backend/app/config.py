@@ -156,6 +156,10 @@ class Settings(BaseSettings):
     # Дополнительные регионы для коэффициентов: «страна:регион» через запятую (RU — Winline.ru)
     flashscore_extra_odds_geos: str = "RU:RU-MOW"
     # Olimpbet.kz — дополнительный поставщик котировок (публичный JSON-API сайта)
+    # История коэффициентов для проверки модели model-v1: догрузка на остаток суточного лимита Flashscore
+    model_history_since: str = "2025-08-01"  # пусто — не догружать
+    model_history_requests_per_cycle: int = 400
+    model_history_reserve: int = 1500
     olimpbet_enabled: bool = True
     olimpbet_request_interval_sec: float = 3.0
     olimpbet_daily_request_limit: int = 1500
