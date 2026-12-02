@@ -1,6 +1,7 @@
 """Telegram-бот: python -m app.bot.main
 
-/start — кнопка «Открыть приложение» (только для разрешённых Telegram ID).
+/start — кнопка «Открыть приложение» (только для разрешённых Telegram ID); посторонний получает свой ID,
+         а администраторам приходит запрос доступа с кнопками «Дать доступ» / «Отклонить».
 /help  — краткая справка.
 Фоново отправляет уведомления из notification_outbox.
 """
@@ -16,6 +17,7 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
+    CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     MenuButtonWebApp,
@@ -33,7 +35,44 @@ POLL_INTERVAL_SEC = 10
 
 
 def is_allowed(settings: Settings, telegram_id: int | None) -> bool:
-    return telegram_id is not None and telegram_id in settings.allowed_telegram_ids
+    """Администраторы (.env) и доступы, выданные в приложении (таблица access_grants)."""
+    from app.services.access import has_access
+
+    with SessionLocal() as db:
+        return has_access(db, settings, telegram_id)
+
+
+def _request_access(settings: Settings, telegram_id: int, name: str | None, username: str | None) -> bool:
+    from app.services.access import request
+
+    with SessionLocal() as db:
+        return request(db, settings, telegram_id, name, username)
+
+
+def _decide(settings: Settings, telegram_id: int, admin_id: int, approve: bool) -> str:
+    from app.services.access import AccessError, deny, grant
+
+    with SessionLocal() as db:
+        if approve:
+            try:
+                grant(db, settings, telegram_id, admin_id)
+            except AccessError as exc:
+                return str(exc)
+            return "Доступ выдан"
+        deny(db, telegram_id, admin_id)
+        return "Запрос отклонён"
+
+
+def access_request_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Дать доступ", callback_data=f"acc:g:{telegram_id}"),
+        InlineKeyboardButton(text="Отклонить", callback_data=f"acc:d:{telegram_id}"),
+    ]])
+
+
+def describe(name: str | None, username: str | None, telegram_id: int) -> str:
+    parts = [p for p in (name, f"@{username}" if username else None) if p]
+    return f"{' '.join(parts) or 'Без имени'} (ID {telegram_id})"
 
 
 STARTED_AT = time.strftime("%Y%m%d%H%M%S")
@@ -63,10 +102,24 @@ def build_dispatcher(settings: Settings) -> Dispatcher:
 
     @dp.message(CommandStart())
     async def start(message: Message) -> None:
-        user_id = message.from_user.id if message.from_user else None
-        if not is_allowed(settings, user_id):
-            # ID показывается, чтобы владелец мог добавить его в ALLOWED_TELEGRAM_IDS
-            await message.answer(f"Доступ к SPORTIQ закрыт.\nВаш Telegram ID: {user_id}")
+        user = message.from_user
+        user_id = user.id if user else None
+        if not await asyncio.to_thread(is_allowed, settings, user_id):
+            if user_id is None:
+                return
+            name = " ".join(p for p in (user.first_name, user.last_name) if p) or None
+            new = await asyncio.to_thread(_request_access, settings, user_id, name, user.username)
+            await message.answer(
+                f"Доступ к SPORTIQ закрыт.\nВаш Telegram ID: {user_id}\n"
+                "Запрос отправлен администратору — когда доступ откроют, придёт сообщение.")
+            if new:
+                for admin in settings.allowed_telegram_ids:
+                    try:
+                        await message.bot.send_message(
+                            admin, f"Запрос доступа к SPORTIQ: {describe(name, user.username, user_id)}",
+                            reply_markup=access_request_keyboard(user_id))
+                    except Exception as exc:  # noqa: BLE001 — один недоступный администратор не мешает остальным
+                        logger.warning("Access request to %s failed: %s", admin, exc)
             return
         await message.answer(
             "SPORTIQ — спортивная аналитика.\n"
@@ -83,9 +136,29 @@ def build_dispatcher(settings: Settings) -> Dispatcher:
             "Бот не принимает ставки и не имеет доступа к букмекерским аккаунтам."
         )
 
+    @dp.callback_query(F.data.startswith("acc:"))
+    async def access_decision(callback: CallbackQuery) -> None:
+        from app.services.access import is_admin
+
+        if not is_admin(settings, callback.from_user.id):
+            await callback.answer("Только для администратора", show_alert=True)
+            return
+        _, action, raw = (callback.data or "").split(":", 2)
+        target = int(raw)
+        result = await asyncio.to_thread(_decide, settings, target, callback.from_user.id, action == "g")
+        await callback.answer(result)
+        if callback.message:
+            await callback.message.edit_text(f"{callback.message.text}\n\n{result}.", reply_markup=None)
+        if action == "g" and result == "Доступ выдан":
+            try:
+                await callback.bot.send_message(target, "Вам открыт доступ к SPORTIQ.",
+                                                reply_markup=open_app_keyboard(app_url(settings)))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Access granted message to %s failed: %s", target, exc)
+
     @dp.message(F.text)
     async def fallback(message: Message) -> None:
-        if is_allowed(settings, message.from_user.id if message.from_user else None):
+        if await asyncio.to_thread(is_allowed, settings, message.from_user.id if message.from_user else None):
             await message.answer("Откройте приложение кнопкой ниже.", reply_markup=open_app_keyboard(app_url(settings)))
 
     return dp

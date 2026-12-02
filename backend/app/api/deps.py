@@ -45,10 +45,23 @@ def get_current_user(
     if user is None or user.telegram_id != claims["tid"]:
         raise api_error(status.HTTP_401_UNAUTHORIZED, "unauthorized", "Сессия недействительна")
     # Доступ проверяется на каждом запросе: удалённый из списка ID теряет доступ сразу.
-    if user.telegram_id not in settings.allowed_telegram_ids and not (
+    from app.services.access import has_access
+
+    if not has_access(db, settings, user.telegram_id) and not (
         settings.dev_auth_enabled and user.telegram_id == settings.dev_auth_user_id
     ):
         raise api_error(status.HTTP_403_FORBIDDEN, "forbidden", "Доступ закрыт")
+    return user
+
+
+def get_admin_user(
+    user: User = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> User:
+    from app.services.access import is_admin
+
+    if not is_admin(settings, user.telegram_id):
+        raise api_error(status.HTTP_403_FORBIDDEN, "forbidden", "Только для администратора")
     return user
 
 

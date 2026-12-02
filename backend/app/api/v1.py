@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import (
     api_error,
     auth_rate_limit,
+    get_admin_user,
     get_current_user,
     include_demo,
     session_secret,
@@ -51,6 +52,7 @@ router = APIRouter(prefix="/api/v1")
 DbDep = Annotated[Session, Depends(get_db)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 UserDep = Annotated[User, Depends(get_current_user)]
+AdminDep = Annotated[User, Depends(get_admin_user)]
 
 MAX_LIMIT = 200
 
@@ -95,7 +97,9 @@ def health(settings: SettingsDep) -> HealthResponse:
 
 
 def _login(db: Session, settings: Settings, tg_user: TelegramUser) -> SessionResponse:
-    if tg_user.id not in settings.allowed_telegram_ids and not (
+    from app.services.access import has_access
+
+    if not has_access(db, settings, tg_user.id) and not (
         settings.dev_auth_enabled and tg_user.id == settings.dev_auth_user_id
     ):
         raise api_error(status.HTTP_403_FORBIDDEN, "forbidden", "Доступ закрыт для этого аккаунта")
@@ -284,6 +288,58 @@ def _with_ai(db: Session, version: ExpressReportVersion) -> JsonObject:
     """Версия отчёта + ИИ-объяснение, если оно прошло проверку (сама версия не меняется)."""
     explanation = latest_ok(db, version.id)
     return {**version.payload, "aiExplanation": explanation} if explanation else version.payload
+
+
+class AccessGrantRequest(BaseModel):
+    telegramId: int
+    name: str | None = None
+
+
+def _access_notify_granted(db: Session, settings: Settings, telegram_id: int) -> None:
+    from app.services import notifications
+
+    notifications.enqueue(db, key=f"access-granted:{telegram_id}:{utcnow().isoformat(timespec='minutes')}",
+                          telegram_id=telegram_id, text="Вам открыт доступ к SPORTIQ.", deep_link=settings.webapp_url)
+    db.commit()
+
+
+@router.get("/access")
+def access_list(user: AdminDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    """Кто имеет доступ: администраторы (.env), выданные доступы, ожидающие запросы из бота."""
+    from app.services.access import listing
+
+    return {**listing(db, settings), "me": user.telegram_id}
+
+
+@router.post("/access")
+def access_grant(body: AccessGrantRequest, user: AdminDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    from app.services.access import AccessError, grant, listing
+
+    try:
+        grant(db, settings, body.telegramId, user.telegram_id, body.name)
+    except AccessError as exc:
+        raise api_error(422, "access_error", str(exc)) from exc
+    _access_notify_granted(db, settings, body.telegramId)
+    return {**listing(db, settings), "me": user.telegram_id}
+
+
+@router.delete("/access/{telegram_id}")
+def access_revoke(telegram_id: int, user: AdminDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    from app.services.access import AccessError, listing, revoke
+
+    try:
+        revoke(db, settings, telegram_id)
+    except AccessError as exc:
+        raise api_error(422, "access_error", str(exc)) from exc
+    return {**listing(db, settings), "me": user.telegram_id}
+
+
+@router.post("/access/{telegram_id}/deny")
+def access_deny(telegram_id: int, user: AdminDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    from app.services.access import deny, listing
+
+    deny(db, telegram_id, user.telegram_id)
+    return {**listing(db, settings), "me": user.telegram_id}
 
 
 class CustomExpressRequest(BaseModel):

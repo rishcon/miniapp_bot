@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   IoCheckmark,
   IoChevronBack,
@@ -7,6 +7,7 @@ import {
   IoInformationCircleOutline,
   IoLayersOutline,
   IoNotificationsOutline,
+  IoPeopleOutline,
   IoServerOutline,
   IoTimeOutline,
   IoTrophyOutline,
@@ -16,7 +17,8 @@ import {
   AVAILABLE_TIMEZONES,
   DEMO_DATA_BADGE,
 } from '../data/mockData';
-import { ApiHealthStatus } from '../services/api';
+import { AccessList, ApiHealthStatus, sportiqApi } from '../services/api';
+import { AccessPage } from './AccessPage';
 import { triggerHaptic } from '../services/telegram';
 import {
   Competition,
@@ -60,6 +62,7 @@ type SettingsSubSection =
   | 'appearance'
   | 'timezone'
   | 'sources'
+  | 'access'
   | 'about';
 
 const THEME_LABELS: Record<ThemeMode, string> = {
@@ -118,6 +121,28 @@ export function SettingsPage({
   saveState = { kind: 'idle' },
 }: SettingsPageProps) {
   const [subSection, setSubSection] = useState<SettingsSubSection>('root');
+  // Доступ видит только администратор: для остальных сервер отвечает 403 → раздел скрыт
+  const [access, setAccess] = useState<AccessList | null>(null);
+  const loadAccess = useCallback(() => {
+    sportiqApi.fetchAccess().then(setAccess, () => setAccess(null));
+  }, []);
+  useEffect(() => {
+    loadAccess();
+  }, [loadAccess]);
+
+  if (subSection === 'access' && access) {
+    return (
+      <div className="page-enter pb-6 space-y-4">
+        <SubPageHeader title="Доступ" onBack={() => setSubSection('root')} />
+        <AccessPage
+          list={access}
+          onGrant={async (id, name) => setAccess(await sportiqApi.grantAccess(id, name))}
+          onRevoke={async (id) => setAccess(await sportiqApi.revokeAccess(id))}
+          onDeny={async (id) => setAccess(await sportiqApi.denyAccess(id))}
+        />
+      </div>
+    );
+  }
 
   const toggleSport = (sport: SportId) => {
     triggerHaptic('selection');
@@ -668,6 +693,35 @@ export function SettingsPage({
           </span>
         </button>
       </div>
+
+      {access && (
+        <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              loadAccess();
+              setSubSection('access');
+            }}
+            className="w-full py-3 px-1 flex items-center justify-between gap-3 min-h-[48px] ios-pressable hover:opacity-75 transition-opacity"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <IoPeopleOutline className="w-[19px] h-[19px] text-[#6E6E73] dark:text-[#AEAEB2] shrink-0" aria-hidden="true" />
+              <span className="text-[15px] text-[#111111] dark:text-[#F5F5F7]">Доступ</span>
+            </span>
+            <span className="flex items-center gap-1.5 text-[14px] text-[#6E6E73] dark:text-[#8E8E93] shrink-0">
+              {access.requests.length > 0 ? (
+                <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#007AFF] dark:bg-[#0A84FF] text-white text-[13px] font-semibold tabular-nums inline-flex items-center justify-center">
+                  {access.requests.length}
+                </span>
+              ) : (
+                <span className="tabular-nums">{access.members.length + access.admins.length}</span>
+              )}
+              <IoChevronForward className="w-4 h-4 text-[#C7C7CC] dark:text-[#48484A]" aria-hidden="true" />
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Группа 2: Оформление, Часовой пояс, Источники данных */}
       <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">

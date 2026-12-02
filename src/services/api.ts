@@ -32,6 +32,22 @@ export type ApiErrorCode =
   | 'rate_limited' // 429
   | 'server_error'; // 5xx и неожиданные ответы
 
+export interface AccessPerson {
+  telegramId: number;
+  name?: string | null;
+  username?: string | null;
+  addedAt?: string;
+  requestedAt?: string;
+  lastLoginAt?: string | null;
+}
+
+export interface AccessList {
+  admins: AccessPerson[];
+  members: AccessPerson[];
+  requests: AccessPerson[];
+  me: number;
+}
+
 export class ApiServiceError extends Error {
   public readonly code: ApiErrorCode;
   public readonly status?: number;
@@ -326,7 +342,8 @@ class SportiqApiService {
       if (response.status === 422) {
         try {
           const body = (await response.clone().json()) as { code?: string; message?: string };
-          if ((body.code === 'no_express' || body.code === 'cannot_delete') && body.message) message = body.message;
+          if ((body.code === 'no_express' || body.code === 'cannot_delete' || body.code === 'access_error') && body.message)
+            message = body.message;
         } catch {
           /* тело без JSON — общее сообщение */
         }
@@ -379,6 +396,32 @@ class SportiqApiService {
       { method: 'POST' },
       { timeoutMs: ODDS_REFRESH_TIMEOUT_MS },
     );
+  }
+
+  /** Кто имеет доступ (только для администратора). null — демо или не администратор. */
+  public async fetchAccess(): Promise<AccessList | null> {
+    if (!this.useRemoteBackend) return null;
+    try {
+      return await this.requestJson<AccessList>('/api/v1/access');
+    } catch (e) {
+      if (e instanceof ApiServiceError && e.code === 'forbidden') return null;
+      throw e;
+    }
+  }
+
+  public async grantAccess(telegramId: number, name?: string): Promise<AccessList> {
+    return this.requestJson<AccessList>('/api/v1/access', {
+      method: 'POST',
+      body: JSON.stringify({ telegramId, name: name || null }),
+    });
+  }
+
+  public async revokeAccess(telegramId: number): Promise<AccessList> {
+    return this.requestJson<AccessList>(`/api/v1/access/${telegramId}`, { method: 'DELETE' });
+  }
+
+  public async denyAccess(telegramId: number): Promise<AccessList> {
+    return this.requestJson<AccessList>(`/api/v1/access/${telegramId}/deny`, { method: 'POST' });
   }
 
   public async deleteExpress(expressId: string): Promise<void> {

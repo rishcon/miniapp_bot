@@ -538,8 +538,11 @@ def settle(db: Session, settings: Settings) -> int:
 
 
 def _notify(db: Session, settings: Settings, key: str, flag: str, text: str) -> None:
+    from app.services.access import allowed_ids
+
+    allowed = allowed_ids(db, settings)
     for user in db.scalars(select(User)):
-        if user.telegram_id not in settings.allowed_telegram_ids:
+        if user.telegram_id not in allowed:
             continue
         prefs = (db.get(UserSettings, user.id).data if db.get(UserSettings, user.id) else {}).get("notifications", {})
         if prefs.get(flag, True):

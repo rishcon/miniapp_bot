@@ -44,6 +44,21 @@ class User(Base):
     settings: Mapped["UserSettings | None"] = relationship(back_populates="user")
 
 
+class AccessGrant(Base):
+    """Доступ к приложению, выданный администратором (владельцы — ALLOWED_TELEGRAM_IDS в .env).
+    status: active — доступ есть; pending — человек написал боту /start и ждёт решения; denied — отклонён."""
+
+    __tablename__ = "access_grants"
+
+    telegram_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)
+    name: Mapped[str | None] = mapped_column(String(255))
+    username: Mapped[str | None] = mapped_column(String(255))
+    added_by: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class UserSettings(Base):
     __tablename__ = "user_settings"
 
