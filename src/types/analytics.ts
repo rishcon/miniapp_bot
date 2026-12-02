@@ -354,6 +354,8 @@ export interface MatchPredictionSummary {
   isChanged?: boolean;
   generatedAt: string;
   recheckScheduledAt?: string;
+  /** Контора, у которой взят коэффициент прогноза (лучший среди 1xBet, Winline, Olimpbet). */
+  bookmaker?: string | null;
   reasoning: string;
   limitations: string;
   previousVersion?: PredictionSnapshot;

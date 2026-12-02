@@ -13,6 +13,7 @@ import {
 import { BottomSheet } from './ui/BottomSheet';
 import { LargeTitle } from './ui/LargeTitle';
 import { Segmented } from './ui/Segmented';
+import { CARD, CARD_DIVIDE } from './ui/ExpressCard';
 import { MatchRow } from './ui/MatchRow';
 import { CountryFlag, LeagueLogo, SportIcon } from './ui/SportPrimitives';
 
@@ -287,26 +288,16 @@ export function MatchesPage({
       ) : (
         <div key={`${filters.date}-${filters.sport}`} className="space-y-5 stagger">
           {tournamentGroups.map((group) => (
-            <section key={group.competitionId}>
-              <div className="pb-1 flex items-center justify-between gap-2 border-b border-[#E5E5EA] dark:border-[#2C2C2E]">
-                <h2 className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7] flex items-center gap-2 min-w-0 py-1">
-                  <LeagueLogo
-                    logoUrl={group.leagueLogoUrl}
-                    sport={group.sport}
-                    name={group.tournament}
-                    size="xs"
-                  />
-                  <CountryFlag country={group.country} code={group.countryCode} />
-                  <span className="truncate" title={SPORT_LABELS[group.sport]}>
-                    {group.tournament}
-                  </span>
-                </h2>
-                <span className="text-[11.5px] text-[#6E6E73] dark:text-[#8E8E93] tabular-nums shrink-0">
-                  {group.matches.length}
+            <section key={group.competitionId} className="space-y-2">
+              <h2 className="px-1 text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7] flex items-center gap-2 min-w-0">
+                <LeagueLogo logoUrl={group.leagueLogoUrl} sport={group.sport} name={group.tournament} size="xs" />
+                <CountryFlag country={group.country} code={group.countryCode} />
+                <span className="truncate" title={SPORT_LABELS[group.sport]}>
+                  {group.tournament}
                 </span>
-              </div>
-
-              <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
+                <span className="ml-auto pl-2 text-[13px] font-normal text-[#8E8E93] tabular-nums shrink-0">{group.matches.length}</span>
+              </h2>
+              <div className={`${CARD} ${CARD_DIVIDE}`}>
                 {group.matches.map((match) => (
                   <MatchRow
                     key={match.id}

@@ -365,6 +365,7 @@ def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], repo
         "generatedAt": _iso(generated_at), "recheckScheduledAt": None, "reasoning": leg_reasoning(leg),
         "limitations": " ".join(LIMITATIONS), "changeHistory": history, "changeReason": leg.get("changeReason"),
         "precheck": leg.get("precheck"), "modelCheck": leg.get("modelCheck"),
+        "bookmaker": (leg.get("oddsQuote") or {}).get("bookmaker"),
     }
     payload["predictionStatus"] = leg["status"]
     payload["analyticsAvailable"] = True

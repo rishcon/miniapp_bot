@@ -1,3 +1,5 @@
+import { BookmakerIcon } from './ui/BookmakerIcon';
+import { CARD, CARD_DIVIDE } from './ui/ExpressCard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   IoChevronBack,
@@ -413,14 +415,17 @@ export function MatchDetailPage({
         {activeTab === 'overview' && (
           <>
             {/* Прогноз */}
-            <section aria-label="Результат анализа" className="space-y-2">
+            <section aria-label="Результат анализа" className={`${CARD} px-4 py-4 space-y-2`}>
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-[19px] font-semibold leading-snug text-[#111111] dark:text-[#F5F5F7]">
                   {prediction.outcomeText}
                 </p>
-                <OddsValue odds={prediction.odds} size="lg" className="shrink-0" />
+                <span className="shrink-0 inline-flex items-center gap-1.5">
+                  {prediction.bookmaker && <BookmakerIcon name={prediction.bookmaker} size={20} />}
+                  <OddsValue odds={prediction.odds} size="lg" />
+                </span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-1 text-[13px] text-[#8E8E93]">
+              <div className="flex flex-wrap items-center gap-x-1 text-[14px] text-[#8E8E93]">
                 <PredictionStatusLabel status={prediction.status} isChanged={prediction.isChanged} />
                 {metaLine.map((m) => (
                   <span key={m as string}>· {m}</span>
@@ -430,12 +435,14 @@ export function MatchDetailPage({
             </section>
 
             {prediction.precheck && (
-              <Disclosure title="Новости, составы, отдых и погода">
+              <div className={`${CARD} px-4`}>
+              <Disclosure title="Новости, составы, отдых и погода" flat>
                 <PrecheckDetails
                   precheck={prediction.precheck}
                   teams={{ home: match.participantA, away: match.participantB }}
                 />
               </Disclosure>
+              </div>
             )}
 
             {/* Отчёты */}
@@ -448,7 +455,7 @@ export function MatchDetailPage({
                   label="Версия отчёта"
                 />
                 {selectedReport ? (
-                  <div key={reportVersion} className="space-y-3 tab-enter">
+                  <div key={reportVersion} className={`${CARD} px-4 py-4 space-y-3 tab-enter`}>
                     <div className="flex items-baseline justify-between gap-2">
                       <p className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{selectedReport.verdict}</p>
                       <span className="text-[12px] text-[#8E8E93] tabular-nums shrink-0">
@@ -466,8 +473,12 @@ export function MatchDetailPage({
                         ))}
                       </ul>
                     )}
+                    {(selectedReport.factors.length > 0 || selectedReport.risks.length > 0) && (
+                      <div className="border-t border-black/[0.07] dark:border-white/[0.08]">
+                        <Disclosure title="Факторы и риски" flat>
+                          <div className="space-y-3">
                     {selectedReport.factors.length > 0 && (
-                      <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-y border-[#E5E5EA] dark:border-[#2C2C2E]">
+                      <div className="divide-y divide-black/[0.07] dark:divide-white/[0.08]">
                         {selectedReport.factors.map((factor, idx) => (
                           <div key={idx} className="py-2.5 space-y-0.5">
                             <p className="text-[15px] text-[#111111] dark:text-[#F5F5F7]">{factor.title}</p>
@@ -486,6 +497,10 @@ export function MatchDetailPage({
                         ))}
                       </div>
                     )}
+                          </div>
+                        </Disclosure>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <NoDataMessage
@@ -500,12 +515,14 @@ export function MatchDetailPage({
             )}
 
             {/* Подробнее: служебное и вторичное */}
-            <section className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-y border-[#E5E5EA] dark:border-[#2C2C2E]">
+            <section className={`${CARD} ${CARD_DIVIDE} px-4`}>
               {(match.venue || match.city) && (
                 <InfoRow label="Место" value={[match.venue, match.city].filter(Boolean).join(', ')} />
               )}
               <InfoRow label="Начало" value={formatDateTimeInTimezone(match.startTimeIso, settings.timezone)} />
-              <InfoRow label="Вероятность (модель)" value={formatCalculatedProbability(prediction.calculatedProbabilityPct)} />
+              {prediction.calculatedProbabilityPct !== null && prediction.calculatedProbabilityPct !== undefined && (
+                <InfoRow label="Вероятность (модель)" value={formatCalculatedProbability(prediction.calculatedProbabilityPct)} />
+              )}
               {match.modelV1 && (
                 <InfoRow
                   label="Модель: исход"
