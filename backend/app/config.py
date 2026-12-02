@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     express_leg_max_odds: float = 2.10
     # Минимум букмекеров, котирующих исход, для рыночной оценки
     express_min_bookmakers: int = 3
+    # Свой минимум контор для вида спорта: «вид:число» через запятую (у Winline нет волейбола)
+    express_min_bookmakers_by_sport: str = "volleyball:2"
     # Предварительный отчёт — не позднее чем за столько часов до начала события
     express_min_lead_hours: float = 8.0
     # Сколько запросов odds на вид спорта тратить на поиск кандидатов за один запуск
@@ -157,7 +159,7 @@ class Settings(BaseSettings):
     olimpbet_enabled: bool = True
     olimpbet_request_interval_sec: float = 3.0
     olimpbet_daily_request_limit: int = 1500
-    olimpbet_odds_window_hours: int = 36  # коэффициенты матча (~1 МБ) — только для ближайших матчей
+    olimpbet_odds_window_hours: int = 48  # коэффициенты матча (~1 МБ) — только для ближайших матчей (= окно привязки)
     olimpbet_link_interval_min: int = 60
     flashscore_media_per_cycle: int = 60
     # Локальное хранилище медиа (эмблемы клубов), раздаётся backend по /media/
@@ -184,6 +186,14 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_none(cls, value: object) -> object:
         return None if value == "" else value
+
+    def min_bookmakers_for(self, sport: str | None) -> int:
+        for part in self.express_min_bookmakers_by_sport.split(","):
+            if ":" in part:
+                name, n = part.strip().split(":", 1)
+                if name.strip() == sport and n.strip().isdigit():
+                    return int(n)
+        return self.express_min_bookmakers
 
     def bookmaker_allowed(self, name: str) -> bool:
         allowed = self.odds_allowed_bookmakers

@@ -142,3 +142,19 @@ def test_winline_inactive_flag_is_ignored() -> None:
         odds, _ = current_quotes(db, fm)
         assert [o.bookmaker for o in odds] == ["Winline.ru"]  # у 1xBet active=false значит «снято»
         db.rollback()
+
+
+def test_volleyball_needs_two_bookmakers_others_three() -> None:
+    from types import SimpleNamespace
+
+    quotes = [q(b, s, v) for b, vals in {"1xBet.kz": ("1.80", "3.6", "4.2"), "Olimpbet": ("1.85", "3.5", "4.1")}.items()
+              for s, v in zip(("home", "draw", "away"), vals)]
+    vb = [Quote(bookmaker=x.bookmaker, market="win", period="match", side=x.side, line=None, value=x.value,
+                selectable=True, fetched_at=T, source_updated_at=None, provider_label=x.side, provider="flashscore")
+          for x in quotes if x.side != "draw"]
+    s = settings(odds_bookmakers=["1xBet", "Winline", "Olimpbet"], express_min_bookmakers=3,
+                 express_min_bookmakers_by_sport="volleyball:2")
+    t0 = T + timedelta(hours=10)
+    assert best_candidate(SimpleNamespace(id="f", start_time=t0, sport="football"), quotes, s) is None
+    cand = best_candidate(SimpleNamespace(id="v", start_time=t0, sport="volleyball"), vb, s)
+    assert cand is not None and cand.view.bookmakers == 2 and cand.quote.bookmaker == "Olimpbet"

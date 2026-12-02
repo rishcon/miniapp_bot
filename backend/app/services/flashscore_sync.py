@@ -1448,9 +1448,37 @@ def latest_odds(db: Session, fm: FootballMatch) -> list[dict[str, Any]]:
         if not settings.bookmaker_allowed(r.bookmaker or ""):
             continue  # показываем только 1xBet, Winline, Olimpbet
         latest[(r.bookmaker_id, r.market, r.scope, r.selection, _dec(r.line))] = r
-    return [{"bookmaker": r.bookmaker, "market": r.market, "scope": r.scope, "selection": r.selection,
+    rows = [{"bookmaker": r.bookmaker, "market": r.market, "scope": r.scope, "selection": r.selection,
              "line": float(r.line) if r.line is not None else None, "opening": _dec(r.opening), "latest": _dec(r.latest),
              "result": r.result, "fetchedAt": _utc(r.fetched_at).isoformat()} for r in latest.values()]
+    return rows + _supplement_odds(db, fm)
+
+
+def _supplement_odds(db: Session, fm: FootballMatch) -> list[dict[str, Any]]:
+    """Olimpbet в блоке «начальный → последний»: первый увиденный и последний коэффициент из снимков."""
+    from app.models import OddsSnapshot
+    from app.services.odds import SUPPLEMENT_PROVIDERS, latest_quotes
+
+    if not fm.match_id:
+        return []
+    current = {(q.bookmaker, q.market, q.period, q.side, q.line): q for q in latest_quotes(db, fm.match_id)
+               if q.provider in SUPPLEMENT_PROVIDERS}
+    first: dict[tuple, OddsSnapshot] = {}
+    for s in db.scalars(select(OddsSnapshot).where(OddsSnapshot.match_id == fm.match_id,
+                                                   OddsSnapshot.provider.in_(SUPPLEMENT_PROVIDERS))
+                        .order_by(OddsSnapshot.fetched_at, OddsSnapshot.id)):
+        first.setdefault((s.bookmaker, s.market, s.period, s.side, s.line), s)
+    names = {"win": "HOME_DRAW_AWAY", "total": "OVER_UNDER", "handicap": "ASIAN_HANDICAP"}
+    out = []
+    for key, q in current.items():
+        if q.market not in names or q.period not in ("regular_time", "match"):
+            continue
+        s0 = first.get(key)
+        out.append({"bookmaker": q.bookmaker, "market": names[q.market], "scope": "FULL_TIME", "selection": q.side,
+                    "line": float(q.line) if q.line is not None else None,
+                    "opening": _dec(s0.value) if s0 else None, "latest": _dec(q.value), "result": None,
+                    "fetchedAt": _utc(q.fetched_at).isoformat()})
+    return out
 
 
 # --- факты для ИИ-объяснения ---------------------------------------------------------------------
