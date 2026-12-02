@@ -427,3 +427,30 @@ def test_incomplete_result_is_awaited_and_settled_by_provider(monkeypatch) -> No
     assert lifecycle.leg_result(match, leg, db=object())[0] == "pending"  # type: ignore[arg-type]
     monkeypatch.setattr(lifecycle, "_provider_result_any", lambda db, m, sel: "won")
     assert lifecycle.leg_result(match, leg, db=object()) == ("won", "3:1")  # type: ignore[arg-type]
+
+
+def test_heal_cards_syncs_finished_archive_to_card() -> None:
+    """Архив завершён, а карточка «идёт» — самопроверка подтягивает итог без запросов."""
+    from datetime import timedelta
+
+    from sqlalchemy import delete
+
+    t0 = NOW + timedelta(days=43)
+    with SessionLocal() as db:
+        fm = FootballMatch(source="flashscore", external_id="khl-heal", competition_id="hk-khl", status="finished",
+                           stage_code="3", home_score=2, away_score=1, start_time=t0 - timedelta(hours=4),
+                           format_version="1", extra={}, details={}, completeness={})
+        db.add(fm)
+        db.flush()
+        db.add(Match(id="fs-hockey-khl-heal", sport="hockey", competition_id="hk-khl", date="2099-01-01",
+                     start_time=fm.start_time, status="live", is_demo=False,
+                     payload={"participantA": "A", "participantB": "B", "status": "live", "score": None}))
+        fm.match_id = "fs-hockey-khl-heal"
+        db.commit()
+        assert net.heal_cards(db, t0) == 1
+        card = db.get(Match, "fs-hockey-khl-heal")
+        assert card.status == "finished" and card.payload["score"] == "2:1"
+        assert net.heal_cards(db, t0) == 0  # повторно — ничего
+        db.execute(delete(Match).where(Match.id == "fs-hockey-khl-heal"))
+        db.execute(delete(FootballMatch).where(FootballMatch.external_id == "khl-heal"))
+        db.commit()

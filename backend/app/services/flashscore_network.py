@@ -554,13 +554,35 @@ def refresh_finishing(db: Session, client: FlashscoreClient, now: datetime) -> i
         if fetched and now - _utc(datetime.fromisoformat(fetched)) < FINISH_PAGE_EVERY:
             continue
         _soft(db, NetReport(), f"Итоги {cid}", sync_competition, db, client, comp, NetReport(), now, True)
-        for fid in fm_ids:
-            fm = db.get(FootballMatch, fid)
-            if fm is not None:
-                update_linked_card(db, fm, comp)
+        # страница приносит итоги всех матчей турнира — карточки обновляются у всех, не только у ожидаемых
+        for fm in db.scalars(select(FootballMatch).where(
+                FootballMatch.source == PROVIDER, FootballMatch.competition_id == cid,
+                FootballMatch.match_id.is_not(None), FootballMatch.start_time >= now - FINISH_WATCH_FOR,
+                FootballMatch.start_time <= now + timedelta(hours=36))):
+            update_linked_card(db, fm, comp)
         db.commit()
         done += 1
     return done
+
+
+def heal_cards(db: Session, now: datetime) -> int:
+    """Самопроверка без запросов: в архиве матч завершён (или перенесён), а карточка — нет; подтянуть карточку."""
+    fixed = 0
+    comps: dict[str, Competition | None] = {}
+    for fm in db.scalars(select(FootballMatch).where(
+            FootballMatch.source == PROVIDER, FootballMatch.status.in_(("finished", "postponed", "cancelled")),
+            FootballMatch.match_id.is_not(None), FootballMatch.start_time >= now - timedelta(days=3))):
+        m = db.get(Match, fm.match_id)
+        if m is None or m.status == fm.status:
+            continue
+        if fm.competition_id not in comps:
+            comps[fm.competition_id] = db.get(Competition, fm.competition_id) if fm.competition_id else None
+        comp = comps[fm.competition_id]
+        if comp is not None and update_linked_card(db, fm, comp):
+            fixed += 1
+    if fixed:
+        db.commit()
+    return fixed
 
 
 def run_prematch_cycle(db: Session, settings: Settings, now: datetime | None = None,
@@ -568,6 +590,7 @@ def run_prematch_cycle(db: Session, settings: Settings, now: datetime | None = N
     """Быстрый цикл (раз в 5 минут): матчи ближайших 2,5 часов — состав до официального, коэффициенты;
     итоги матчей, которые уже должны были закончиться. Без плана — ни одного запроса."""
     now = now or utcnow()
+    heal_cards(db, now)
     plan = detail_plan(db, now, settings, near_only=True)
     finishing = finishing_competitions(db, now)
     if not plan and not finishing:
