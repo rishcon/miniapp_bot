@@ -36,7 +36,7 @@ SPORTS = ("football", "hockey", "basketball", "volleyball")
 TIME_TOLERANCE = timedelta(hours=3)
 LOOSE_TIME = timedelta(minutes=15)  # второй проход: одна команда точно или обе похоже + то же время
 _WOMEN = re.compile(r"\((ж|жен|w)\)|\bwomen\b|\bжен\b", re.I)
-_LAT = [("sh", "ш"), ("ch", "ч"), ("zh", "ж"), ("kh", "х"), ("ts", "ц"), ("yu", "ю"), ("ya", "я"), ("j", "дж"),
+_LAT = [("sch", "ш"), ("sh", "ш"), ("ch", "ч"), ("zh", "ж"), ("kh", "х"), ("ts", "ц"), ("yu", "ю"), ("ya", "я"), ("j", "дж"),
         ("a", "а"), ("b", "б"), ("c", "к"), ("d", "д"), ("e", "е"), ("f", "ф"), ("g", "г"), ("h", "х"), ("i", "и"),
         ("k", "к"), ("l", "л"), ("m", "м"), ("n", "н"), ("o", "о"), ("p", "п"), ("q", "к"), ("r", "р"), ("s", "с"),
         ("t", "т"), ("u", "у"), ("v", "в"), ("w", "в"), ("x", "кс"), ("y", "и"), ("z", "з")]
@@ -76,6 +76,14 @@ def _norm_tokens(name: str | None) -> list[str]:
     return [w for w in re.split(r"[^0-9а-я]+", s) if len(w) >= 3]
 
 
+def same_name(a: str | None, b: str | None) -> bool:
+    """Точное совпадение с учётом латиницы: «KNRC» = «КНРК (жен)»."""
+    if names_compatible(a, b):
+        return True
+    ta, tb = set(_norm_tokens(a)), set(_norm_tokens(b))
+    return bool(ta and tb) and (ta <= tb or tb <= ta)
+
+
 def similar(a: str | None, b: str | None) -> bool:
     """Похожие написания: «Экзачибаси» ~ «Экзаджибаши», «ChKS Chelm» ~ «ХКС Хелм», «Гранд-Рэпидс» ~ «Гранд-Рапидс»."""
     if names_compatible(a, b):
@@ -106,7 +114,7 @@ def loose_orientation(match: Match, name1: str | None, name2: str | None) -> boo
     for swapped, (x, y) in ((False, (a, b)), (True, (b, a))):
         if is_women(name1) != is_women(x) or is_women(name2) != is_women(y):
             continue
-        strict = names_compatible(name1, x) or names_compatible(name2, y)
+        strict = same_name(name1, x) or same_name(name2, y)
         if strict or (similar(name1, x) and similar(name2, y)):
             return swapped
     return None

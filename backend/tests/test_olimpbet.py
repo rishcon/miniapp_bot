@@ -116,3 +116,11 @@ def test_loose_matching_same_kickoff_one_team_or_similar_spelling() -> None:
     assert ol.loose_orientation(men, "Зенит (жен)", "Динамо (жен)") is None  # пол не совпал
     assert ol.similar("ChKS Chelm", "ХКС Хелм") and ol.similar("Гранд-Рэпидс", "Гранд-Рапидс Гриффинс")
     assert not ol.similar("Торонто", "Монреаль")
+
+
+def test_latin_names_transliterated() -> None:
+    from types import SimpleNamespace
+
+    assert ol.same_name("KNRC (Ж)", "КНРК (жен)") and ol.similar("Palmberg Schwerin (Ж)", "Шверинер (жен)")
+    m = SimpleNamespace(payload={"participantA": "Альянс Воллей (Ж)", "participantB": "KNRC (Ж)"})
+    assert ol.loose_orientation(m, "Штутгарт (жен)", "КНРК (жен)") is False
