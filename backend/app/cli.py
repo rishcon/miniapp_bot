@@ -162,6 +162,8 @@ def main() -> None:
     fsy.add_argument("--max-requests", type=int, default=None)
     fsy.add_argument("--no-history", action="store_true")
     sub.add_parser("flashscore-status")
+    ft = sub.add_parser("flashscore-fill-tables", help="полный сезон со страниц команд для лиг с неполной таблицей")
+    ft.add_argument("--max-leagues", type=int, default=50)
     fbo = sub.add_parser("flashscore-backfill-odds", help="коэффициенты и их итоги у сыгранных матчей (для бэктеста)")
     fbo.add_argument("--since", required=True, help="дата начала, YYYY-MM-DD")
     fbo.add_argument("--until", default=None, help="дата конца (не включая), YYYY-MM-DD")
@@ -593,6 +595,13 @@ def _flashscore(db, args) -> None:  # noqa: ANN001, C901
         print(json.dumps(res["summary"], ensure_ascii=False, indent=1))
         if args.out:
             Path(args.out).write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+
+    elif args.command == "flashscore-fill-tables":
+        from app.config import get_settings as _gs
+        from app.services.flashscore_network import fill_tables_step
+
+        for row in fill_tables_step(db, _gs(), max_leagues=args.max_leagues):
+            print(json.dumps(row, ensure_ascii=False))
 
     elif args.command == "flashscore-status":
         from app.config import get_settings as _gs

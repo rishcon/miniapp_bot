@@ -964,3 +964,125 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None, *, c
     db.commit()
     update_source_status(db, settings, report)
     return report
+
+
+# --- полный сезон со страниц команд (для расчётной таблицы) -----------------------------------------
+
+
+def _season_start(season: Season) -> datetime:
+    """Начало сезона: «2026/2027» → 1 июля 2026, «2026» → 1 января 2026."""
+    name = season.name or ""
+    years = [int(x) for x in name.replace("-", "/").split("/") if x.strip().isdigit()]
+    if season.start_at is not None:
+        return _utc(season.start_at)
+    if len(years) >= 2:
+        return datetime(years[0], 7, 1, tzinfo=timezone.utc)
+    if years:
+        return datetime(years[0], 1, 1, tzinfo=timezone.utc)
+    return datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
+def fill_from_team_pages(db: Session, client: FlashscoreClient, comp_id: str, season: Season,
+                         now: datetime | None = None) -> dict[str, int]:
+    """Страница турнира отдаёт ~105 последних результатов — ранние туры сезона выпадают, и расчётная таблица
+    неполна. Страница каждой команды (`/team/<slug>/<id>/results/`) отдаёт её ~40 последних матчей: по всем командам
+    лиги это весь сезон. Добавляются только недостающие матчи ЭТОГО турнира (то же название, обе команды из лиги,
+    даты сезона); существующие матчи не меняются. После всех команд сезон помечается teamPagesFilledAt."""
+    from collections import Counter
+
+    from app.models.football import Team
+    from app.providers.flashscore.matches import parse_event_list
+
+    now = now or utcnow()
+    rows = list(db.scalars(select(FootballMatch).where(FootballMatch.competition_id == comp_id,
+                                                       FootballMatch.season_id == season.id)))
+    names = Counter(r.tournament_name for r in rows if r.tournament_name)
+    if not rows or not names:
+        return {"teams": 0, "added": 0}
+    league_name = names.most_common(1)[0][0]
+    teams = {t for r in rows for t in (r.home_team_id, r.away_team_id) if t}
+    ext_of: dict[str, tuple[int, str]] = {}
+    for tid in teams:
+        link = db.scalar(select(ExternalEntityLink).where(ExternalEntityLink.provider == PROVIDER,
+                                                          ExternalEntityLink.entity_type == "team",
+                                                          ExternalEntityLink.internal_ref == f"team:{tid}"))
+        team = db.get(Team, tid)
+        if link is not None and team is not None and team.slug:
+            ext_of[link.external_id] = (tid, team.slug)
+    start, done, added = _season_start(season), 0, 0
+    for ext, (_tid, slug) in ext_of.items():
+        try:
+            html = client.page(f"/team/{slug}/{ext}/results/")
+        except SOFT_ERRORS:
+            continue
+        feed = embedded_feeds(html).get("results")
+        if not feed:
+            continue
+        _, events = parse_event_list(feed, "results")
+        for e in events:
+            if e.tournament_name != league_name or e.status != "finished" or e.start_ts is None:
+                continue
+            when = datetime.fromtimestamp(e.start_ts, timezone.utc)
+            h, a = ext_of.get(e.home.id or ""), ext_of.get(e.away.id or "")
+            if when < start or when > now or h is None or a is None or e.score.home is None or e.score.away is None:
+                continue
+            if db.scalar(select(FootballMatch.id).where(FootballMatch.source == PROVIDER, FootballMatch.external_id == e.id)):
+                continue
+            db.add(FootballMatch(source=PROVIDER, external_id=e.id, competition_id=comp_id, season_id=season.id,
+                                 tournament_name=league_name, start_time=when, status="finished", stage_code=e.stage_code,
+                                 home_team_id=h[0], away_team_id=a[0], home_score=e.score.home, away_score=e.score.away,
+                                 ht_home=e.score.ht_home, ht_away=e.score.ht_away, format_version="team-page"))
+            added += 1
+        done += 1
+        db.commit()
+    if done and done == len(ext_of) and len(ext_of) == len(teams):
+        season.availability = {**(season.availability or {}), "teamPagesFilledAt": now.isoformat(), "teamPagesTeams": done}
+        db.commit()
+    return {"teams": len(teams), "pages": done, "added": added}
+
+
+def leagues_needing_fill(db: Session) -> list[tuple[str, Season]]:
+    """Футбольные лиги текущего сезона, у которых расчётная таблица неполна и сезон ещё не догружался со страниц команд."""
+    from app.services.football_metrics import compute_table
+
+    out = []
+    # только национальные лиги: у еврокубков и турниров сборных групповой формат — одна общая таблица неверна
+    for comp in db.scalars(select(Competition).where(Competition.sport == "football", Competition.enabled.is_(True),
+                                                     Competition.kind == "league")):
+        season_id = db.scalar(select(FootballMatch.season_id).where(FootballMatch.competition_id == comp.id,
+                                                                    FootballMatch.season_id.is_not(None))
+                              .order_by(FootballMatch.start_time.desc()).limit(1))
+        season = db.get(Season, season_id) if season_id else None
+        if season is None or (season.availability or {}).get("teamPagesFilledAt"):
+            continue
+        t = compute_table(db, comp.id, season.id)
+        if t is not None and not t["complete"]:
+            out.append((comp.id, season))
+    return out
+
+
+def fill_tables_step(db: Session, settings: Settings, max_leagues: int = 1) -> list[dict[str, Any]]:
+    """Догрузка сезона со страниц команд для лиг с неполной таблицей (по одной за цикл, ~20 запросов)."""
+    done = []
+    for comp_id, season in leagues_needing_fill(db)[:max_leagues]:
+        client = make_client(db, settings, max_requests=30)
+        run = SyncRun(provider=PROVIDER, sport="football", kind="flashscore_net_fill_table",
+                      params={"competitionId": comp_id, "seasonId": season.id})
+        db.add(run)
+        db.commit()
+        try:
+            res = fill_from_team_pages(db, client, comp_id, season)
+            run.status, run.details = "ok", res
+        except (FlashscoreAccessDenied, FlashscoreBudgetExhausted) as exc:
+            run.status, run.error = "error", str(exc)[:300]
+        finally:
+            run.requests_made = client.requests
+            client.close()
+        run = db.get(SyncRun, run.id)
+        run.finished_at = utcnow()
+        db.commit()
+        done.append({"competition": comp_id, **(run.details or {})})
+    if done:
+        fs.refresh_cards(db)
+        db.commit()
+    return done

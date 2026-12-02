@@ -238,6 +238,14 @@ def compute_table(db: Session, competition_id: str, season_id: int | None, as_of
     played_rounds = sorted(per_round)
     missing = [n for n in range(1, (max(played_rounds) if played_rounds else 0) + 1) if known_round.get(n, 0) < expected]
     complete = bool(played_rounds) and not missing and len(teams) >= 4
+    if not complete and len(teams) >= 4:
+        # весь сезон догружен со страниц всех команд лиги (у этих матчей нет номера тура) — таблица полная
+        from app.models.football import Season
+
+        season = db.get(Season, season_id)
+        filled = (season.availability or {}) if season is not None else {}
+        if filled.get("teamPagesFilledAt") and int(filled.get("teamPagesTeams") or 0) >= len(teams):
+            complete, missing = True, []
     table: dict[int, dict[str, Any]] = {t: {"teamId": t, "played": 0, "wins": 0, "draws": 0, "losses": 0, "goalsFor": 0,
                                             "goalsAgainst": 0, "points": 0, "home": [0, 0, 0], "away": [0, 0, 0], "form": []}
                                         for t in teams}

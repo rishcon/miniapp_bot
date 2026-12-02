@@ -351,6 +351,15 @@ def flashscore_network_step(settings: Settings, now: datetime) -> None:
         except Exception:  # noqa: BLE001
             logger.exception("Цикл Flashscore завершился ошибкой")
         history_backfill(settings)  # в том же потоке: Flashscore не опрашивается двумя потоками сразу
+        try:  # полный сезон со страниц команд — для лиг с неполной расчётной таблицей (по одной за цикл)
+            from app.services.flashscore_network import fill_tables_step
+
+            with SessionLocal() as db:
+                filled = fill_tables_step(db, settings)
+            if filled:
+                logger.info("Таблицы: догружен сезон %s", filled)
+        except Exception:  # noqa: BLE001
+            logger.exception("Догрузка сезона со страниц команд завершилась ошибкой")
 
     # Цикл идёт ~15 минут: в отдельном потоке, чтобы не задерживать повторные проверки, расчёт и уведомления
     _net_thread = threading.Thread(target=run, name="flashscore-net", daemon=True)
