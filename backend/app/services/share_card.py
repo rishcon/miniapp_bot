@@ -21,6 +21,8 @@ INK, MUTED, CARD = (17, 17, 17), (142, 142, 147), (242, 242, 247)
 TINT = {"won": (220, 243, 226), "lost": (253, 228, 226), "live": (255, 236, 210), "pending": (255, 248, 222)}
 LABEL = {"won": "Прошёл", "lost": "Не прошёл", "live": "Идёт", "pending": "Ждёт начала", "refund": "Возврат",
          "cancelled": "Отменён"}
+SPORT_RU = {"football": "Футбол", "hockey": "Хоккей", "basketball": "Баскетбол", "volleyball": "Волейбол",
+            "tennis": "Теннис"}
 MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
 
 
@@ -55,12 +57,17 @@ def _book(name: str | None) -> str:
     return (name or "").split(".")[0]
 
 
+def where(leg: dict[str, Any]) -> str:
+    """«Футбол · Английская Премьер-лига» — вид спорта и турнир события."""
+    return " · ".join(x for x in (SPORT_RU.get(leg.get("sport") or "", leg.get("sport") or ""), leg.get("tournament")) if x)
+
+
 def caption(payload: dict[str, Any], tz: str) -> str:
     """Текст к картинке (подпись сообщения и запасной текст)."""
     lines = [f"{payload['title']} · {_date(payload['date'])}"]
     for i, leg in enumerate(payload.get("legs") or [], start=1):
-        lines.append(f"{i}) {leg['participantA']} — {leg['participantB']}: {leg['outcomeText']} — {leg['odds']:.2f} "
-                     f"({_time(leg['startTimeIso'], tz)})")
+        lines.append(f"{i}) {leg['participantA']} — {leg['participantB']} ({where(leg)}): {leg['outcomeText']} — "
+                     f"{leg['odds']:.2f}, {_time(leg['startTimeIso'], tz)}")
     book = _book(payload.get("bookmaker"))
     lines.append(f"Общий кэф {payload['totalOdds']:.2f}" + (f" ({book})" if book else ""))
     lines.append("Аналитика SPORTIQ — не гарантия результата.")
@@ -73,7 +80,7 @@ def render(payload: dict[str, Any], tz: str = "Asia/Almaty", fmt: str = "png") -
     result = (payload.get("result") or {}).get("status") or "pending"
     totals = [t for t in payload.get("bookmakerTotals") or [] if t.get("available") and t.get("total")]
     head_h = 300 if totals else 250
-    leg_h, gap = 168, 16
+    leg_h, gap = 206, 16
     height = PAD + head_h + len(legs) * (leg_h + gap) + 110
     img = Image.new("RGB", (W, height), (255, 255, 255))
     d = ImageDraw.Draw(img)
@@ -108,13 +115,14 @@ def render(payload: dict[str, Any], tz: str = "Asia/Almaty", fmt: str = "png") -
         odds = f"{leg['odds']:.2f}"
         of = font(42, "Bold")
         ow = int(d.textlength(odds, font=of))
-        d.text((PAD, y + 26), _fit(d, teams, font(38, "Bold"), W - 2 * PAD - ow - 40), font=font(38, "Bold"), fill=INK)
-        d.text((W - PAD - ow, y + 22), odds, font=of, fill=INK)
+        d.text((PAD, y + 22), _fit(d, where(leg), font(27, "SemiBold"), W - 2 * PAD), font=font(27, "SemiBold"), fill=MUTED)
+        d.text((PAD, y + 62), _fit(d, teams, font(38, "Bold"), W - 2 * PAD - ow - 40), font=font(38, "Bold"), fill=INK)
+        d.text((W - PAD - ow, y + 58), odds, font=of, fill=INK)
         right = (leg.get("result") or {}).get("actualScore") or _time(leg["startTimeIso"], tz)
         rf = font(32, "Medium")
         rw = int(d.textlength(right, font=rf))
-        d.text((PAD, y + 88), _fit(d, leg["outcomeText"], font(32), W - 2 * PAD - rw - 40), font=font(32), fill=(60, 60, 67))
-        d.text((W - PAD - rw, y + 90), right, font=rf, fill=MUTED)
+        d.text((PAD, y + 124), _fit(d, leg["outcomeText"], font(32), W - 2 * PAD - rw - 40), font=font(32), fill=(60, 60, 67))
+        d.text((W - PAD - rw, y + 126), right, font=rf, fill=MUTED)
         y += leg_h + gap
 
     d.text((PAD, y + 30), "Аналитика SPORTIQ — не гарантия результата · время — Алматы", font=font(28, "Medium"), fill=MUTED)
