@@ -94,6 +94,8 @@ def ensure_places(db: Session, settings: Settings, teams: list[dict[str, Any]], 
     found = 0
     # сопоставление по номеру из запроса; запасной путь — по названию без пояснений в скобках
     by_index = {a.index: a for a in answers or [] if a.index}
+    if not by_index and answers and len(answers) == len(missing):  # номера не вернул — по порядку ответа
+        by_index = dict(enumerate(answers, start=1))
     by_key = {_base(a.team): a for a in answers or []}
     own_geo = geo_client is None
     if own_geo:

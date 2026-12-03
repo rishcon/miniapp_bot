@@ -45,9 +45,9 @@ def _clean(db) -> None:  # noqa: ANN001
 def test_home_cities_found_by_ai_verified_by_map_and_cached() -> None:
     teams = [{"name": "Тоттенхэм", "sport": "football", "country": "Англия"}, {"name": "Ливерпуль", "sport": "football"},
              {"name": "Фантом", "sport": "football"}]
-    ai = FakeAI([TeamCity(team="Тоттенхэм", city="London", country_code="gb"),
-                 TeamCity(team="Ливерпуль", city="Liverpool", country_code="GB"),
-                 TeamCity(team="Фантом", city="Atlantis", country_code="XX")])  # нет на карте — не принимается
+    ai = FakeAI([TeamCity(index=1, team="Тоттенхэм", city="London", country_code="gb"),
+                 TeamCity(index=2, team="Ливерпуль", city="Liverpool", country_code="GB"),
+                 TeamCity(index=3, team="Фантом", city="Atlantis", country_code="XX")])  # нет на карте — не принимается
     s = settings(openai_api_key="sk-test")
     with SessionLocal() as db:
         _clean(db)
@@ -80,9 +80,9 @@ def test_schedule_and_story_points() -> None:
     with SessionLocal() as db:
         _clean(db)
         travel.ensure_places(db, s, [{"name": n, "sport": "football"} for n in ("Тоттенхэм", "Фулхэм", "Ливерпуль")],
-                             ai_client=FakeAI([TeamCity(team="Тоттенхэм", city="London", country_code="GB"),
-                                               TeamCity(team="Фулхэм", city="London", country_code="GB"),
-                                               TeamCity(team="Ливерпуль", city="Liverpool", country_code="GB")]),
+                             ai_client=FakeAI([TeamCity(index=1, team="Тоттенхэм", city="London", country_code="GB"),
+                                               TeamCity(index=2, team="Фулхэм", city="London", country_code="GB"),
+                                               TeamCity(index=3, team="Ливерпуль", city="Liverpool", country_code="GB")]),
                              geo_client=FakeGeo(), now=START)
         sched = travel.schedule(db, card, "football", START)
         _clean(db)
@@ -108,7 +108,7 @@ def test_ai_answers_matched_by_index_even_with_echoed_hints() -> None:
     s = settings(openai_api_key="sk-test")
     teams = [{"name": "Тоттенхэм", "sport": "football", "country": "Англия"}, {"name": "Ливерпуль", "sport": "football"}]
     ai = FakeAI([TeamCity(index=1, team="Тоттенхэм — football, страна турнира: Англия", city="London", country_code="GB"),
-                 TeamCity(team="Ливерпуль (football)", city="Liverpool", country_code="GB")])
+                 TeamCity(index=7, team="Ливерпуль (football)", city="Liverpool", country_code="GB")])  # неверный номер
     with SessionLocal() as db:
         _clean(db)
         assert travel.ensure_places(db, s, teams, ai_client=ai, geo_client=FakeGeo(), now=START) == 2

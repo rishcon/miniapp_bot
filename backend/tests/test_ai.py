@@ -216,3 +216,11 @@ def test_rejected_answer_revalidated_under_current_rules(version, monkeypatch) -
         fake = FakeOpenAI(good_output())
         row = explain_version(db, v, ai_settings(), client=fake)
         assert row.status == "ok" and fake.calls == [] and latest_ok(db, version) is not None
+
+
+def test_stance_marks_removed_from_risks() -> None:
+    from app.ai.explainer import clean_output
+
+    out = good_output()
+    out.legs[0].risks = ["[против] Соперник выиграл 4 из 5."]
+    assert clean_output(out).legs[0].risks == ["Соперник выиграл 4 из 5."]

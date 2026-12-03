@@ -80,13 +80,14 @@ class OpenMeteoClient:
         return body
 
     def geocode(self, city: str, country_code: str | None) -> Location | None:
-        params: dict[str, Any] = {"name": city, "count": 1, "language": "ru", "format": "json"}
+        params: dict[str, Any] = {"name": city, "count": 5, "language": "ru", "format": "json"}
         if country_code:
             params["countryCode"] = country_code
         results = self._get(GEOCODE_URL, params).get("results") or []
         if not results:
             return None
-        r = results[0]
+        # населённый пункт (PPL*), а не аэропорт или район с тем же названием
+        r = next((x for x in results if str(x.get("feature_code") or "").startswith("PPL")), results[0])
         return Location(name=r.get("name") or city, latitude=float(r["latitude"]), longitude=float(r["longitude"]),
                         country_code=r.get("country_code"))
 

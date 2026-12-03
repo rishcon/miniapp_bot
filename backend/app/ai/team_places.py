@@ -24,7 +24,7 @@ INSTRUCTIONS = """Для каждой спортивной команды из �
 
 
 class TeamCity(BaseModel):
-    index: int = Field(default=0, description="номер команды в списке запроса")
+    index: int = Field(description="номер команды в списке запроса")
     team: str
     city: str = Field(description="домашний город команды по-английски")
     country_code: str = Field(description="ISO 3166-1 alpha-2")
