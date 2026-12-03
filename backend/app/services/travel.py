@@ -26,6 +26,11 @@ def norm(name: str | None) -> str:
     return re.sub(r"[\s.\-«»\"']+", " ", (name or "").lower().replace("ё", "е")).strip()
 
 
+def _base(team: str) -> str:
+    """Название из ответа ИИ без пояснений: «Тоттенхэм (football, …)» / «Тоттенхэм — football» → «тоттенхэм»."""
+    return norm(re.sub(r"\s*\(.*$", "", team.split(" — ")[0]))
+
+
 def place(db: Session, sport: str, name: str | None) -> TeamPlace | None:
     if not name:
         return None
@@ -87,7 +92,9 @@ def ensure_places(db: Session, settings: Settings, teams: list[dict[str, Any]], 
     db.commit()
     answers = find_home_cities(settings, missing, client=ai_client)
     found = 0
-    by_key = {norm(a.team): a for a in answers or []}
+    # сопоставление по номеру из запроса; запасной путь — по названию без пояснений в скобках
+    by_index = {a.index: a for a in answers or [] if a.index}
+    by_key = {_base(a.team): a for a in answers or []}
     own_geo = geo_client is None
     if own_geo:
         from app.providers.open_meteo import OpenMeteoClient
@@ -96,14 +103,16 @@ def ensure_places(db: Session, settings: Settings, teams: list[dict[str, Any]], 
     try:
         from app.services.weather import locate
 
-        for t in missing:
+        for i, t in enumerate(missing, start=1):
             key = norm(t["name"])
             row = db.scalar(select(TeamPlace).where(TeamPlace.sport == t["sport"], TeamPlace.name_key == key))
             if row is None:
                 row = TeamPlace(sport=t["sport"], name_key=key, name=t["name"])
                 db.add(row)
             row.created_at, row.source = now, "openai"
-            a = by_key.get(key)
+            a = by_index.get(i)
+            if a is None or _base(a.team)[:4] != key[:4]:  # номер не тот — ищем по названию
+                a = by_key.get(key)
             loc = locate(db, geo_client, a.city, a.country_code.upper()[:2]) if a else None
             if a is not None and loc is not None and loc.found and loc.latitude is not None:
                 row.city, row.country_code = loc.name or a.city, (loc.country_code or a.country_code).upper()

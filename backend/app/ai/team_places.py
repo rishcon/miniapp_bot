@@ -20,10 +20,11 @@ INSTRUCTIONS = """Для каждой спортивной команды из �
 1. city — название города по-английски, как на карте (например, "London", "Novosibirsk", "Milan"); country_code — двухбуквенный код страны ISO 3166-1 (GB, RU, IT; для Англии — GB).
 2. Сборные и команды без постоянного домашнего города пропусти (не включай в ответ).
 3. Если не уверен, пропусти команду. Ничего не выдумывай.
-4. team — точно как в запросе."""
+4. index — номер команды из списка; team — название без пояснений в скобках."""
 
 
 class TeamCity(BaseModel):
+    index: int = Field(default=0, description="номер команды в списке запроса")
     team: str
     city: str = Field(description="домашний город команды по-английски")
     country_code: str = Field(description="ISO 3166-1 alpha-2")
@@ -40,8 +41,8 @@ def find_home_cities(settings: Settings, teams: list[dict[str, Any]], client: An
     from app.ai.explainer import make_client
 
     client = client or make_client(settings)
-    lines = [f"- {t['name']} ({t['sport']}" + (f", страна турнира: {t['country']}" if t.get("country") else "") + ")"
-             for t in teams]
+    lines = [f"{i}. {t['name']} — {t['sport']}" + (f", страна турнира: {t['country']}" if t.get("country") else "")
+             for i, t in enumerate(teams, start=1)]
     kwargs: dict[str, Any] = {
         "model": settings.openai_model, "instructions": INSTRUCTIONS, "input": "Команды:\n" + "\n".join(lines),
         "text_format": TeamCities, "tools": [{"type": "web_search", "search_context_size": "low"}],

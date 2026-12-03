@@ -101,3 +101,15 @@ def test_schedule_and_story_points() -> None:
     assert any("Фулхэм — 2 дня отдыха, прошлый матч на выезде (с Ливерпуль); перелёт Liverpool → London около 2" in t
                for t in sched_texts)
     assert p["rest_gap"]["stance"] == "for" and "на 2 дня больше отдыха" in p["rest_gap"]["text"]
+
+
+def test_ai_answers_matched_by_index_even_with_echoed_hints() -> None:
+    """ИИ повторяет пояснения из запроса («Тоттенхэм (football, …)») — сопоставление по номеру и по названию без скобок."""
+    s = settings(openai_api_key="sk-test")
+    teams = [{"name": "Тоттенхэм", "sport": "football", "country": "Англия"}, {"name": "Ливерпуль", "sport": "football"}]
+    ai = FakeAI([TeamCity(index=1, team="Тоттенхэм — football, страна турнира: Англия", city="London", country_code="GB"),
+                 TeamCity(team="Ливерпуль (football)", city="Liverpool", country_code="GB")])
+    with SessionLocal() as db:
+        _clean(db)
+        assert travel.ensure_places(db, s, teams, ai_client=ai, geo_client=FakeGeo(), now=START) == 2
+        _clean(db)

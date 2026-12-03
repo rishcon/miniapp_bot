@@ -49,7 +49,7 @@ def good_output() -> ExpressExplanation:
         summary_fact_ids=["E.total", "E.method"],
         legs=[
             LegExplanation(match_id=f"ai-m{i}", explanation=f"Рынок оценивает исход примерно в 56.2%: так считают 6 букмекеров, разброс 54.8–57.2%.",
-                           risks=["Составы и травмы не анализировались."], fact_ids=[f"L{i}.market", "E.limit1"])
+                           risks=["Разброс оценок букмекеров заметный."], fact_ids=[f"L{i}.market", f"L{i}.selection"])
             for i in (1, 2)
         ],
     )
@@ -99,7 +99,8 @@ def ai_settings(**kw) -> Settings:  # noqa: ANN003
 def test_facts_are_numbered_and_complete() -> None:
     facts = build_facts(PAYLOAD)
     ids = [f["id"] for f in facts["facts"]]
-    assert {"E.total", "E.method", "E.limit1", "L1.odds", "L1.market", "L2.selection", "L1.recheck"} <= set(ids)
+    assert {"E.total", "E.method", "L1.odds", "L1.market", "L2.selection"} <= set(ids)
+    assert not any(i.startswith("E.limit") or i.endswith((".recheck", ".status")) or i == "E.status" for i in ids)  # технику не передаём
     assert [l["match_id"] for l in facts["legs"]] == ["ai-m1", "ai-m2"]
     assert any("20:00" in f["text"] for f in facts["facts"] if f["id"] == "L1.match")  # время по Алматы
 
