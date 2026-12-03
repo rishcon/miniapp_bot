@@ -9,9 +9,12 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import logging
 import os
+import re
 import time
+from typing import Any
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from aiogram import Bot, Dispatcher, F
@@ -174,6 +177,28 @@ def _check_worker(settings: Settings) -> None:
         check_worker(db, settings)
 
 
+_TAG = re.compile(r"</?(?:b|i|u|s|code|a)(?:\s[^>]*)?>")
+
+
+def plain(text: str) -> str:
+    """Тот же текст без разметки — если Telegram не принял HTML (например, «<» в тексте оповещения)."""
+    return html.unescape(_TAG.sub("", text))
+
+
+async def send_formatted(bot: Bot, chat_id: int, text: str, markup: Any = None) -> None:
+    from aiogram.exceptions import TelegramBadRequest
+    from aiogram.types import LinkPreviewOptions
+
+    try:
+        await bot.send_message(chat_id, text, reply_markup=markup, parse_mode="HTML",
+                               link_preview_options=LinkPreviewOptions(is_disabled=True))
+    except TelegramBadRequest as exc:
+        if "parse" not in str(exc).lower() and "entit" not in str(exc).lower():
+            raise
+        await bot.send_message(chat_id, plain(text), reply_markup=markup,
+                               link_preview_options=LinkPreviewOptions(is_disabled=True))
+
+
 async def deliver_notifications(bot: Bot, settings: Settings) -> None:
     """Отправка очереди. Повтор после сбоя безопасен: отправленные помечены sent.
     Здесь же — наблюдатель за worker: бот живёт в отдельном контейнере и может сообщить о его остановке."""
@@ -190,7 +215,7 @@ async def deliver_notifications(bot: Bot, settings: Settings) -> None:
             for item_id, chat_id, text, link in batch:
                 markup = open_app_keyboard(link) if link else None
                 try:
-                    await bot.send_message(chat_id, text, reply_markup=markup)
+                    await send_formatted(bot, chat_id, text, markup)
                     await asyncio.to_thread(_mark, item_id, None)
                 except Exception as exc:  # noqa: BLE001 — регистрируем и идём дальше
                     logger.warning("Notification %s failed: %s", item_id, exc)

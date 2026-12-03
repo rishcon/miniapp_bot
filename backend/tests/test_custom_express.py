@@ -94,11 +94,11 @@ def test_match_started_and_finished_notifications() -> None:
         sent = notify_match_events(db, s, now)
         assert sent >= 1
         texts = [n.text for n in db.scalars(select(NotificationOutbox))]
-        assert any(t.startswith("▶️ Начался матч") for t in texts)
+        assert any(t.startswith("▶️ <b>Начался матч") for t in texts)
         assert notify_match_events(db, s, now) == 0  # повторно не шлёт
         leg = rep.versions[-1].payload["legs"][0]
         db.add(HistoryEvent(id=f"he-{rep.id}-{leg['matchId']}", date=rep.date, sport="football", status="won", is_demo=False,
                             payload={"actualScore": "2:0"}))
         db.commit()
         assert notify_match_events(db, s, now + timedelta(hours=2)) >= 1
-        assert any("✅ Прошло" in n.text for n in db.scalars(select(NotificationOutbox)))
+        assert any("✅ <b>Прошло</b>" in n.text for n in db.scalars(select(NotificationOutbox)))

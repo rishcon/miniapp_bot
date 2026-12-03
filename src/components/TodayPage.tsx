@@ -13,6 +13,15 @@ import { CARD, CARD_DIVIDE, ExpressCard } from './ui/ExpressCard';
 import { LargeTitle } from './ui/LargeTitle';
 import { Segmented } from './ui/Segmented';
 
+const ODDS_HINT_AFTER_MIN = 15;
+
+function formatAgo(minutes: number): string {
+  if (minutes < 60) return `${minutes} мин назад`;
+  const h = Math.floor(minutes / 60);
+  if (h < 24) return `${h} ч назад`;
+  return 'больше суток назад';
+}
+
 interface TodayPageProps {
   expresses: ExpressPrediction[];
   selectedDate: string;
@@ -264,6 +273,26 @@ export function TodayPage({
   );
 
   const canRefreshOdds = Boolean(onRefreshOdds) && dayExpresses.length > 0 && selectedDate >= todayDate;
+  // Подсказка «обновите кэфы перед ставкой»: есть не начавшиеся события, а кэфы обновлялись давно
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const oddsHint = useMemo(() => {
+    if (!canRefreshOdds) return null;
+    const upcoming = dayExpresses
+      .flatMap((e) => e.legs)
+      .filter((l) => l.status !== 'cancelled' && Date.parse(l.startTimeIso) > nowMs);
+    if (upcoming.length === 0) return null;
+    const times = upcoming.map((l) => Date.parse(l.oddsQuote?.fetchedAt ?? '')).filter((t) => !Number.isNaN(t));
+    const oldest = times.length ? Math.min(...times) : null;
+    const minutes = oldest === null ? null : Math.floor((nowMs - oldest) / 60_000);
+    if (minutes !== null && minutes < ODDS_HINT_AFTER_MIN) return null;
+    const firstStart = Math.min(...upcoming.map((l) => Date.parse(l.startTimeIso)));
+    const soon = firstStart - nowMs <= 3 * 3600_000;
+    return { ago: minutes === null ? null : formatAgo(minutes), soon };
+  }, [canRefreshOdds, dayExpresses, nowMs]);
   const refresh = async () => {
     if (refreshing) return;
     triggerHaptic('light');
@@ -348,6 +377,23 @@ export function TodayPage({
           <IoChevronForward className="w-[18px] h-[18px]" aria-hidden="true" />
         </button>
       </div>
+
+      {oddsHint && !refreshing && !refreshNote && (
+        <div className={`${CARD} -mt-1 px-4 py-3 flex items-center gap-3`}>
+          <p className="flex-1 text-[14px] leading-snug text-[#3C3C43] dark:text-[#EBEBF5]/80">
+            {oddsHint.ago ? `Кэфы обновлены ${oddsHint.ago}.` : 'Кэфы давно не обновлялись.'}{' '}
+            {oddsHint.soon ? 'Матчи скоро — обновите перед ставкой.' : 'Перед ставкой обновите их.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="shrink-0 min-h-[36px] px-3 rounded-full inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#007AFF] dark:text-[#0A84FF] bg-[#007AFF]/10 dark:bg-[#0A84FF]/15 pressable"
+          >
+            <IoRefresh className="w-[16px] h-[16px]" aria-hidden="true" />
+            Обновить
+          </button>
+        </div>
+      )}
 
       {(refreshing || refreshNote) && (
         <p role="status" aria-live="polite" className="-mt-2 px-1 text-[13px] text-[#8E8E93]">

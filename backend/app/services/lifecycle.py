@@ -21,7 +21,7 @@ from app.config import Settings
 from app.models import ExpressReport, HistoryEvent, HistoryExpress, Match, NotificationOutbox, User, UserSettings, utcnow
 from app.providers.api_sports import ApiSportsClient
 from app.providers.base import ProviderError, QuotaExceeded
-from app.services import notifications
+from app.services import messages, notifications
 from app.services.express import (
     _iso,
     _leg_offers,
@@ -305,7 +305,7 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
     for report in _active_reports(db):
         latest = report.versions[-1]
         payload = copy.deepcopy(latest.payload)
-        changed_any, reasons = False, []
+        changed_any, reasons, news = False, [], {}
         # Весь экспресс проверяется один раз — за N минут до САМОГО РАННЕГО матча (к этому времени экспресс уже
         # поставлен, проверка позднего матча после начала первого бесполезна); начавшиеся матчи не трогаются
         first = min((_start(l) for l in payload["legs"]), default=None)
@@ -333,9 +333,10 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
             else:
                 new_leg, note = _recheck_leg(db, client, match, leg, settings, now)
             if new_leg.get("recheckedAt") and new_leg.get("status") != "cancelled" and settings.recheck_news:
-                news = _fresh_news(db, settings, match, new_leg, now)
-                if news:
-                    note = f"{note} {news}".strip()
+                fresh = _fresh_news(db, settings, match, new_leg, now)
+                if fresh:
+                    note = f"{note} {fresh}".strip()
+                    news[leg["matchId"]] = fresh
             payload["legs"][i] = new_leg
             for stage in payload["verificationStages"]:
                 if stage["id"] == f"st-recheck-{leg['matchId']}":
@@ -349,7 +350,8 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
             done += 1
         if not changed_any:
             continue
-        reasons += rebalance_bookmaker(payload["legs"], settings, now)
+        book_notes = rebalance_bookmaker(payload["legs"], settings, now)
+        reasons += book_notes
         from app.services import rationale
 
         rationale.attach(db, payload["legs"])  # обоснование по свежим данным (кэфы, составы, форма)
@@ -366,7 +368,8 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
         )
         save_version(db, report, new_payload, now, " ".join(reasons))
         _notify(db, settings, f"recheck:{report.id}:v{latest.version + 1}", "recheckReady",
-                f"{report.title}: повторная проверка. {' '.join(reasons)[:600]}")
+                messages.rechecked(report, latest.payload, new_payload, settings.timezone_default, news,
+                                   book_notes + _total_odds_warning(payload["legs"], settings)))
     db.commit()
     return done
 
@@ -640,12 +643,7 @@ def notify_lineups(db: Session, settings: Settings, now: datetime | None = None)
                 continue
             miss = (fm.details or {}).get("missing") or {}
             absent = [p.get("name") for side in ("home", "away") for p in miss.get(side, []) if p.get("group") == "missing"]
-            text = (f"Состав опубликован: {leg['participantA']} — {leg['participantB']}, начало "
-                    f"{start.astimezone(tz).strftime('%H:%M')}.\nСобытие экспресса ({report.title}): "
-                    f"{leg['outcomeText']} ({leg['odds']:.2f}).")
-            if absent:
-                text += "\nНе сыграют: " + ", ".join(a for a in absent[:6] if a) + ("…" if len(absent) > 6 else "") + "."
-            text += "\nПовторная проверка — за 30 минут до начала."
+            text = messages.lineup(report, leg, settings.timezone_default, [a for a in absent if a])
             before = db.scalar(select(func.count()).select_from(NotificationOutbox))
             _notify(db, settings, f"lineup:{report.id}:{leg['matchId']}", "lineupsConfirmed", text)
             sent += (db.scalar(select(func.count()).select_from(NotificationOutbox)) or 0) - (before or 0)
@@ -655,9 +653,10 @@ def notify_lineups(db: Session, settings: Settings, now: datetime | None = None)
 def notify_built(db: Session, settings: Settings, reports: list[ExpressReport]) -> None:
     for report in reports:
         p = report.versions[-1].payload
-        lines = [f"• {leg['participantA']} — {leg['participantB']}: {leg['outcomeText']} ({leg['odds']:.2f})" for leg in p["legs"]]
+        first = min((_start(leg) for leg in p["legs"]), default=None)
+        recheck_at = _iso(first - timedelta(minutes=settings.recheck_minutes)) if first else None
         _notify(db, settings, f"prelim:{report.id}", "preliminaryReady",
-                f"{report.title} на {report.date}: общий кэф {p['totalOdds']:.2f}{(' у ' + p['bookmaker']) if p.get('bookmaker') else ''} (предварительно)\n" + "\n".join(lines))
+                messages.built(report, p, settings.timezone_default, recheck_at))
 
 
 EVENT_NOTIFY_WINDOW = timedelta(hours=12)  # старые матчи и экспрессы не оповещаются (в т. ч. при первом запуске)
@@ -687,15 +686,17 @@ def notify_match_events(db: Session, settings: Settings, now: datetime | None = 
                 if he is not None and he.status in RESULT_WORD:
                     score = (he.payload or {}).get("actualScore") or ""
                     _notify(db, settings, f"leg-result:{report.id}:{leg['matchId']}", "matchFinished",
-                            f"{RESULT_WORD[he.status]}: {leg['participantA']} — {leg['participantB']} {score}\n"
-                            f"{leg['outcomeText']} ({leg['odds']:.2f}) · {report.title}")
+                            messages.leg_result(report, leg, he.status, score))
         last_start = max(_start(leg) for leg in legs)
         hx = db.get(HistoryExpress, f"hx-{report.id}")
         if hx is not None and hx.status in ("won", "lost", "refund") and now - last_start <= EVENT_NOTIFY_WINDOW * 2:
             p = report.versions[-1].payload
-            word = {"won": "🎉 Экспресс прошёл", "lost": "Экспресс не прошёл", "refund": "Экспресс — возврат"}[hx.status]
+            rows = []
+            for leg in legs:
+                he = db.get(HistoryEvent, f"he-{report.id}-{leg['matchId']}")
+                rows.append((leg, he.status if he else leg.get("status", ""), ((he.payload or {}).get("actualScore") or "") if he else ""))
             _notify(db, settings, f"express-result:{report.id}", "expressFinished",
-                    f"{word}: {report.title} на {report.date}, общий кэф {p['totalOdds']:.2f}.")
+                    messages.express_result(report, p, hx.status, rows))
     for match_id, items in started.items():
         match = db.get(Match, match_id)
         if match is None:
@@ -704,9 +705,6 @@ def notify_match_events(db: Session, settings: Settings, now: datetime | None = 
         start = _start(leg)
         if now - start > timedelta(minutes=30):
             continue  # о начале сообщаем только в первые 30 минут, а не задним числом
-        refs = "; ".join(f"{r.title}: {lg['outcomeText']} ({lg['odds']:.2f})" for r, lg in items)
-        _notify(db, settings, f"match-start:{match_id}", "matchStarted",
-                f"▶️ Начался матч: {leg['participantA']} — {leg['participantB']} "
-                f"({start.astimezone(tz).strftime('%H:%M')}, {leg['tournament']}).\n{refs}")
+        _notify(db, settings, f"match-start:{match_id}", "matchStarted", messages.started(leg, items))
     db.commit()
     return (db.scalar(select(func.count()).select_from(NotificationOutbox)) or 0) - before
