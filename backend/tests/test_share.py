@@ -42,9 +42,11 @@ def test_share_prepares_telegram_message_and_sends_to_bot_chat(client: TestClien
     res = client.post("/api/v1/expresses/exp-1/share?target=telegram", headers=auth_headers)
     assert res.status_code == 200, res.text
     body = res.json()
-    assert body["preparedMessageId"] == "prep-1" and body["photoUrl"].endswith(".jpg") and "/api/v1/share/exp-1/" in body["photoUrl"]
+    assert body["preparedMessageId"] == "prep-1" and ".jpg?v=" in body["photoUrl"] and "/api/v1/share/exp-1/" in body["photoUrl"]
+    assert client.get(body["photoUrl"].split("/api/v1", 1)[1].join(["/api/v1", ""])).status_code == 200  # адрес с ?v= открывается
     prep = next(kw for m, kw in calls if m == "savePreparedInlineMessage")["data"]
     assert prep["user_id"] == "111" and '"type": "photo"' in prep["result"] and "https://t.me/test_bot" in prep["result"]
+    assert '"photo_width": 1080' in prep["result"] and '"photo_height"' in prep["result"]
     assert "Футбол · Англия · Английская Премьер-лига" in body["text"] and "SPORTIQ" not in body["text"]
 
     res = client.post("/api/v1/expresses/exp-1/share?target=bot", headers=auth_headers)
@@ -66,4 +68,4 @@ def test_share_error_is_reported(client: TestClient, auth_headers: dict[str, str
 def test_share_link_needs_no_bot(client: TestClient, auth_headers: dict[str, str], monkeypatch) -> None:  # noqa: ANN001
     monkeypatch.setattr(share_card, "_bot", lambda *a, **k: (_ for _ in ()).throw(AssertionError("бот не нужен")))
     res = client.post("/api/v1/expresses/exp-1/share?target=link", headers=auth_headers)
-    assert res.status_code == 200 and res.json()["pngUrl"].endswith(".png") and "preparedMessageId" not in res.json()
+    assert res.status_code == 200 and ".png?v=" in res.json()["pngUrl"] and "preparedMessageId" not in res.json()

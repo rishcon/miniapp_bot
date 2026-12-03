@@ -219,11 +219,23 @@ def share_sig(report_id: str, secret: str) -> str:
     return hmac.new(secret.encode(), f"share:{report_id}".encode(), hashlib.sha256).hexdigest()[:24]
 
 
-def public_url(base: str, report_id: str, secret: str, ext: str = "jpg") -> str:
+def public_url(base: str, report_id: str, secret: str, ext: str = "jpg", version: str | None = None) -> str:
+    """version — отпечаток содержимого картинки: Telegram кэширует фото по адресу, поэтому при изменении экспресса
+    или оформления адрес меняется (параметр ?v=), и в пересылку уходит новая картинка."""
     from urllib.parse import quote, urlsplit
 
     parts = urlsplit(base)
-    return f"{parts.scheme}://{parts.netloc}/api/v1/share/{quote(report_id)}/{share_sig(report_id, secret)}.{ext}"
+    url = f"{parts.scheme}://{parts.netloc}/api/v1/share/{quote(report_id)}/{share_sig(report_id, secret)}.{ext}"
+    return f"{url}?v={version}" if version else url
+
+
+def fingerprint(data: bytes) -> tuple[str, int, int]:
+    """(отпечаток, ширина, высота) готовой картинки."""
+    import hashlib
+
+    with Image.open(io.BytesIO(data)) as im:
+        w, h = im.size
+    return hashlib.sha1(data).hexdigest()[:12], w, h
 
 
 class TelegramShareError(RuntimeError):
@@ -252,7 +264,8 @@ def bot_link(token: str) -> str:
     return f"https://t.me/{_bot_username[token]}"
 
 
-def prepare_message(token: str, user_id: int, photo_url: str, text: str) -> str:
+def prepare_message(token: str, user_id: int, photo_url: str, text: str, width: int | None = None,
+                    height: int | None = None) -> str:
     """Сообщение для окна Telegram «выберите чат» (WebApp.shareMessage): фото экспресса, подпись, кнопка бота.
     Возвращает id подготовленного сообщения."""
     import json
@@ -261,6 +274,8 @@ def prepare_message(token: str, user_id: int, photo_url: str, text: str) -> str:
     result = {"type": "photo", "id": uuid.uuid4().hex[:32], "photo_url": photo_url, "thumbnail_url": photo_url,
               "caption": text[:1024],
               "reply_markup": {"inline_keyboard": [[{"text": "Открыть SPORTIQ", "url": bot_link(token)}]]}}
+    if width and height:  # размеры заранее — Telegram сразу показывает фото в нужной пропорции
+        result.update(photo_width=width, photo_height=height)
     res = _bot(token, "savePreparedInlineMessage", data={
         "user_id": str(user_id), "result": json.dumps(result, ensure_ascii=False),
         "allow_user_chats": "true", "allow_bot_chats": "true", "allow_group_chats": "true", "allow_channel_chats": "true"})

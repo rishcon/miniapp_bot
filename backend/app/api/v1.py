@@ -474,8 +474,10 @@ def express_share(express_id: str, user: UserDep, db: DbDep, settings: SettingsD
     payload = _share_payload(db, settings, express_id)
     text = sc.caption(payload, settings.timezone_default)
     secret = session_secret(settings)
-    links = {"photoUrl": sc.public_url(settings.webapp_url, express_id, secret, "jpg"),
-             "pngUrl": sc.public_url(settings.webapp_url, express_id, secret, "png"), "text": text}
+    jpeg = sc.render(payload, settings.timezone_default, "jpeg", settings.media_dir)
+    ver, width, height = sc.fingerprint(jpeg)
+    links = {"photoUrl": sc.public_url(settings.webapp_url, express_id, secret, "jpg", ver),
+             "pngUrl": sc.public_url(settings.webapp_url, express_id, secret, "png", ver), "text": text}
     if target == "link":  # только ссылки на картинку (сохранение файла через Telegram)
         return links
     if not settings.bot_token:
@@ -487,7 +489,7 @@ def express_share(express_id: str, user: UserDep, db: DbDep, settings: SettingsD
                             f"{payload['title']}.png")
             return {**links, "sent": True}
         return {**links, "preparedMessageId": sc.prepare_message(settings.bot_token, user.telegram_id,
-                                                                 links["photoUrl"], text)}
+                                                                 links["photoUrl"], text, width, height)}
     except sc.TelegramShareError as exc:
         raise api_error(502, "share_error", f"Не удалось подготовить пересылку: {exc}") from exc
 
