@@ -291,3 +291,24 @@ def test_rejected_answer_retried_once_with_remarks(version) -> None:
         row = explain_version(db, db.get(ExpressReportVersion, version), ai_settings(), client=fake)
     assert row.status == "ok" and len(fake.calls) == 2 and row.input_tokens == 2400
     assert "технические слова" in fake.calls[1]["input"] and "Предыдущий ответ отклонён" in fake.calls[1]["input"]
+
+
+def test_previous_explanation_shown_while_outcomes_same(version) -> None:
+    """Новая версия без своего объяснения (лимит ИИ) показывает прежнее — пока события и исходы те же."""
+    import copy
+
+    with SessionLocal() as db:
+        v1 = db.get(ExpressReportVersion, version)
+        assert explain_version(db, v1, ai_settings(), client=FakeOpenAI(good_output())).status == "ok"
+        same = ExpressReportVersion(report_id="exp-ai-1", version=2, generated_at=v1.generated_at, status="preliminary",
+                                    is_changed=False, total_odds=v1.total_odds, analysis_version="market-v1",
+                                    payload={**copy.deepcopy(PAYLOAD), "totalOdds": 3.2})
+        changed_payload = copy.deepcopy(PAYLOAD)
+        changed_payload["legs"][0]["outcomeText"] = "Ничья"
+        changed = ExpressReportVersion(report_id="exp-ai-1", version=3, generated_at=v1.generated_at, status="preliminary",
+                                       is_changed=True, total_odds=v1.total_odds, analysis_version="market-v1",
+                                       payload=changed_payload)
+        db.add_all([same, changed])
+        db.commit()
+        assert latest_ok(db, same.id)["legs"][0]["matchId"] == "ai-m1"
+        assert latest_ok(db, changed.id) is None

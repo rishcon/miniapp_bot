@@ -36,7 +36,7 @@ function openExternal(url: string, e: React.MouseEvent) {
 export function precheckSummaryLine(p: PickPrecheck): string {
   const against = p.findings.filter((f) => f.impact === 'against').length + p.flags.filter((f) => f.impact === 'against').length;
   const how = p.aiUsed ? `ИИ: открыто страниц ${p.sourcesOpened}` : 'без ИИ — только погода и отдых';
-  if (p.verdict === 'veto') return `Снято проверкой (${how})`;
+  if (p.verdict === 'veto') return `Найдены серьёзные доводы против (${how})`;
   return against > 0 ? `Проверено: факторов против — ${against}, не критично (${how})` : `Проверено: против ничего не найдено (${how})`;
 }
 

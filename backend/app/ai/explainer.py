@@ -493,10 +493,36 @@ def explain_pending(db: Session, settings: Settings, client: Any = None, days_ba
     return done
 
 
+def _outcomes(payload: dict[str, Any]) -> list[tuple[str, str]]:
+    return sorted((l.get("matchId") or "", l.get("outcomeText") or "") for l in payload.get("legs") or [])
+
+
+def _previous_ok(db: Session, version_id: int) -> AiExplanation | None:
+    version = db.get(ExpressReportVersion, version_id)
+    if version is None:
+        return None
+    want = _outcomes(version.payload or {})
+    older = db.scalars(select(ExpressReportVersion).where(ExpressReportVersion.report_id == version.report_id,
+                                                          ExpressReportVersion.version < version.version)
+                       .order_by(ExpressReportVersion.version.desc()).limit(10))
+    for v in older:
+        if _outcomes(v.payload or {}) != want:
+            return None  # исходы менялись — старое описание уже не про этот экспресс
+        row = db.scalar(select(AiExplanation).where(AiExplanation.report_version_id == v.id, AiExplanation.status == "ok",
+                                                    AiExplanation.output.is_not(None))
+                        .order_by(AiExplanation.id.desc()).limit(1))
+        if row is not None:
+            return row
+    return None
+
+
 def latest_ok(db: Session, version_id: int) -> dict[str, Any] | None:
-    """Объяснение для показа: только прошедшее проверку."""
+    """Объяснение для показа: только прошедшее проверку. Если у версии своего нет (лимит ИИ, сбой) — берётся
+    объяснение ближайшей прежней версии того же экспресса с теми же событиями и исходами."""
     row = db.scalar(select(AiExplanation).where(AiExplanation.report_version_id == version_id, AiExplanation.status == "ok")
                     .order_by(AiExplanation.id.desc()).limit(1))
+    if row is None:
+        row = _previous_ok(db, version_id)
     if row is None or row.output is None:
         return None
     return {

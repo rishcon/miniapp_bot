@@ -177,7 +177,7 @@ def decide(findings: list[dict[str, Any]], flags: list[dict[str, Any]], now: dat
 
     def text(f: dict[str, Any]) -> str:
         if "statement" in f:
-            role = f", {f['player_role']}" if f.get("player_role") else ""
+            role = f", {_role(f.get('player_role'))}" if _role(f.get("player_role")) else ""
             who = f" ({f['player']}{role})" if f.get("player") else ""
             return f"{TEAM_RU.get(f['team'], '')}: {KIND_RU.get(f['kind'], f['kind'])}{who} — {f['statement']}"
         return f["text"]
@@ -249,6 +249,11 @@ def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, o
     return row
 
 
+def _role(value: Any) -> str | None:
+    v = (value or "").strip() if isinstance(value, str) else ""
+    return v if v and v.lower() not in ("null", "none", "n/a", "нет", "неизвестно") else None
+
+
 def leg_precheck(row: PickCheck) -> dict[str, Any]:
     """Блок проверки для события экспресса и карточки матча (то, что видит пользователь)."""
     summary = next((x.removeprefix("Итог ИИ: ") for x in row.problems if x.startswith("Итог ИИ: ")), None)
@@ -260,7 +265,7 @@ def leg_precheck(row: PickCheck) -> dict[str, Any]:
         "summary": summary,
         "reasons": row.reasons,
         "notes": notes,
-        "findings": [{"team": f["team"], "kind": f["kind"], "player": f.get("player"), "playerRole": f.get("player_role"),
+        "findings": [{"team": f["team"], "kind": f["kind"], "player": f.get("player"), "playerRole": _role(f.get("player_role")),
                       "status": f.get("status"),
                       "statement": f["statement"],
                       "impact": f["impact"], "impactReason": f.get("impact_reason"), "severity": f["severity"],
