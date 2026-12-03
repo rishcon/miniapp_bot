@@ -209,6 +209,7 @@ def validate(output: ExpressExplanation, facts: dict[str, Any]) -> list[str]:
 
     texts = [("summary", output.summary, output.summary_fact_ids)]
     for leg in output.legs:
+        leg.risks = [r for r in leg.risks if r.strip()]  # пустые строки в списке рисков — не ошибка смысла, отбрасываются
         texts.append((f"leg {leg.match_id}", leg.explanation, leg.fact_ids))
         texts += [(f"risk {leg.match_id}", r, leg.fact_ids) for r in leg.risks]
         if not leg.risks:

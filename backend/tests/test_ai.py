@@ -124,6 +124,13 @@ def test_validate_accepts_good_and_rejects_bad() -> None:
     promise.summary = "Этот экспресс гарантированно зайдёт."
     assert any("обещание" in p for p in validate(promise, facts))
 
+    blanks = good_output()  # пустые строки в рисках отбрасываются, остальной ответ принимается
+    blanks.legs[0].risks = ["", *blanks.legs[0].risks, "  "]
+    assert validate(blanks, facts) == [] and "" not in blanks.legs[0].risks
+    only_blank = good_output()
+    only_blank.legs[0].risks = ["", " "]
+    assert any("нет рисков" in p for p in validate(only_blank, facts))
+
 
 def test_explain_ok_is_cached_and_exposed_in_api(version, auth_headers) -> None:
     fake = FakeOpenAI(good_output())
