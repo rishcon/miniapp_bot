@@ -287,7 +287,18 @@ def explain_version(db: Session, version: ExpressReportVersion, settings: Settin
         return None
     facts = build_facts(version.payload, settings.timezone_default, match_cards(db, version.payload))
     digest = input_hash(facts, settings.openai_model)
-    cached = db.scalar(select(AiExplanation).where(AiExplanation.input_hash == digest, AiExplanation.status.in_(("ok", "rejected", "refused"))))
+    cached = db.scalar(select(AiExplanation).where(AiExplanation.input_hash == digest, AiExplanation.status.in_(("ok", "rejected", "refused")))
+                       .order_by(AiExplanation.id.desc()))
+    if cached is not None and cached.status == "rejected" and cached.output:
+        # отклонённый ответ проверяется заново по текущим правилам (правила могли смягчиться) — без нового запроса
+        try:
+            parsed = ExpressExplanation.model_validate(cached.output)
+            if not validate(parsed, facts):
+                cached.status, cached.output = "ok", parsed.model_dump()
+                cached.problems = list(cached.problems or []) + ["revalidated"]
+                db.commit()
+        except Exception:  # noqa: BLE001 — старый формат ответа: оставляем как было
+            pass
     if cached is not None:
         if cached.report_version_id != version.id:  # те же факты в новой версии — переиспользуем без токенов
             reuse = AiExplanation(

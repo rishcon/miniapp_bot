@@ -197,3 +197,21 @@ def test_fact_ids_removed_from_user_text() -> None:
     assert clean_text("Статус события предварительный (L1.status).") == "Статус события предварительный."
     assert clean_text("Риск (E.limit1, L2.market) остаётся.") == "Риск остаётся."
     assert clean_text("Коэффициент 1.75 у 1xBet.") == "Коэффициент 1.75 у 1xBet."
+
+
+def test_rejected_answer_revalidated_under_current_rules(version, monkeypatch) -> None:  # noqa: ANN001
+    """Ответ, отклонённый по устаревшему правилу (пустые строки в рисках), принимается при повторной проверке —
+    без нового запроса к ИИ."""
+    from app.ai import explainer
+
+    blanks = good_output()
+    blanks.legs[0].risks = ["", *blanks.legs[0].risks]
+    with SessionLocal() as db:
+        v = db.get(ExpressReportVersion, version)
+        monkeypatch.setattr(explainer, "validate", lambda out, facts: ["risk: пустой текст"])  # старое строгое правило
+        row = explain_version(db, v, ai_settings(), client=FakeOpenAI(blanks))
+        assert row.status == "rejected"
+        monkeypatch.undo()
+        fake = FakeOpenAI(good_output())
+        row = explain_version(db, v, ai_settings(), client=fake)
+        assert row.status == "ok" and fake.calls == [] and latest_ok(db, version) is not None
