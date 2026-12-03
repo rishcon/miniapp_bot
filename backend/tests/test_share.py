@@ -45,7 +45,7 @@ def test_share_prepares_telegram_message_and_sends_to_bot_chat(client: TestClien
     assert body["preparedMessageId"] == "prep-1" and body["photoUrl"].endswith(".jpg") and "/api/v1/share/exp-1/" in body["photoUrl"]
     prep = next(kw for m, kw in calls if m == "savePreparedInlineMessage")["data"]
     assert prep["user_id"] == "111" and '"type": "photo"' in prep["result"] and "https://t.me/test_bot" in prep["result"]
-    assert "не гарантия результата" in body["text"]
+    assert "Футбол · Англия · Английская Премьер-лига" in body["text"] and "SPORTIQ" not in body["text"]
 
     res = client.post("/api/v1/expresses/exp-1/share?target=bot", headers=auth_headers)
     assert res.status_code == 200 and res.json()["sent"] is True
