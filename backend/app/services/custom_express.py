@@ -131,6 +131,10 @@ def build_custom(db: Session, settings: Settings, p: CustomParams, owner_telegra
             leg["calculatedProbabilityPct"] = mc["modelPct"]
     from app.services import rationale
 
+    from app.services import travel
+
+    # домашние города команд для перелётов: один запрос ИИ на экспресс, только недостающие (своя сессия БД)
+    travel.ensure_places_isolated(settings, travel.needed_teams(db, legs))
     rationale.attach(db, legs)
     n = max([int(r.id.rsplit("-", 1)[-1]) for r in existing if r.id.rsplit("-", 1)[-1].isdigit()] + [0]) + 1
     report_id = f"{PREFIX}{p.date}-{n}"

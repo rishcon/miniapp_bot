@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { RationalePoint } from '../../types/analytics';
 
 /**
@@ -27,5 +28,24 @@ export function WhyList({ points }: { points?: RationalePoint[] | null }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Факты под описанием прогноза — свёрнуты, по нажатию «На чём основано». */
+export function WhyDetails({ points, defaultOpen = false }: { points?: RationalePoint[] | null; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  if (!points || points.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="text-[14px] font-medium text-[#007AFF] dark:text-[#0A84FF] pressable"
+      >
+        {open ? 'Скрыть факты' : `На чём основано · ${points.length}`}
+      </button>
+      {open && <WhyList points={points} />}
+    </div>
   );
 }

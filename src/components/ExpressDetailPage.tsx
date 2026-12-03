@@ -13,7 +13,7 @@ import { DEMO_DATA_BADGE } from '../data/mockData';
 import { PrecheckDetails, precheckSummaryLine } from './PrecheckBlock';
 import { BookTotals } from './ui/BookTotals';
 import { ShareSheet } from './ShareSheet';
-import { WhyList } from './ui/WhyList';
+import { WhyDetails } from './ui/WhyList';
 import { CARD, CARD_DIVIDE, expressResultStatus, expressStarted, LegRow } from './ui/ExpressCard';
 import { triggerHaptic } from '../services/telegram';
 import { ExpressPrediction, UserSettings } from '../types/analytics';
@@ -205,7 +205,7 @@ export function ExpressDetailPage({
         {/* Почему эти события: доводы с числами по каждому событию + краткий текст ИИ по тем же фактам */}
         {express.legs.some((l) => (l.rationale ?? []).length > 0 || express.aiExplanation) && (
           <section aria-label="Почему эти события" className="space-y-3">
-            <h2 className="px-1 text-[20px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">Почему эти события</h2>
+            <h2 className="px-1 text-[20px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">Прогноз</h2>
             {express.aiExplanation?.summary && (
               <p className="px-1 text-[15px] leading-relaxed text-[#3C3C43] dark:text-[#EBEBF5]/80">{express.aiExplanation.summary}</p>
             )}
@@ -222,16 +222,16 @@ export function ExpressDetailPage({
                       </span>
                     </p>
                     {ai?.explanation && (
-                      <p className="text-[15px] leading-relaxed text-[#111111] dark:text-[#F5F5F7]">{ai.explanation}</p>
+                      <p className="text-[16px] leading-relaxed text-[#111111] dark:text-[#F5F5F7]">{ai.explanation}</p>
                     )}
-                    <WhyList points={leg.rationale} />
+                    <WhyDetails points={leg.rationale} defaultOpen={!ai?.explanation} />
                   </div>
                 );
               })}
             </div>
             {express.aiExplanation && (
               <p className="px-1 text-[12px] text-[#8E8E93]">
-                Текст составлен ИИ только по перечисленным фактам. Исходы выбирает рынок букмекеров, а не ИИ.
+                Описание составлено ИИ только по фактам из «На чём основано». Исходы выбирает рынок букмекеров, а не ИИ.
               </p>
             )}
           </section>

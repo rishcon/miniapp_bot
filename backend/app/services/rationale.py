@@ -60,8 +60,55 @@ def _same(a: str | None, b: str | None) -> bool:
     return a == b or a.startswith(b) or b.startswith(a)
 
 
-def build(card: dict[str, Any], leg: dict[str, Any]) -> list[dict[str, str]]:
-    """Пункты обоснования события. card — карточка матча (payload), leg — событие экспресса."""
+def _zone(note: str | None) -> str | None:
+    if not note:
+        return None
+    return note.split(" - ")[-1].strip() if " - " in note else note.strip()
+
+
+def motivation(card: dict[str, Any], names: dict[str, str]) -> list[str]:
+    """Турнирная ситуация по таблице: место, очки, отрыв до соседней зоны (еврокубки, плей-офф, вылет)."""
+    rows = [r for r in card.get("standings") or [] if r.get("position") and r.get("points") is not None]
+    if not rows:
+        return []
+    groups: dict[Any, list[dict[str, Any]]] = {}
+    for r in rows:
+        groups.setdefault(r.get("group"), []).append(r)
+    out = []
+    for side, name in names.items():
+        for grp in groups.values():
+            grp = sorted(grp, key=lambda r: r["position"])
+            idx = next((i for i, r in enumerate(grp) if _same(r.get("participant"), name)), None)
+            if idx is None:
+                continue
+            me = grp[idx]
+            text = f"{name} — {_place(me['position'])} место, {me['points']} " \
+                   f"{_plural(int(me['points']), 'очко', 'очка', 'очков')} после {me.get('played') or '?'} матчей"
+            my_zone = _zone(me.get("note"))
+            parts = []
+            if my_zone:
+                parts.append(f"сейчас в зоне «{my_zone}»")
+            up = next((r for r in reversed(grp[:idx]) if _zone(r.get("note")) and _zone(r.get("note")) != my_zone), None)
+            if up is not None:
+                gap = int(up["points"]) - int(me["points"])
+                parts.append(f"до зоны «{_zone(up['note'])}» {gap} {_plural(gap, 'очко', 'очка', 'очков')}")
+            down = next((r for r in grp[idx + 1:] if _zone(r.get("note")) and _zone(r.get("note")) != my_zone), None)
+            if down is not None:
+                gap = int(me["points"]) - int(down["points"])
+                parts.append(f"запас над зоной «{_zone(down['note'])}» {gap} {_plural(gap, 'очко', 'очка', 'очков')}")
+            if idx == 0:
+                parts.append("лидер")
+            elif idx > 0:
+                gap = int(grp[0]["points"]) - int(me["points"])
+                parts.append(f"от лидера {gap} {_plural(gap, 'очко', 'очка', 'очков')}")
+            out.append(text + (": " + ", ".join(parts) if parts else "") + ".")
+            break
+    return out
+
+
+def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, Any]] | None = None) -> list[dict[str, str]]:
+    """Пункты обоснования события. card — карточка матча (payload), leg — событие экспресса,
+    sched — отдых и перелёты сторон (`travel.schedule`)."""
     points: list[dict[str, str]] = []
     a, b = leg.get("participantA") or card.get("participantA"), leg.get("participantB") or card.get("participantB")
     market, side = _side(leg)
@@ -159,6 +206,53 @@ def build(card: dict[str, Any], leg: dict[str, Any]) -> list[dict[str, str]]:
             stance = NEUTRAL if market == "total" else (FOR if wins * 2 > n else AGAINST if wins * 2 < n else NEUTRAL)
             points.append(_point(f"Очные встречи: {ours} выиграл {wins} из {n} последних.", stance, "h2h"))
 
+    # Турнирная ситуация (мотивация)
+    for text in motivation(card, {"home": a, "away": b}):
+        points.append(_point(f"Турнир: {text}", NEUTRAL, "motivation"))
+
+    # Потери: кто не сыграет
+    inj = card.get("injuries") or {}
+    lost = {"home": inj.get("sideA") or [], "away": inj.get("sideB") or []} if inj else {}
+    if inj:
+        for s_, team in (("home", a), ("away", b)):
+            players = lost[s_]
+            if not players:
+                continue
+            names_txt = ", ".join(p_["name"] + (f" ({p_['reason'].lower()})" if p_.get("reason") else "") for p_ in players[:4])
+            more = f" и ещё {len(players) - 4}" if len(players) > 4 else ""
+            stance = NEUTRAL
+            if side and market in ("win", "handicap"):
+                other = "away" if s_ == "home" else "home"
+                diff = len(players) - len(lost[other])
+                if abs(diff) >= 2:
+                    stance = AGAINST if (s_ == side) == (diff > 0) else FOR
+            points.append(_point(f"Потери: у {team} не сыграют {len(players)} — {names_txt}{more}.", stance, "absences"))
+
+    # График: отдых и перелёты
+    if sched:
+        rest = {}
+        for s_ in ("home", "away"):
+            info = sched.get(s_)
+            if not info:
+                continue
+            rest[s_] = info["restDays"]
+            where = "на выезде" + (f" (с {info['lastOpponent']})" if info.get("lastOpponent") else "") if info["lastAway"] else "дома"
+            text = f"График: {info['team']} — {info['restDays']} {_plural(info['restDays'], 'день', 'дня', 'дней')} отдыха, прошлый матч {where}"
+            if info.get("km") is not None and info["km"] >= 50:
+                text += f"; перелёт {info['fromCity']} → {info['toCity']} около {info['km']:,} км".replace(",", " ")
+            if info["games7d"] >= 2:
+                text += f"; {info['games7d']} {_plural(info['games7d'], 'матч', 'матча', 'матчей')} за последние 7 дней"
+            stance = NEUTRAL
+            tired = info["restDays"] <= 2 and (info.get("km") or 0) >= 1500
+            if side and market in ("win", "handicap") and tired:
+                stance = AGAINST if s_ == side else FOR
+            points.append(_point(text + ".", stance, "schedule"))
+        if len(rest) == 2 and side and market in ("win", "handicap") and abs(rest["home"] - rest["away"]) >= 2:
+            fresher = "home" if rest["home"] > rest["away"] else "away"
+            points.append(_point(f"У {names[fresher]} на {abs(rest['home'] - rest['away'])} "
+                                 f"{_plural(abs(rest['home'] - rest['away']), 'день', 'дня', 'дней')} больше отдыха.",
+                                 FOR if fresher == side else AGAINST, "rest_gap"))
+
     # 6. Движение коэффициента
     hist = card.get("oddsHistory") or {}
     op, cur = hist.get("openingOdds"), hist.get("currentOdds")
@@ -171,9 +265,9 @@ def build(card: dict[str, Any], leg: dict[str, Any]) -> list[dict[str, str]]:
             points.append(_point(f"Коэффициент вырос с {op:.2f} до {cur:.2f} — рынок верит в исход меньше, чем вначале.",
                                  AGAINST, "movement"))
 
-    # 7. Отдых и нагрузка
+    # 7. Отдых и нагрузка (сводка поставщика, если есть и своих данных о графике нет)
     fat = card.get("fatigueAndTravel") or {}
-    if fat.get("summary"):
+    if fat.get("summary") and not sched:
         points.append(_point(f"Отдых: {fat['summary'].rstrip('.')}.", NEUTRAL, "rest"))
 
     # 8. Новости из проверки ИИ (только со ссылкой на открытую страницу)
@@ -187,10 +281,21 @@ def build(card: dict[str, Any], leg: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def attach(db: Any, legs: list[dict[str, Any]]) -> None:
-    """Обоснование каждого события по актуальной карточке матча (на месте)."""
+    """Обоснование каждого события по актуальной карточке матча (на месте), с отдыхом и перелётами."""
+    from datetime import timezone
+
     from app.models import Match
+    from app.services import travel
 
     for leg in legs:
         m = db.get(Match, leg.get("matchId")) if leg.get("matchId") else None
-        if m is not None:
-            leg["rationale"] = build(m.payload or {}, leg)
+        if m is None:
+            continue
+        sched = None
+        try:
+            start = m.start_time if m.start_time.tzinfo else m.start_time.replace(tzinfo=timezone.utc)
+            if getattr(m, "sport", None) != "tennis":
+                sched = travel.schedule(db, m.payload or {}, m.sport, start)
+        except Exception:  # noqa: BLE001 — график не должен ломать обоснование
+            sched = None
+        leg["rationale"] = build(m.payload or {}, leg, sched)

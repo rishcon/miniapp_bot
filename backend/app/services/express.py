@@ -577,6 +577,10 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
                 leg["calculatedProbabilityPct"] = mc["modelPct"]
         from app.services import rationale
 
+        from app.services import travel
+
+        # домашние города команд для перелётов: один запрос ИИ на экспресс, только недостающие (своя сессия БД)
+        travel.ensure_places_isolated(settings, travel.needed_teams(db, legs))
         rationale.attach(db, legs)  # «почему этот исход» — после проверки новостей, чтобы учесть её факты
         report_id = f"exp-{local_date}-{index}"
         report = ExpressReport(id=report_id, date=local_date, title=f"Экспресс №{index}", is_demo=False)

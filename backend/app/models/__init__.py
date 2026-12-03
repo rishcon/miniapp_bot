@@ -345,6 +345,26 @@ class HeadToHeadCache(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class TeamPlace(Base):
+    """Домашний город команды (для расчёта перелётов): найден ИИ с поиском в интернете один раз и проверен
+    геокодингом (город должен находиться на карте). status: ok | not_found."""
+
+    __tablename__ = "team_places"
+    __table_args__ = (UniqueConstraint("sport", "name_key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sport: Mapped[str] = mapped_column(String(20))
+    name_key: Mapped[str] = mapped_column(String(200), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    city: Mapped[str | None] = mapped_column(String(200))
+    country_code: Mapped[str | None] = mapped_column(String(10))
+    latitude: Mapped[float | None] = mapped_column(Numeric(9, 5))
+    longitude: Mapped[float | None] = mapped_column(Numeric(9, 5))
+    status: Mapped[str] = mapped_column(String(16), default="ok")
+    source: Mapped[str] = mapped_column(String(40), default="openai")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class GeoCache(Base):
     """Координаты города проведения матча (геокодинг Open-Meteo), чтобы не запрашивать повторно."""
 
