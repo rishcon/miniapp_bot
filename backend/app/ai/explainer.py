@@ -293,7 +293,7 @@ def calls_today(db: Session) -> int:
 def make_client(settings: Settings):  # noqa: ANN201
     import openai
 
-    return openai.OpenAI(api_key=settings.openai_api_key, timeout=90.0, max_retries=2)
+    return openai.OpenAI(api_key=settings.openai_api_key, timeout=180.0, max_retries=2)
 
 
 def _refusal_text(response: Any) -> str | None:

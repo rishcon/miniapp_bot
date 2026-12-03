@@ -33,12 +33,12 @@ def test_recheck_message_shows_odds_change_lineup_and_news() -> None:
     new = {"totalOdds": 2.12, "bookmaker": "Winline.ru", "status": "preliminary",
            "legs": [{**LEG, "odds": 1.52, "status": "confirmed", "recheckedAt": "x"},
                     {**hockey, "status": "preliminary", "recheckedAt": "x"}]}
-    text = messages.rechecked(REPORT, old, new, "Asia/Almaty", {"m2": "Перед матчем стало известно (против исхода): вратарь травмирован."},
+    text = messages.rechecked(REPORT, old, new, "Asia/Almaty", {"m2": ["Против: вратарь травмирован.", "За: у хозяев нет капитана."]},
                               ["Экспресс переведён в Winline: общий кэф выше."])
     assert text.splitlines()[0] == "🔄 <b>Экспресс №1 — проверка перед матчами</b>"
     assert "Общий кэф <b>2.17 → 2.12</b> — Winline" in text
     assert "кэф <b>1.55 → 1.52</b>" in text and "✅ Официальный состав вышел." in text
-    assert "⏳ Официальный состав ещё не объявлен." in text and "⚠️ Перед матчем стало известно" in text
+    assert "⏳ Официальный состав ещё не объявлен." in text and "⚠️ Против: вратарь травмирован." in text and "➕ За: у хозяев нет капитана." in text
     assert "ℹ️ Экспресс переведён в Winline" in text
 
 
@@ -47,3 +47,13 @@ def test_results_messages() -> None:
     text = messages.express_result(REPORT, {"totalOdds": 3.07, "bookmaker": "1xBet.kz"}, "lost",
                                    [(LEG, "won", "3:1"), ({**LEG, "participantA": "А"}, "lost", "0:2")])
     assert text.splitlines()[0] == "❌ <b>Экспресс №1 не прошёл</b>" and "❌ А — Кузбасс <b>0:2</b>" in text
+
+
+def test_news_lines_keep_only_people_news_without_sites() -> None:
+    from app.services.lifecycle import news_lines
+
+    f = {"stale": False, "impact": "for", "kind": "lineup", "player": None,
+         "statement": "Официальный матч-центр опубликовал составы команд (протокол на vl-01.volley.ru)."}
+    g = {"stale": False, "impact": "against", "kind": "injury", "player": "Бардаков", "statement": "Бардаков травмирован и не сыграет."}
+    old = {**g, "player": "Старый", "statement": "Давно известно."}
+    assert news_lines([f, g, old], {"Давно известно."}) == ["Против: Бардаков травмирован и не сыграет."]

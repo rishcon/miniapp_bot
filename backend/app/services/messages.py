@@ -80,7 +80,7 @@ def built(report: Any, payload: dict[str, Any], tz: str, recheck_at: str | None)
     return "\n".join(lines)
 
 
-def rechecked(report: Any, old: dict[str, Any], new: dict[str, Any], tz: str, news: dict[str, str],
+def rechecked(report: Any, old: dict[str, Any], new: dict[str, Any], tz: str, news: dict[str, list[str]],
               extra: list[str]) -> str:
     """Итог проверки перед матчами: по каждому событию — кэф (было → стало), состав, свежие новости."""
     old_legs = {l["matchId"]: l for l in old.get("legs") or []}
@@ -97,8 +97,9 @@ def rechecked(report: Any, old: dict[str, Any], new: dict[str, Any], tz: str, ne
             lines.append("✅ Официальный состав вышел.")
         elif leg.get("sport") in LINEUP_SPORTS and leg.get("recheckedAt"):
             lines.append("⏳ Официальный состав ещё не объявлен.")
-        if news.get(leg["matchId"]):
-            lines.append(f"⚠️ {e(news[leg['matchId']])}")
+        for item in news.get(leg["matchId"]) or []:
+            mark = "➕" if item.startswith("За:") else "⚠️"
+            lines.append(f"{mark} {e(item)}")
         lines.append("")
     for x in extra:
         lines.append(f"ℹ️ {e(x)}")
