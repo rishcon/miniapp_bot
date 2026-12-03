@@ -25,7 +25,15 @@ export function ShareSheet({
 }) {
   const [busy, setBusy] = useState<Option | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [fallback, setFallback] = useState<{ url: string; text: string } | null>(null);
   const tg = getTelegramWebApp();
+
+  /** Обычная ссылка «Поделиться» Telegram — открывает выбор чата в любом клиенте. */
+  const shareByLink = (url: string, text: string) => {
+    const link = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+    if (tg?.openTelegramLink) tg.openTelegramLink(link);
+    else window.open(link, '_blank');
+  };
 
   const run = async (opt: Option, action: () => Promise<string | null>) => {
     if (busy) return;
@@ -43,8 +51,19 @@ export function ShareSheet({
 
   const toTelegram = async (): Promise<string | null> => {
     const info = await sportiqApi.shareExpress(expressId, 'telegram');
-    if (info.preparedMessageId && tg?.shareMessage && (tg.isVersionAtLeast?.('8.0') ?? false)) {
-      tg.shareMessage(info.preparedMessageId, (sent) => {
+    setFallback({ url: info.photoUrl, text: info.text });
+    // Окно «выберите чат» (shareMessage) есть в официальных клиентах с Bot API 8.0; в Unigram и старых версиях —
+    // обычная ссылка «Поделиться».
+    const native = info.preparedMessageId && tg?.shareMessage && (tg.isVersionAtLeast?.('8.0') ?? false)
+      && tg.platform !== 'unigram' && tg.platform !== 'unknown';
+    if (native && tg?.shareMessage) {
+      const onFailed = () => {
+        tg.offEvent?.('shareMessageFailed', onFailed);
+        shareByLink(info.photoUrl, info.text);
+      };
+      tg.onEvent?.('shareMessageFailed', onFailed);
+      tg.shareMessage(info.preparedMessageId!, (sent) => {
+        tg.offEvent?.('shareMessageFailed', onFailed);
         if (sent) {
           triggerHaptic('success');
           onClose();
@@ -52,9 +71,7 @@ export function ShareSheet({
       });
       return null;
     }
-    const link = `https://t.me/share/url?url=${encodeURIComponent(info.photoUrl)}&text=${encodeURIComponent(info.text)}`;
-    if (tg?.openTelegramLink) tg.openTelegramLink(link);
-    else window.open(link, '_blank');
+    shareByLink(info.photoUrl, info.text);
     return null;
   };
 
@@ -109,6 +126,15 @@ export function ShareSheet({
           </button>
         ))}
       </div>
+      {fallback && (
+        <button
+          type="button"
+          onClick={() => shareByLink(fallback.url, fallback.text)}
+          className="w-full px-1 text-left text-[15px] text-[#007AFF] dark:text-[#0A84FF] pressable"
+        >
+          Окно не открылось? Отправить ссылкой
+        </button>
+      )}
       {note && (
         <p role="status" className="px-1 text-[15px] leading-snug text-[#111111] dark:text-[#F5F5F7]">
           {note}
