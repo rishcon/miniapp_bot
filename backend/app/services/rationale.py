@@ -271,11 +271,20 @@ def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, 
         points.append(_point(f"Отдых: {fat['summary'].rstrip('.')}.", NEUTRAL, "rest"))
 
     # 8. Новости из проверки ИИ (только со ссылкой на открытую страницу)
-    for f in ((leg.get("precheck") or {}).get("findings") or [])[:3]:
-        if f.get("impact") not in ("for", "against") or f.get("stale"):
-            continue
-        points.append({"kind": "news", "text": f"Новости: {f['statement']}",
+    findings = [f for f in ((leg.get("precheck") or {}).get("findings") or []) if not f.get("stale")]
+    news = [f for f in findings if f.get("kind") != "context" and f.get("impact") in ("for", "against")]
+    for f in news[:3]:
+        text = f["statement"].rstrip(".")
+        role = (f.get("playerRole") or "").strip().rstrip(".")
+        if role and f.get("player") and role.lower() not in text.lower():
+            text += f" ({f['player']} — {role})"
+        points.append({"kind": "news", "text": f"Новости: {text}.",
                        "stance": FOR if f["impact"] == "for" else AGAINST, "url": f.get("url") or ""})
+    # 9. Контекст встречи (дерби, новый тренер, давление, что нужно команде) — из той же проверки ИИ
+    for f in [f for f in findings if f.get("kind") == "context"][:2]:
+        stance = {"for": FOR, "against": AGAINST}.get(f.get("impact"), NEUTRAL)
+        points.append({"kind": "context", "text": f"Контекст: {f['statement'].rstrip('.')}.", "stance": stance,
+                       "url": f.get("url") or ""})
     return points
 
 

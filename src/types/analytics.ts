@@ -373,6 +373,8 @@ export interface MatchPredictionSummary {
   precheck?: PickPrecheck | null;
   /** Почему выбран этот исход. */
   rationale?: RationalePoint[];
+  /** Описание прогноза ИИ (то же, что на экране экспресса) — пока исход не сменился. */
+  story?: { text: string; risks?: string[]; outcomeText?: string; generatedAt?: string } | null;
 }
 
 /** Собственная модель model-v1 (режим наблюдения: на выбор исхода не влияет). */

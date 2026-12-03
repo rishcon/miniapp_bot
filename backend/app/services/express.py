@@ -490,6 +490,8 @@ def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], repo
         "precheck": leg.get("precheck"), "modelCheck": leg.get("modelCheck"),
         "bookmaker": (leg.get("oddsQuote") or {}).get("bookmaker"),
         "rationale": leg.get("rationale") or [],
+        # описание ИИ остаётся, пока исход тот же (новое объяснение перезапишет его)
+        "story": prev.get("story") if (prev.get("story") or {}).get("outcomeText") == leg["outcomeText"] else None,
     }
     payload["predictionStatus"] = leg["status"]
     payload["analyticsAvailable"] = True

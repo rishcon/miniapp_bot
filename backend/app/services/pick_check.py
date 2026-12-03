@@ -30,7 +30,7 @@ REST_SHORT_DAYS = 3.0
 REST_FRESH_DAYS = 4.0
 TEAM_RU = {"home": "хозяева", "away": "гости", "both": "обе команды"}
 KIND_RU = {"injury": "травма", "suspension": "дисквалификация", "lineup": "состав", "rotation": "ротация",
-           "coach": "тренер", "conflict": "конфликт", "travel": "дорога", "other": "другое"}
+           "coach": "тренер", "conflict": "конфликт", "travel": "дорога", "context": "контекст", "other": "другое"}
 
 
 def _utc(dt: datetime) -> datetime:
@@ -146,7 +146,16 @@ def weight(f: dict[str, Any], now: datetime) -> str | None:
 
 
 def is_stale(f: dict[str, Any], now: datetime) -> bool:
-    return f["impact"] in ("against", "for") and f["certainty"] != "speculation" and f["severity"] != "low"         and (f.get("first_reported") or f.get("published")) is not None and weight(f, now) is None
+    """Давно известно (по первому сообщению) — показывается как старое. Контекст и «другое» на решение не влияют,
+    но устаревшими из-за вида не считаются."""
+    published = f.get("first_reported") or f.get("published")
+    if f["impact"] not in ("against", "for") or f["certainty"] == "speculation" or f["severity"] == "low" or not published:
+        return False
+    try:
+        day = datetime.fromisoformat(published[:10]).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return False
+    return now - day > timedelta(hours=FRESH_HOURS + 24)
 
 
 def decide(findings: list[dict[str, Any]], flags: list[dict[str, Any]], now: datetime | None = None) -> tuple[str, list[str]]:
@@ -168,7 +177,8 @@ def decide(findings: list[dict[str, Any]], flags: list[dict[str, Any]], now: dat
 
     def text(f: dict[str, Any]) -> str:
         if "statement" in f:
-            who = f" ({f['player']})" if f.get("player") else ""
+            role = f", {f['player_role']}" if f.get("player_role") else ""
+            who = f" ({f['player']}{role})" if f.get("player") else ""
             return f"{TEAM_RU.get(f['team'], '')}: {KIND_RU.get(f['kind'], f['kind'])}{who} — {f['statement']}"
         return f["text"]
 
@@ -250,7 +260,8 @@ def leg_precheck(row: PickCheck) -> dict[str, Any]:
         "summary": summary,
         "reasons": row.reasons,
         "notes": notes,
-        "findings": [{"team": f["team"], "kind": f["kind"], "player": f.get("player"), "status": f.get("status"),
+        "findings": [{"team": f["team"], "kind": f["kind"], "player": f.get("player"), "playerRole": f.get("player_role"),
+                      "status": f.get("status"),
                       "statement": f["statement"],
                       "impact": f["impact"], "impactReason": f.get("impact_reason"), "severity": f["severity"],
                       "certainty": f["certainty"], "url": f["source_url"], "sourceName": f["source_name"],

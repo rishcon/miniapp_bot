@@ -232,3 +232,38 @@ def test_source_names_removed_from_user_text() -> None:
     assert clean_text("У Каролины не сыграют Элерс (по данным Flashscore) и Станковен.") == "У Каролины не сыграют Элерс и Станковен."
     assert clean_text("Коэффициент Winline.ru 1.55, у 1xBet.kz 1.45.") == "Коэффициент Winline 1.55, у 1xBet 1.45."
     assert clean_text("Травм нет по данным поставщика травм.") == "Травм нет."
+
+
+def test_story_copied_to_match_card_and_kept_while_outcome_same(version) -> None:
+    """Описание прогноза ИИ видно и в карточке матча; при смене исхода — пропадает."""
+    from app.models import Match
+    from app.services.express import update_match_prediction
+
+    with SessionLocal() as db:
+        db.execute(delete(Match).where(Match.id.in_(["ai-m1", "ai-m2"])))
+        for i in (1, 2):
+            db.add(Match(id=f"ai-m{i}", sport="football", competition_id="fb-eng-premier-league", date=DAY,
+                         start_time=datetime(2026, 12, 9, 15, tzinfo=timezone.utc), status="scheduled", is_demo=False,
+                         payload={"participantA": f"Home{i}", "participantB": f"Away{i}",
+                                  "prediction": {"outcomeText": f"Победа Home{i}" if i == 1 else "Победа Away2"}}))
+        db.commit()
+        v = db.get(ExpressReportVersion, version)
+        assert explain_version(db, v, ai_settings(), client=FakeOpenAI(good_output())).status == "ok"
+        m1, m2 = db.get(Match, "ai-m1"), db.get(Match, "ai-m2")
+        story = m1.payload["prediction"]["story"]
+        assert story["text"].startswith("Рынок оценивает") and story["outcomeText"] == "Победа Home1"
+        assert "story" not in m2.payload["prediction"]  # карточка показывает другой исход — не трогаем
+        now = datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc)
+        update_match_prediction(db, m1, {**leg(1), "outcomeType": "win"}, "recheck", now)
+        assert m1.payload["prediction"]["story"]["text"] == story["text"]  # тот же исход — описание остаётся
+        update_match_prediction(db, m1, {**leg(1), "outcomeType": "win", "outcomeText": "Ничья"}, "recheck", now)
+        assert m1.payload["prediction"]["story"] is None
+        db.execute(delete(Match).where(Match.id.in_(["ai-m1", "ai-m2"])))
+        db.commit()
+
+
+def test_prompt_has_sample_and_no_dates_rule() -> None:
+    from app.ai.explainer import INSTRUCTIONS, PROMPT_VERSION
+
+    assert PROMPT_VERSION == "express-v10"
+    assert "остро нуждается в очках" in INSTRUCTIONS and "Не перечисляй даты" in INSTRUCTIONS

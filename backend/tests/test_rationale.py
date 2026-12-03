@@ -78,3 +78,30 @@ def test_rationale_points_become_ai_facts() -> None:
     facts = build_facts({"totalOdds": 3.1, "status": "preliminary", "legs": [lg], "limitations": []})["facts"]
     why = [f["text"] for f in facts if ".why" in f["id"]]
     assert why[1].startswith("[за] Форма: Арсенал — 4 победы")
+
+
+def test_news_with_player_role_and_match_context() -> None:
+    news = {"findings": [
+        {"kind": "injury", "impact": "for", "player": "Петров", "playerRole": "основной вратарь",
+         "statement": "Петров не сыграет из-за травмы.", "url": "https://x/1"},
+        {"kind": "context", "impact": "neutral", "statement": "Это городское дерби.", "url": "https://x/2"},
+        {"kind": "context", "impact": "for", "statement": "Гости сменили тренера, команда в кризисе.", "url": "https://x/3"},
+    ]}
+    p = rationale.build({}, leg("win", "home", precheck=news))
+    texts = {x["kind"]: [y["text"] for y in p if y["kind"] == x["kind"]] for x in p}
+    assert texts["news"] == ["Новости: Петров не сыграет из-за травмы (Петров — основной вратарь)."]
+    assert texts["context"] == ["Контекст: Это городское дерби.", "Контекст: Гости сменили тренера, команда в кризисе."]
+    assert [x["stance"] for x in p if x["kind"] == "context"] == ["neutral", "for"]
+
+
+def test_context_findings_never_veto_and_are_not_stale_by_kind() -> None:
+    from datetime import datetime, timezone
+
+    from app.services.pick_check import decide, is_stale
+
+    now = datetime(2026, 12, 3, 12, tzinfo=timezone.utc)
+    ctx = {"team": "home", "kind": "context", "impact": "against", "severity": "high", "certainty": "confirmed",
+           "statement": "Хозяева уже обеспечили первое место и могут дать отдых основным.", "published": "2026-12-02"}
+    assert decide([ctx, dict(ctx)], [], now)[0] == "keep"
+    assert is_stale(ctx, now) is False
+    assert is_stale({**ctx, "published": "2026-11-20"}, now) is True

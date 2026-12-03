@@ -49,7 +49,7 @@ import {
   PredictionStatusLabel,
   TeamLogo,
 } from './ui/SportPrimitives';
-import { WhyList } from './ui/WhyList';
+import { WhyDetails, WhyList } from './ui/WhyList';
 
 interface MatchDetailPageProps {
   match: MatchItem;
@@ -299,6 +299,7 @@ export function MatchDetailPage({
   const selectedReport = hasRecheck ? match.reports.recheck : match.reports.preliminary;
 
   const { prediction } = match;
+  const story = prediction.story?.text && (!prediction.story.outcomeText || prediction.story.outcomeText === prediction.outcomeText) ? prediction.story : null;
   const isTennis = match.sport === 'tennis';
 
   const hasDraws = match.standings.some((r) => r.draws !== null && r.draws !== undefined);
@@ -473,7 +474,12 @@ export function MatchDetailPage({
                   <span key={m as string}>· {m}</span>
                 ))}
               </div>
-              {prediction.rationale && prediction.rationale.length > 0 ? (
+              {story ? (
+                <div className="pt-1 space-y-2">
+                  <p className="text-[16px] leading-relaxed text-[#111111] dark:text-[#F5F5F7]">{story.text}</p>
+                  <WhyDetails points={prediction.rationale} defaultOpen={false} />
+                </div>
+              ) : prediction.rationale && prediction.rationale.length > 0 ? (
                 <div className="pt-1 space-y-2">
                   <p className="text-[13px] font-semibold text-[#8E8E93]">Почему этот исход</p>
                   <WhyList points={prediction.rationale} />
