@@ -142,11 +142,11 @@ def build_facts(payload: dict[str, Any], tz: str = "Asia/Almaty", matches: dict[
         for key, team in (("recentA", leg["participantA"]), ("recentB", leg["participantB"])):
             recent = card.get(key) or []
             if recent:
-                facts.append({"id": f"{p}.form{key[-1]}", "text": f"Последние матчи {team} (турниры каталога): " + "; ".join(
-                    f"{x['date']} против {x['opponent']} {x['score']}" for x in recent[:4]) + "."})
+                facts.append({"id": f"{p}.form{key[-1]}", "text": f"Последние матчи {team} (от последнего): " + "; ".join(
+                    f"против {x['opponent']} {x['score']}" for x in recent[:4]) + "."})
         fat = card.get("fatigueAndTravel") or {}
         if fat.get("summary"):
-            facts.append({"id": f"{p}.rest", "text": f"{fat['summary']}. {fat.get('explanation', '')}"})
+            facts.append({"id": f"{p}.rest", "text": f"{fat['summary'].rstrip('.')}."})
         for k, item in enumerate(card.get("footballFacts") or [], start=1):
             facts.append({"id": f"{p}.{item['kind']}{k}", "text": item["text"], "source": item.get("source"),
                           "asOf": item.get("asOf")})
@@ -204,6 +204,9 @@ def clean_output(output: ExpressExplanation) -> ExpressExplanation:
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 _FORBIDDEN = re.compile(r"гарант|наверняка|100\s*%|беспроигрыш|ставьте|точно пройд", re.IGNORECASE)
+# Слова «из кухни»: описание должно звучать как речь аналитика, а не пересказ отчёта
+_TECH = re.compile(r"\bв (?:фактах|данных)\b|\bданны[ех]\b|каталог|\bуказан[оаы]?\b|перечислен|\bучтен[оаы]?\b|учитываются|"
+                   r"официальн\w* страниц|\bрассматривается\b|\bформально\b|\bимпорт|\bстатус", re.IGNORECASE)
 
 
 def _numbers(text: str) -> set[str]:
@@ -226,8 +229,6 @@ def validate(output: ExpressExplanation, facts: dict[str, Any]) -> list[str]:
         leg.risks = [r for r in leg.risks if r.strip()]  # пустые строки в списке рисков — не ошибка смысла, отбрасываются
         texts.append((f"leg {leg.match_id}", leg.explanation, leg.fact_ids))
         texts += [(f"risk {leg.match_id}", r, leg.fact_ids) for r in leg.risks]
-        if not leg.risks:
-            problems.append(f"{leg.match_id}: нет рисков")
         if len(leg.risks) > 3:
             problems.append(f"{leg.match_id}: больше 3 рисков")
 
@@ -244,6 +245,8 @@ def validate(output: ExpressExplanation, facts: dict[str, Any]) -> list[str]:
             problems.append(f"{where}: числа, которых нет в фактах: {sorted(new_numbers)}")
         if _FORBIDDEN.search(text):
             problems.append(f"{where}: обещание результата или призыв к ставке")
+        if (m := _TECH.search(text)):
+            problems.append(f"{where}: технические слова («{m.group(0)}»)")
     for leg in output.legs:
         if not leg.fact_ids:
             problems.append(f"{leg.match_id}: нет ссылок на факты")
@@ -387,45 +390,55 @@ def _explain_version(db: Session, version: ExpressReportVersion, settings: Setti
         "instructions": INSTRUCTIONS,
         "input": "Данные отчёта (JSON):\n" + json.dumps(facts, ensure_ascii=False, indent=1),
         "text_format": ExpressExplanation,
-        "max_output_tokens": settings.ai_max_output_tokens,
+        "max_output_tokens": max(settings.ai_max_output_tokens, 8000) if settings.ai_explain_reasoning_effort else settings.ai_max_output_tokens,
         "store": False,
     }
-    if settings.openai_reasoning_effort:
-        kwargs["reasoning"] = {"effort": settings.openai_reasoning_effort}
-    try:
-        response = client.responses.parse(**kwargs)
-    except openai.AuthenticationError:
-        row.problems = ["Неверный OPENAI_API_KEY"]
-    except openai.PermissionDeniedError as exc:
-        row.problems = [f"Нет доступа к модели: {exc.message}"]
-    except openai.NotFoundError as exc:
-        row.problems = [f"Модель {settings.openai_model} не найдена: {exc.message}"]
-    except openai.BadRequestError as exc:
-        row.problems = [f"Некорректный запрос: {exc.message}"]
-    except openai.RateLimitError as exc:
-        row.problems = [f"Лимит OpenAI: {exc.message}"]
-    except (openai.APIConnectionError, openai.APITimeoutError) as exc:
-        row.problems = [f"Нет связи с OpenAI: {type(exc).__name__}"]
-    except openai.APIStatusError as exc:
-        row.problems = [f"Ошибка OpenAI {exc.status_code}"]
-    else:
-        usage = getattr(response, "usage", None)
-        row.model = getattr(response, "model", None) or settings.openai_model
-        row.input_tokens = getattr(usage, "input_tokens", None)
-        row.output_tokens = getattr(usage, "output_tokens", None)
-        parsed = getattr(response, "output_parsed", None)
-        refusal = _refusal_text(response)
-        if parsed is None:
-            if refusal:
-                row.status, row.problems = "refused", [f"Модель отказалась: {refusal}"]
-            else:
-                details = getattr(response, "incomplete_details", None)
-                row.problems = [f"Ответ не получен (status={getattr(response, 'status', None)}, {details})"]
+    effort = settings.ai_explain_reasoning_effort or settings.openai_reasoning_effort
+    if effort and settings.openai_reasoning_effort:
+        kwargs["reasoning"] = {"effort": effort}
+    base_input, spent = kwargs["input"], (0, 0)
+    for attempt in range(2):  # отклонённый ответ — одна попытка исправить с перечнем замечаний
+        try:
+            response = client.responses.parse(**kwargs)
+        except openai.AuthenticationError:
+            row.problems = ["Неверный OPENAI_API_KEY"]
+        except openai.PermissionDeniedError as exc:
+            row.problems = [f"Нет доступа к модели: {exc.message}"]
+        except openai.NotFoundError as exc:
+            row.problems = [f"Модель {settings.openai_model} не найдена: {exc.message}"]
+        except openai.BadRequestError as exc:
+            row.problems = [f"Некорректный запрос: {exc.message}"]
+        except openai.RateLimitError as exc:
+            row.problems = [f"Лимит OpenAI: {exc.message}"]
+        except (openai.APIConnectionError, openai.APITimeoutError) as exc:
+            row.problems = [f"Нет связи с OpenAI: {type(exc).__name__}"]
+        except openai.APIStatusError as exc:
+            row.problems = [f"Ошибка OpenAI {exc.status_code}"]
         else:
-            parsed = clean_output(parsed)
-            row.output = parsed.model_dump()
-            problems = validate(parsed, facts)
-            row.status, row.problems = ("rejected", problems) if problems else ("ok", [])
+            usage = getattr(response, "usage", None)
+            row.model = getattr(response, "model", None) or settings.openai_model
+            row.input_tokens = (getattr(usage, "input_tokens", None) or 0) + spent[0] or None
+            row.output_tokens = (getattr(usage, "output_tokens", None) or 0) + spent[1] or None
+            parsed = getattr(response, "output_parsed", None)
+            refusal = _refusal_text(response)
+            if parsed is None:
+                if refusal:
+                    row.status, row.problems = "refused", [f"Модель отказалась: {refusal}"]
+                else:
+                    details = getattr(response, "incomplete_details", None)
+                    row.problems = [f"Ответ не получен (status={getattr(response, 'status', None)}, {details})"]
+            else:
+                parsed = clean_output(parsed)
+                row.output = parsed.model_dump()
+                problems = validate(parsed, facts)
+                row.status, row.problems = ("rejected", problems) if problems else ("ok", [])
+        if row.status != "rejected" or attempt or calls_today(db) + 1 >= settings.ai_daily_call_limit:
+            break
+        spent = (row.input_tokens or 0, row.output_tokens or 0)
+        kwargs["input"] = (base_input + "\n\nПредыдущий ответ отклонён проверкой. Исправь и верни полный ответ заново:\n- "
+                           + "\n- ".join(row.problems))
+        logger.info("ИИ %s v%s: повтор после замечаний %s", version.report_id, version.version, "; ".join(row.problems)[:200])
+        row.status, row.output, row.problems = "error", None, []
     db.add(row)
     db.commit()
     log = logger.info if row.status == "ok" else logger.warning

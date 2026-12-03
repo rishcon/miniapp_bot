@@ -128,9 +128,13 @@ def test_validate_accepts_good_and_rejects_bad() -> None:
     blanks = good_output()  # пустые строки в рисках отбрасываются, остальной ответ принимается
     blanks.legs[0].risks = ["", *blanks.legs[0].risks, "  "]
     assert validate(blanks, facts) == [] and "" not in blanks.legs[0].risks
-    only_blank = good_output()
+    only_blank = good_output()  # рисков нет совсем — не повод отклонять описание
     only_blank.legs[0].risks = ["", " "]
-    assert any("нет рисков" in p for p in validate(only_blank, facts))
+    assert validate(only_blank, facts) == []
+
+    tech = good_output()
+    tech.legs[0].explanation = "В фактах указано 1-е место у хозяев, учтены только матчи турниров каталога."
+    assert any("технические слова" in p for p in validate(tech, facts))
 
 
 def test_explain_ok_is_cached_and_exposed_in_api(version, auth_headers) -> None:
@@ -142,7 +146,7 @@ def test_explain_ok_is_cached_and_exposed_in_api(version, auth_headers) -> None:
         assert row.status == "ok" and row.input_tokens == 1200
         kwargs = fake.calls[0]
         assert kwargs["text_format"] is ExpressExplanation and kwargs["store"] is False
-        assert kwargs["reasoning"] == {"effort": "low"} and "L1.market" in kwargs["input"]
+        assert kwargs["reasoning"] == {"effort": "medium"} and "L1.market" in kwargs["input"]
         # те же факты — повторного вызова нет
         explain_version(db, v, s, client=fake)
         assert len(fake.calls) == 1
@@ -267,3 +271,23 @@ def test_prompt_has_sample_and_no_dates_rule() -> None:
 
     assert PROMPT_VERSION == "express-v10"
     assert "остро нуждается в очках" in INSTRUCTIONS and "Не перечисляй даты" in INSTRUCTIONS
+
+
+def test_rejected_answer_retried_once_with_remarks(version) -> None:
+    bad = good_output()
+    bad.legs[0].explanation = "В данных указаны места команд."
+
+    class Seq(FakeOpenAI):
+        def __init__(self, outs):  # noqa: ANN001
+            super().__init__(outs[0])
+            self.outs = outs
+
+        def _parse(self, **kw):  # noqa: ANN003, ANN202
+            self.output = self.outs[len(self.calls)]
+            return super()._parse(**kw)
+
+    fake = Seq([bad, good_output()])
+    with SessionLocal() as db:
+        row = explain_version(db, db.get(ExpressReportVersion, version), ai_settings(), client=fake)
+    assert row.status == "ok" and len(fake.calls) == 2 and row.input_tokens == 2400
+    assert "технические слова" in fake.calls[1]["input"] and "Предыдущий ответ отклонён" in fake.calls[1]["input"]
