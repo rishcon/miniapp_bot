@@ -32,6 +32,15 @@ export type ApiErrorCode =
   | 'rate_limited' // 429
   | 'server_error'; // 5xx и неожиданные ответы
 
+export interface ShareInfo {
+  /** Публичная картинка (JPEG) по подписанной ссылке — для Telegram. */
+  photoUrl: string;
+  pngUrl: string;
+  text: string;
+  preparedMessageId?: string;
+  sent?: boolean;
+}
+
 export interface AccessPerson {
   telegramId: number;
   name?: string | null;
@@ -339,10 +348,13 @@ class SportiqApiService {
       // Текст ошибки сервера не показываем как есть: только известные сообщения
       // и пояснения сборки своего экспресса (коды no_express / cannot_delete).
       let message = STATUS_MESSAGES[code];
-      if (response.status === 422) {
+      if (response.status === 422 || response.status === 502) {
         try {
           const body = (await response.clone().json()) as { code?: string; message?: string };
-          if ((body.code === 'no_express' || body.code === 'cannot_delete' || body.code === 'access_error') && body.message)
+          if (
+            (body.code === 'no_express' || body.code === 'cannot_delete' || body.code === 'access_error' || body.code === 'share_error') &&
+            body.message
+          )
             message = body.message;
         } catch {
           /* тело без JSON — общее сообщение */
@@ -396,6 +408,30 @@ class SportiqApiService {
       { method: 'POST' },
       { timeoutMs: ODDS_REFRESH_TIMEOUT_MS },
     );
+  }
+
+  /**
+   * «Поделиться» экспрессом. telegram — подготовить сообщение для окна Telegram «выберите чат» (shareMessage);
+   * bot — бот пришлёт картинку в чат с ним, оттуда «Переслать» в любые приложения.
+   */
+  public async shareExpress(expressId: string, target: 'telegram' | 'bot' | 'link'): Promise<ShareInfo> {
+    if (!this.useRemoteBackend) throw new ApiServiceError('validation', 'В демо-режиме пересылка недоступна.');
+    return this.requestJson<ShareInfo>(
+      `/api/v1/expresses/${encodeURIComponent(expressId)}/share?target=${target}`,
+      { method: 'POST' },
+      { timeoutMs: REFRESH_TIMEOUT_MS },
+    );
+  }
+
+  /** Картинка экспресса (PNG) — для системного меню «Поделиться». */
+  public async fetchExpressCard(expressId: string): Promise<Blob> {
+    if (!this.useRemoteBackend || !this.hasSession()) throw new ApiServiceError('unauthorized', STATUS_MESSAGES.unauthorized);
+    await this.ensureRuntimeConfig();
+    const res = await fetch(`${this.baseUrl}/api/v1/expresses/${encodeURIComponent(expressId)}/card.png`, {
+      headers: { Authorization: `Bearer ${this.session!.token}` },
+    });
+    if (!res.ok) throw new ApiServiceError(codeFromStatus(res.status), STATUS_MESSAGES[codeFromStatus(res.status)]);
+    return res.blob();
   }
 
   /** Кто имеет доступ (только для администратора). null — демо или не администратор. */

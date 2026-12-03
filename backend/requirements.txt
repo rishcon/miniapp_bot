@@ -8,3 +8,4 @@ aiogram>=3.34
 tzdata
 openai>=3.60
 defusedxml>=0.7
+pillow>=11

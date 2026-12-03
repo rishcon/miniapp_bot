@@ -6,7 +6,7 @@ from datetime import date as date_type
 from datetime import datetime, timezone
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
@@ -425,6 +425,71 @@ def custom_express_delete(express_id: str, _: UserDep, db: DbDep) -> JsonObject:
     except CustomExpressError as exc:
         raise api_error(422, "cannot_delete", str(exc)) from exc
     return {"deleted": express_id}
+
+
+def _share_payload(db: Session, settings: Settings, express_id: str) -> JsonObject:
+    report = db.get(ExpressReport, express_id)
+    if report is None or (report.is_demo and not include_demo(settings)):
+        raise api_error(404, "not_found", "Экспресс не найден")
+    latest = _latest_version(report)
+    if latest is None:
+        raise api_error(404, "not_found", "У экспресса нет версий")
+    return _with_results(db, report.id, latest.payload)
+
+
+def _card(db: Session, settings: Settings, express_id: str, fmt: str) -> Response:
+    from app.services.share_card import render
+
+    data = render(_share_payload(db, settings, express_id), settings.timezone_default, fmt)
+    return Response(content=data, media_type="image/jpeg" if fmt == "jpeg" else "image/png",
+                    headers={"Cache-Control": "private, max-age=60"})
+
+
+@router.get("/expresses/{express_id}/card.png")
+def express_card(express_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> Response:
+    """Картинка экспресса для «Поделиться» в другие приложения (системное меню телефона)."""
+    return _card(db, settings, express_id, "png")
+
+
+@router.get("/share/{express_id}/{sig}.{ext}")
+def express_card_public(express_id: str, sig: str, ext: str, db: DbDep, settings: SettingsDep) -> Response:
+    """Публичная картинка экспресса по подписанной ссылке: её скачивает Telegram для пересылаемого сообщения.
+    Без подписи (HMAC от SESSION_SECRET) — 404; другие экспрессы по ссылке не открыть."""
+    import hmac
+
+    from app.services.share_card import share_sig
+
+    if ext not in ("jpg", "png") or not hmac.compare_digest(sig, share_sig(express_id, session_secret(settings))):
+        raise api_error(404, "not_found", "Не найдено")
+    return _card(db, settings, express_id, "jpeg" if ext == "jpg" else "png")
+
+
+@router.post("/expresses/{express_id}/share")
+def express_share(express_id: str, user: UserDep, db: DbDep, settings: SettingsDep, target: str = "telegram") -> JsonObject:
+    """target=telegram — подготовить сообщение для окна Telegram «выберите чат» (WebApp.shareMessage);
+    target=bot — прислать картинку пользователю в чат с ботом (оттуда «Переслать» в любые приложения);
+    target=link — только ссылки на картинку."""
+    from app.services import share_card as sc
+
+    payload = _share_payload(db, settings, express_id)
+    text = sc.caption(payload, settings.timezone_default)
+    secret = session_secret(settings)
+    links = {"photoUrl": sc.public_url(settings.webapp_url, express_id, secret, "jpg"),
+             "pngUrl": sc.public_url(settings.webapp_url, express_id, secret, "png"), "text": text}
+    if target == "link":  # только ссылки на картинку (сохранение файла через Telegram)
+        return links
+    if not settings.bot_token:
+        raise api_error(422, "share_error", "Бот не настроен — пересылка недоступна.")
+    try:
+        if target == "bot":
+            png = sc.render(payload, settings.timezone_default, "png")
+            sc.send_to_user(settings.bot_token, user.telegram_id, png, text, settings.webapp_url,
+                            f"{payload['title']}.png")
+            return {**links, "sent": True}
+        return {**links, "preparedMessageId": sc.prepare_message(settings.bot_token, user.telegram_id,
+                                                                 links["photoUrl"], text)}
+    except sc.TelegramShareError as exc:
+        raise api_error(502, "share_error", f"Не удалось подготовить пересылку: {exc}") from exc
 
 
 @router.get("/expresses/{express_id}")

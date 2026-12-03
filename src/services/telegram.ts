@@ -49,6 +49,12 @@ export interface TelegramWebApp {
   };
   ready: () => void;
   expand: () => void;
+  isVersionAtLeast?: (version: string) => boolean;
+  /** Bot API 8.0: окно «выберите чат» для сообщения, подготовленного ботом (savePreparedInlineMessage). */
+  shareMessage?: (msgId: string, callback?: (sent: boolean) => void) => void;
+  /** Bot API 8.0: системное окно загрузки/сохранения файла. */
+  downloadFile?: (params: { url: string; file_name: string }, callback?: (accepted: boolean) => void) => void;
+  openTelegramLink?: (url: string) => void;
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
   onEvent?: (eventType: string, callback: () => void) => void;

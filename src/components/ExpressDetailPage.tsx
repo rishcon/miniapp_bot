@@ -6,11 +6,13 @@ import {
   IoChevronForward,
   IoDocumentTextOutline,
   IoNewspaperOutline,
+  IoShareOutline,
   IoTimeOutline,
 } from 'react-icons/io5';
 import { DEMO_DATA_BADGE } from '../data/mockData';
 import { PrecheckDetails, precheckSummaryLine } from './PrecheckBlock';
 import { BookTotals } from './ui/BookTotals';
+import { ShareSheet } from './ShareSheet';
 import { WhyList } from './ui/WhyList';
 import { CARD, CARD_DIVIDE, expressResultStatus, expressStarted, LegRow } from './ui/ExpressCard';
 import { triggerHaptic } from '../services/telegram';
@@ -110,6 +112,7 @@ export function ExpressDetailPage({
   onBack,
   onSelectMatch,
 }: ExpressDetailPageProps) {
+  const [shareOpen, setShareOpen] = useState(false);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     conclusion: true,
     precheck: false,
@@ -128,11 +131,27 @@ export function ExpressDetailPage({
   );
 
   const result = expressResultStatus(express);
+  const canShare = settings.dataMode !== 'demo' && !express.isDemo;
   return (
     <div className="pb-6">
+      <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} expressId={express.id} title={express.title} />
       {/* Навигация */}
       <div className="sticky top-0 z-20 bg-white/85 dark:bg-black/80 backdrop-blur-xl">
         <div className="h-11 px-2 flex items-center">
+          {canShare && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setShareOpen(true);
+              }}
+              aria-label="Поделиться экспрессом"
+              className="order-last ml-auto h-11 px-3 inline-flex items-center gap-1.5 text-[17px] text-[#007AFF] dark:text-[#0A84FF] pressable"
+            >
+              <IoShareOutline className="w-[21px] h-[21px]" aria-hidden="true" />
+              Поделиться
+            </button>
+          )}
           {!isTelegram && (
             <button
               type="button"
