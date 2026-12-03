@@ -35,7 +35,7 @@ def test_share_prepares_telegram_message_and_sends_to_bot_chat(client: TestClien
 
     def fake_bot(token, method, **kw):  # noqa: ANN001, ANN202
         calls.append((method, kw))
-        return {"username": "test_bot"} if method == "getMe" else {"id": "prep-1"} if method == "savePreparedInlineMessage" else {}
+        return {"id": "prep-1"} if method == "savePreparedInlineMessage" else {}
 
     monkeypatch.setattr(share_card, "_bot", fake_bot)
     share_card._bot_username.clear()
@@ -45,14 +45,15 @@ def test_share_prepares_telegram_message_and_sends_to_bot_chat(client: TestClien
     assert body["preparedMessageId"] == "prep-1" and ".jpg?v=" in body["photoUrl"] and "/api/v1/share/exp-1/" in body["photoUrl"]
     assert client.get(body["photoUrl"].split("/api/v1", 1)[1].join(["/api/v1", ""])).status_code == 200  # адрес с ?v= открывается
     prep = next(kw for m, kw in calls if m == "savePreparedInlineMessage")["data"]
-    assert prep["user_id"] == "111" and '"type": "photo"' in prep["result"] and "https://t.me/test_bot" in prep["result"]
+    assert prep["user_id"] == "111" and '"type": "photo"' in prep["result"]
+    assert "caption" not in prep["result"] and "reply_markup" not in prep["result"]  # только картинка
     assert '"photo_width": 1080' in prep["result"] and '"photo_height"' in prep["result"]
     assert "Футбол · Англия · Английская Премьер-лига" in body["text"] and "SPORTIQ" not in body["text"]
 
     res = client.post("/api/v1/expresses/exp-1/share?target=bot", headers=auth_headers)
     assert res.status_code == 200 and res.json()["sent"] is True
     send = next(kw for m, kw in calls if m == "sendPhoto")
-    assert send["data"]["chat_id"] == "111" and send["files"]["photo"][2] == "image/png"
+    assert send["data"] == {"chat_id": "111"} and send["files"]["photo"][2] == "image/png"  # без подписи и кнопок
 
 
 def test_share_error_is_reported(client: TestClient, auth_headers: dict[str, str], monkeypatch) -> None:  # noqa: ANN001

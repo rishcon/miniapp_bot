@@ -28,9 +28,9 @@ export function ShareSheet({
   const [fallback, setFallback] = useState<{ url: string; text: string } | null>(null);
   const tg = getTelegramWebApp();
 
-  /** Обычная ссылка «Поделиться» Telegram — открывает выбор чата в любом клиенте. */
-  const shareByLink = (url: string, text: string) => {
-    const link = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+  /** Обычная ссылка «Поделиться» Telegram — открывает выбор чата в любом клиенте. Только картинка, без текста. */
+  const shareByLink = (url: string, _text?: string) => {
+    const link = `https://t.me/share/url?url=${encodeURIComponent(url)}`;
     if (tg?.openTelegramLink) tg.openTelegramLink(link);
     else window.open(link, '_blank');
   };
@@ -81,7 +81,7 @@ export function ShareSheet({
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.share && nav.canShare?.({ files: [file] })) {
       try {
-        await nav.share({ files: [file], title });
+        await nav.share({ files: [file] });
         return null;
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return null; // закрыли меню
@@ -141,7 +141,7 @@ export function ShareSheet({
         </p>
       )}
       <p className="px-1 text-[13px] text-[#8E8E93]">
-        Отправляется картинка экспресса: события, коэффициенты и общий кэф. Внутренних данных приложения в ней нет.
+        Отправляется только картинка экспресса — без текста и кнопок.
       </p>
     </BottomSheet>
   );

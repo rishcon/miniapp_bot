@@ -266,14 +266,13 @@ def bot_link(token: str) -> str:
 
 def prepare_message(token: str, user_id: int, photo_url: str, text: str, width: int | None = None,
                     height: int | None = None) -> str:
-    """Сообщение для окна Telegram «выберите чат» (WebApp.shareMessage): фото экспресса, подпись, кнопка бота.
+    """Сообщение для окна Telegram «выберите чат» (WebApp.shareMessage): только фото экспресса.
     Возвращает id подготовленного сообщения."""
     import json
     import uuid
 
-    result = {"type": "photo", "id": uuid.uuid4().hex[:32], "photo_url": photo_url, "thumbnail_url": photo_url,
-              "caption": text[:1024],
-              "reply_markup": {"inline_keyboard": [[{"text": "Открыть SPORTIQ", "url": bot_link(token)}]]}}
+    # Только картинка: без подписи и кнопок (решение заказчика 03.12.2026 — текст дублировал картинку)
+    result = {"type": "photo", "id": uuid.uuid4().hex[:32], "photo_url": photo_url, "thumbnail_url": photo_url}
     if width and height:  # размеры заранее — Telegram сразу показывает фото в нужной пропорции
         result.update(photo_width=width, photo_height=height)
     res = _bot(token, "savePreparedInlineMessage", data={
@@ -284,8 +283,5 @@ def prepare_message(token: str, user_id: int, photo_url: str, text: str, width: 
 
 def send_to_user(token: str, user_id: int, png: bytes, text: str, webapp_url: str, filename: str) -> None:
     """Картинка экспресса пользователю в чат с ботом — оттуда обычное «Переслать»/«Поделиться» в любые приложения."""
-    import json
-
-    markup = {"inline_keyboard": [[{"text": "Открыть приложение", "web_app": {"url": webapp_url}}]]}
-    _bot(token, "sendPhoto", data={"chat_id": str(user_id), "caption": text[:1024], "reply_markup": json.dumps(markup)},
-         files={"photo": (filename, png, "image/png")})
+    # только картинка — её пересылают дальше без лишнего текста и кнопок
+    _bot(token, "sendPhoto", data={"chat_id": str(user_id)}, files={"photo": (filename, png, "image/png")})
