@@ -440,7 +440,7 @@ def _share_payload(db: Session, settings: Settings, express_id: str) -> JsonObje
 def _card(db: Session, settings: Settings, express_id: str, fmt: str) -> Response:
     from app.services.share_card import render
 
-    data = render(_share_payload(db, settings, express_id), settings.timezone_default, fmt)
+    data = render(_share_payload(db, settings, express_id), settings.timezone_default, fmt, settings.media_dir)
     return Response(content=data, media_type="image/jpeg" if fmt == "jpeg" else "image/png",
                     headers={"Cache-Control": "private, max-age=60"})
 
@@ -482,7 +482,7 @@ def express_share(express_id: str, user: UserDep, db: DbDep, settings: SettingsD
         raise api_error(422, "share_error", "Бот не настроен — пересылка недоступна.")
     try:
         if target == "bot":
-            png = sc.render(payload, settings.timezone_default, "png")
+            png = sc.render(payload, settings.timezone_default, "png", settings.media_dir)
             sc.send_to_user(settings.bot_token, user.telegram_id, png, text, settings.webapp_url,
                             f"{payload['title']}.png")
             return {**links, "sent": True}

@@ -58,8 +58,52 @@ def _book(name: str | None) -> str:
 
 
 def where(leg: dict[str, Any]) -> str:
-    """«Футбол · Английская Премьер-лига» — вид спорта и турнир события."""
-    return " · ".join(x for x in (SPORT_RU.get(leg.get("sport") or "", leg.get("sport") or ""), leg.get("tournament")) if x)
+    """«Футбол · Англия · Английская Премьер-лига» — вид спорта, страна и турнир события."""
+    sport = SPORT_RU.get(leg.get("sport") or "", leg.get("sport") or "")
+    country = leg.get("country")
+    tournament = leg.get("tournament")
+    if country and tournament and country.lower() in tournament.lower():
+        country = None  # «Россия · Чемпионат России» — страна уже в названии
+    return " · ".join(x for x in (sport, country, tournament) if x)
+
+
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+BOOK_ICONS = {"1xbet": "1xbet.png", "winline": "winline.png", "olimp": "olimpbet.png"}
+
+
+@lru_cache(maxsize=256)
+def _icon(path: str, size: int) -> Image.Image | None:
+    try:
+        im = Image.open(path).convert("RGBA")
+    except (OSError, ValueError):
+        return None
+    im.thumbnail((size, size), Image.LANCZOS)
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    canvas.paste(im, ((size - im.width) // 2, (size - im.height) // 2), im)
+    return canvas
+
+
+def book_icon(name: str | None, size: int) -> Image.Image | None:
+    key = (name or "").lower()
+    file = next((f for prefix, f in BOOK_ICONS.items() if key.startswith(prefix)), None)
+    if file is None:
+        return None
+    im = _icon(str(ASSETS / "bookmakers" / file), size)
+    if im is None:
+        return None
+    mask = Image.new("L", (size, size), 0)  # скруглённые углы, как в приложении
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size - 1, size - 1), radius=size // 4, fill=255)
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.paste(im, (0, 0), mask)
+    return out
+
+
+def team_logo(url: str | None, media_dir: str | None, size: int) -> Image.Image | None:
+    """Эмблема из локального хранилища (/media/logos/…); внешние адреса не скачиваются при отрисовке."""
+    if not url or not media_dir or not url.startswith("/media/"):
+        return None
+    path = Path(media_dir) / url[len("/media/"):]
+    return _icon(str(path), size) if path.is_file() else None
 
 
 def caption(payload: dict[str, Any], tz: str) -> str:
@@ -70,62 +114,92 @@ def caption(payload: dict[str, Any], tz: str) -> str:
                      f"{leg['odds']:.2f}, {_time(leg['startTimeIso'], tz)}")
     book = _book(payload.get("bookmaker"))
     lines.append(f"Общий кэф {payload['totalOdds']:.2f}" + (f" ({book})" if book else ""))
-    lines.append("Аналитика SPORTIQ — не гарантия результата.")
     return "\n".join(lines)
 
 
-def render(payload: dict[str, Any], tz: str = "Asia/Almaty", fmt: str = "png") -> bytes:
-    """PNG экспресса. payload — версия отчёта с итогами событий (`result`, как отдаёт API)."""
+def render(payload: dict[str, Any], tz: str = "Asia/Almaty", fmt: str = "png", media_dir: str | None = None) -> bytes:
+    """PNG (или JPEG) экспресса. payload — версия отчёта с итогами событий (`result`, как отдаёт API)."""
     legs = payload.get("legs") or []
     result = (payload.get("result") or {}).get("status") or "pending"
     totals = [t for t in payload.get("bookmakerTotals") or [] if t.get("available") and t.get("total")]
-    head_h = 300 if totals else 250
-    leg_h, gap = 206, 16
-    height = PAD + head_h + len(legs) * (leg_h + gap) + 110
+    head_h = 270 if totals else 210
+    leg_h, gap, logo = 214, 16, 44
+    height = PAD + head_h + len(legs) * (leg_h + gap) + PAD - gap - 8
     img = Image.new("RGB", (W, height), (255, 255, 255))
     d = ImageDraw.Draw(img)
 
     # Шапка: заливка по итогу экспресса
-    d.rounded_rectangle((PAD - 24, PAD - 24, W - PAD + 24, PAD + head_h - 40), radius=36,
-                        fill=TINT.get(result, CARD))
-    d.text((PAD, PAD), "SPORTIQ", font=font(28, "Bold"), fill=MUTED)
-    d.text((PAD, PAD + 44), _fit(d, payload["title"], font(62, "Bold"), 600), font=font(62, "Bold"), fill=INK)
-    sub = f"{_date(payload['date'])} · {LABEL.get(result, '')}"
-    d.text((PAD, PAD + 124), sub, font=font(34, "Medium"), fill=(60, 60, 67))
+    d.rounded_rectangle((PAD - 24, PAD - 24, W - PAD + 24, PAD + head_h - 40), radius=36, fill=TINT.get(result, CARD))
+    d.text((PAD, PAD), _fit(d, payload["title"], font(62, "Bold"), 600), font=font(62, "Bold"), fill=INK)
+    d.text((PAD, PAD + 82), f"{_date(payload['date'])} · {LABEL.get(result, '')}", font=font(34, "Medium"), fill=(60, 60, 67))
     total = f"{payload['totalOdds']:.2f}"
     tf = font(96, "Bold")
-    d.text((W - PAD - d.textlength(total, font=tf), PAD + 20), total, font=tf, fill=INK)
+    d.text((W - PAD - d.textlength(total, font=tf), PAD - 6), total, font=tf, fill=INK)
     lab = "общий кэф"
-    d.text((W - PAD - d.textlength(lab, font=font(28, "Medium")), PAD + 132), lab, font=font(28, "Medium"), fill=MUTED)
+    d.text((W - PAD - d.textlength(lab, font=font(28, "Medium")), PAD + 106), lab, font=font(28, "Medium"), fill=MUTED)
     if totals:
         best = max(totals, key=lambda t: t["total"])
-        x = PAD
+        x, y0 = PAD, PAD + 160
         for t in totals:
-            text = f"{_book(t['bookmaker'])} {t['total']:.2f}"
-            f = font(32, "Bold" if t is best else "Medium")
-            d.text((x, PAD + 196), text, font=f, fill=INK if t is best else MUTED)
-            x += int(d.textlength(text, font=f)) + 40
+            icon = book_icon(t["bookmaker"], 40)
+            if icon is not None:
+                img.paste(icon, (x, y0 - 2), icon)
+                x += 50
+            text = f"{t['total']:.2f}"
+            f = font(34, "Bold" if t is best else "Medium")
+            d.text((x, y0), text, font=f, fill=INK if t is best else MUTED)
+            x += int(d.textlength(text, font=f)) + 44
 
     # События
     y = PAD + head_h
     for leg in legs:
         st = (leg.get("result") or {}).get("status") or "pending"
         d.rounded_rectangle((PAD - 24, y, W - PAD + 24, y + leg_h), radius=30, fill=TINT.get(st, CARD))
-        teams = f"{leg['participantA']} — {leg['participantB']}"
+        d.text((PAD, y + 22), _fit(d, where(leg), font(27, "SemiBold"), W - 2 * PAD), font=font(27, "SemiBold"), fill=MUTED)
+
+        # коэффициент со значком конторы — справа
         odds = f"{leg['odds']:.2f}"
         of = font(42, "Bold")
         ow = int(d.textlength(odds, font=of))
-        d.text((PAD, y + 22), _fit(d, where(leg), font(27, "SemiBold"), W - 2 * PAD), font=font(27, "SemiBold"), fill=MUTED)
-        d.text((PAD, y + 62), _fit(d, teams, font(38, "Bold"), W - 2 * PAD - ow - 40), font=font(38, "Bold"), fill=INK)
-        d.text((W - PAD - ow, y + 58), odds, font=of, fill=INK)
+        d.text((W - PAD - ow, y + 66), odds, font=of, fill=INK)
+        bicon = book_icon((leg.get("oddsQuote") or {}).get("bookmaker"), 40)
+        right_block = ow + (52 if bicon is not None else 0)
+        if bicon is not None:
+            img.paste(bicon, (W - PAD - ow - 52, y + 72), bicon)
+
+        # команды с эмблемами
+        nf = font(36, "Bold")
+        x, ty = PAD, y + 70
+        avail = W - 2 * PAD - right_block - 30
+        la = team_logo(leg.get("participantALogoUrl"), media_dir, logo)
+        lb = team_logo(leg.get("participantBLogoUrl"), media_dir, logo)
+        dash = " — "
+        names_w = avail - (logo + 12) * ((la is not None) + (lb is not None)) - d.textlength(dash, font=nf)
+        wa, wb = d.textlength(leg["participantA"], font=nf), d.textlength(leg["participantB"], font=nf)
+        if wa + wb <= names_w:
+            limits = (wa, wb)
+        elif min(wa, wb) <= names_w / 2:  # короткое — целиком, длинному — остаток
+            limits = (wa, names_w - wa) if wa <= wb else (names_w - wb, wb)
+        else:
+            limits = (names_w / 2, names_w / 2)
+        for i, (lg, name) in enumerate(((la, leg["participantA"]), (lb, leg["participantB"]))):
+            if i == 1:
+                d.text((x, ty), dash, font=nf, fill=INK)
+                x += int(d.textlength(dash, font=nf))
+            if lg is not None:
+                img.paste(lg, (x, ty - 2), lg)
+                x += logo + 12
+            text = _fit(d, name, nf, int(limits[i]) + 1)
+            d.text((x, ty), text, font=nf, fill=INK)
+            x += int(d.textlength(text, font=nf))
+
         right = (leg.get("result") or {}).get("actualScore") or _time(leg["startTimeIso"], tz)
         rf = font(32, "Medium")
         rw = int(d.textlength(right, font=rf))
-        d.text((PAD, y + 124), _fit(d, leg["outcomeText"], font(32), W - 2 * PAD - rw - 40), font=font(32), fill=(60, 60, 67))
-        d.text((W - PAD - rw, y + 126), right, font=rf, fill=MUTED)
+        d.text((PAD, y + 136), _fit(d, leg["outcomeText"], font(32), W - 2 * PAD - rw - 40), font=font(32), fill=(60, 60, 67))
+        d.text((W - PAD - rw, y + 138), right, font=rf, fill=MUTED)
         y += leg_h + gap
 
-    d.text((PAD, y + 30), "Аналитика SPORTIQ — не гарантия результата · время — Алматы", font=font(28, "Medium"), fill=MUTED)
     out = io.BytesIO()
     if fmt == "jpeg":  # Telegram принимает в пересылаемом сообщении-фото только JPEG
         img.save(out, "JPEG", quality=92, optimize=True)
