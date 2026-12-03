@@ -264,7 +264,8 @@ def test_recheck_creates_new_version_and_requires_lineup(day) -> None:
             {"id": 0, "name": "1xBet", "bets": [{"id": 5, "name": "Goals Over/Under", "values": [{"value": "Over 2.5", "odd": "1.9"}, {"value": "Under 2.5", "odd": "1.9"}]}]}]}
 
         t1 = datetime.fromisoformat(first["startTimeIso"].replace("Z", "+00:00")) - timedelta(minutes=20)
-        assert run_rechecks(db, {"football": client}, s, t1) == 1
+        # весь экспресс проверяется сразу — за 30 минут до самого раннего матча, и поздний матч тоже
+        assert run_rechecks(db, {"football": client}, s, t1) == 2
         db.refresh(report)
         v2 = report.versions[-1]
         assert v2.version == 2 and v2.previous_version_id == report.versions[0].id
@@ -272,16 +273,15 @@ def test_recheck_creates_new_version_and_requires_lineup(day) -> None:
         leg1 = v2.payload["legs"][0]
         assert leg1["status"] == "confirmed" and leg1["recheckedAt"]
         assert db.get(Match, first["matchId"]).payload["lineups"]["confirmed"] is True
-
-        # повторный запуск в том же окне ничего не делает (идемпотентность)
-        assert run_rechecks(db, {"football": client}, s, t1 + timedelta(minutes=1)) == 0
-
-        t2 = datetime.fromisoformat(second["startTimeIso"].replace("Z", "+00:00")) - timedelta(minutes=25)
-        run_rechecks(db, {"football": client}, s, t2)
-        db.refresh(report)
-        leg2 = report.versions[-1].payload["legs"][1]
+        leg2 = v2.payload["legs"][1]
         assert leg2["status"] == "cancelled" and "снята" in leg2["changeReason"]
-        assert report.versions[-1].payload["status"] == "cancelled"
+        assert v2.payload["status"] == "cancelled"
+        stage = next(x for x in report.versions[0].payload["verificationStages"] if x["id"] == f"st-recheck-{second['matchId']}")
+        assert stage["scheduledAt"] == (datetime.fromisoformat(first["startTimeIso"].replace("Z", "+00:00"))
+                                        - timedelta(minutes=30)).isoformat().replace("+00:00", "Z")
+
+        # повторный запуск ничего не делает (идемпотентность)
+        assert run_rechecks(db, {"football": client}, s, t1 + timedelta(minutes=1)) == 0
         keys = [n.idempotency_key for n in db.scalars(select(NotificationOutbox))]
         assert any(k.startswith("recheck:") for k in keys) and len(keys) == len(set(keys))
 

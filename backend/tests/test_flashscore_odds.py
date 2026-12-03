@@ -169,7 +169,7 @@ def test_recheck_confirms_with_official_lineup_and_settles(monkeypatch) -> None:
             return run
 
         monkeypatch.setattr(net, "fetch_match_parts", fake_fetch)
-        assert run_rechecks(db, {}, s, now) == 1
+        assert run_rechecks(db, {}, s, now) >= 1  # в общей тестовой базе бывают экспрессы других тестов
         leg = db.get(ExpressReport, "exp-fs-1").versions[-1].payload["legs"][0]
         assert leg["status"] == "confirmed" and not leg.get("isChanged")
 
@@ -213,4 +213,61 @@ def test_recheck_cancels_when_source_drops_quote(monkeypatch) -> None:
         run_rechecks(db, {}, s, now)
         leg = db.get(ExpressReport, "exp-fs-2").versions[-1].payload["legs"][0]
         assert leg["status"] == "cancelled" and leg["isChanged"] is True
+        db.rollback()
+
+
+def test_recheck_runs_fresh_news_and_warns_without_cancelling(monkeypatch) -> None:
+    """Перед первым матчем экспресса — свежий поиск новостей ИИ: новое «против» попадает в пояснение, событие остаётся."""
+    from app.ai import precheck as ai_precheck
+
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    start = now + timedelta(minutes=20)
+    s = settings(openai_api_key="sk-test")
+    with SessionLocal() as db:
+        _cleanup(db)
+        fm = make_match(db, "FSODD9", start)
+        add_quotes(db, fm, now - timedelta(hours=9), MARKET)
+        mirror_to_snapshots(db, fm)
+        match = db.get(Match, fm.match_id)
+        cand = best_candidate(match, latest_quotes(db, match.id), s)
+        from app.services.express import express_payload, initial_stages, leg_payload, save_version
+
+        comp = db.get(__import__("app.models", fromlist=["Competition"]).Competition, COMP)
+        legs = [leg_payload(cand, comp, "preliminary")]
+        report = ExpressReport(id="exp-fs-news", date=match.date, title="Экспресс новости", is_demo=False)
+        db.add(report)
+        save_version(db, report, express_payload(report.id, report.title, match.date, legs, now,
+                                                 initial_stages(legs, now, 30), []), now, None)
+        db.commit()
+
+        def fake_fetch(db_, settings_, fm_, parts, **kw):
+            add_quotes(db_, fm_, now, MARKET)
+            mirror_to_snapshots(db_, fm_)
+            run = SyncRun(provider="flashscore", sport="football", kind="flashscore_net_recheck", status="ok",
+                          requests_made=2, finished_at=now)
+            db_.add(run)
+            db_.commit()
+            return run
+
+        calls = []
+
+        def fake_research(settings_, info, client=None):  # noqa: ANN001, ANN202
+            calls.append(info)
+            return {"status": "ok", "findings": [{
+                "team": "home", "kind": "injury", "player": "Иванов", "player_role": "основной вратарь", "status": "out",
+                "statement": "Иванов травмировался на разминке.", "impact": "against", "impact_reason": "x",
+                "severity": "high", "certainty": "confirmed", "source_url": "https://x/1", "source_name": "Клуб",
+                "published": now.date().isoformat(), "first_reported": now.date().isoformat()}],
+                "dropped": [], "sources": [{"url": "https://x/1"}], "summary": "Травма вратаря.", "model": "m",
+                "inputTokens": 1, "outputTokens": 1, "problems": []}
+
+        monkeypatch.setattr(net, "fetch_match_parts", fake_fetch)
+        monkeypatch.setattr(ai_precheck, "research", fake_research)
+        run_rechecks(db, {}, s, now)
+        v = db.get(ExpressReport, "exp-fs-news").versions[-1]
+        leg = v.payload["legs"][0]
+        assert len(calls) == 1 and leg["status"] != "cancelled"  # не снимается — только предупреждение
+        assert leg["precheck"]["findings"][0]["playerRole"] == "основной вратарь"
+        assert "Перед матчем стало известно (против исхода): Иванов травмировался на разминке" in v.payload["changeHistory"][-1]["reason"]
+        assert "серьёзные доводы против" in v.payload["changeHistory"][-1]["reason"]
         db.rollback()

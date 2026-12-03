@@ -414,14 +414,15 @@ def initial_stages(legs: list[dict[str, Any]], generated_at: datetime, recheck_m
         {"id": "st-prelim", "title": "Предварительный отчёт", "completedAt": _iso(generated_at), "status": "completed",
          "note": "Сформирован не позднее чем за 8 часов до начала каждого события."},
     ]
+    # все события проверяются вместе — за recheck_minutes до самого раннего матча экспресса
+    first = min((datetime.fromisoformat(l["startTimeIso"].replace("Z", "+00:00")) for l in legs), default=generated_at)
     for leg in legs:
-        start = datetime.fromisoformat(leg["startTimeIso"].replace("Z", "+00:00"))
         stages.append({
             "id": f"st-recheck-{leg['matchId']}",
             "title": f"Повторная проверка: {leg['participantA']} — {leg['participantB']}",
-            "scheduledAt": _iso(start - timedelta(minutes=recheck_minutes)),
+            "scheduledAt": _iso(first - timedelta(minutes=recheck_minutes)),
             "status": "scheduled",
-            "note": "Актуальные коэффициенты и, где доступно, официальный состав.",
+            "note": "Перед первым матчем экспресса: актуальные коэффициенты, где доступно — официальный состав, свежие новости.",
         })
     return stages
 

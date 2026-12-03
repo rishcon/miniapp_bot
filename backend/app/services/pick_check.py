@@ -195,8 +195,9 @@ def decide(findings: list[dict[str, Any]], flags: list[dict[str, Any]], now: dat
 
 
 def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, outcome: str, *,
-                    use_ai: bool = True, client: Any = None, now: datetime | None = None) -> PickCheck:
-    """Проверка с кешем: тот же исход того же матча за последние ai_precheck_ttl_hours не перепроверяется."""
+                    use_ai: bool = True, client: Any = None, now: datetime | None = None, fresh: bool = False) -> PickCheck:
+    """Проверка с кешем: тот же исход того же матча за последние ai_precheck_ttl_hours не перепроверяется
+    (fresh=True — повторная проверка перед матчем: всегда новый поиск)."""
     from app.ai.explainer import calls_today
 
     now = now or utcnow()
@@ -205,7 +206,7 @@ def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, o
                                                PickCheck.created_at >= now - timedelta(hours=settings.ai_precheck_ttl_hours),
                                                PickCheck.status == "ok")
                        .order_by(PickCheck.id.desc()).limit(1))
-    if cached is not None:
+    if cached is not None and not fresh:
         # Факты те же, но правила решения могли измениться — пересчитываем без нового запроса к ИИ
         for f in cached.findings:
             f["stale"] = is_stale(f, now)

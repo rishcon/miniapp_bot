@@ -222,6 +222,41 @@ def _recheck_leg_flashscore(db: Session, match: Match, leg: dict[str, Any], sett
     return leg, " ".join(notes) or "Коэффициент без существенных изменений."
 
 
+def _fresh_news(db: Session, settings: Settings, match: Match, leg: dict[str, Any], now: datetime) -> str:
+    """Свежий поиск новостей ИИ перед матчем (мимо кеша). Событие не снимается — только предупреждение.
+    Без ИИ (нет ключа, лимит) остаётся утренняя проверка."""
+    from types import SimpleNamespace
+
+    from app.services.pick_check import check_candidate, leg_precheck
+
+    sel = leg.get("selection") or {}
+    if not sel.get("market"):
+        return ""
+    quote = SimpleNamespace(market=sel["market"], period=sel.get("period"), side=sel.get("side"), line=sel.get("line"))
+    try:
+        row = check_candidate(db, settings, match, quote, f"{leg['outcomeText']} ({leg.get('gamePeriod', '')})",
+                              now=now, fresh=True)
+    except Exception:  # noqa: BLE001 — сбой поиска не должен ломать повторную проверку
+        logger.exception("Свежая проверка новостей %s не выполнена", match.id)
+        return ""
+    if row.status != "ok":
+        return ""
+    before = {f.get("statement") for f in ((leg.get("precheck") or {}).get("findings") or [])}
+    leg["precheck"] = leg_precheck(row)
+    new = [f for f in leg["precheck"]["findings"]
+           if f["statement"] not in before and not f.get("stale") and f["impact"] in ("against", "for")]
+    parts = []
+    against = [f["statement"].rstrip(".") for f in new if f["impact"] == "against"]
+    if against:
+        parts.append("Перед матчем стало известно (против исхода): " + "; ".join(against[:3]) + ".")
+    pro = [f["statement"].rstrip(".") for f in new if f["impact"] == "for"]
+    if pro:
+        parts.append("Перед матчем стало известно (за исход): " + "; ".join(pro[:2]) + ".")
+    if row.verdict == "veto":
+        parts.append("Найдены серьёзные доводы против исхода — оцените сами.")
+    return " ".join(parts)
+
+
 def _store_lineup(match: Match, lineup: dict[str, Any], now: datetime) -> None:
     payload = dict(match.payload)
     teams = lineup["teams"]
@@ -271,9 +306,14 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
         latest = report.versions[-1]
         payload = copy.deepcopy(latest.payload)
         changed_any, reasons = False, []
+        # Весь экспресс проверяется один раз — за N минут до САМОГО РАННЕГО матча (к этому времени экспресс уже
+        # поставлен, проверка позднего матча после начала первого бесполезна); начавшиеся матчи не трогаются
+        first = min((_start(l) for l in payload["legs"]), default=None)
+        if first is None or now < first - window:
+            continue
         for i, leg in enumerate(payload["legs"]):
             start = _start(leg)
-            if leg.get("recheckedAt") or not (start - window <= now < start):
+            if leg.get("recheckedAt") or not now < start:
                 continue
             if leg.get("recheckAttempts", 0) >= MAX_RECHECK_ATTEMPTS:
                 continue
@@ -292,6 +332,10 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
                 continue
             else:
                 new_leg, note = _recheck_leg(db, client, match, leg, settings, now)
+            if new_leg.get("recheckedAt") and new_leg.get("status") != "cancelled" and settings.recheck_news:
+                news = _fresh_news(db, settings, match, new_leg, now)
+                if news:
+                    note = f"{note} {news}".strip()
             payload["legs"][i] = new_leg
             for stage in payload["verificationStages"]:
                 if stage["id"] == f"st-recheck-{leg['matchId']}":
