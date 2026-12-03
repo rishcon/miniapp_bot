@@ -176,7 +176,7 @@ def test_news_extraction_flow(match) -> None:
             "odds": 1.75, "oddsQuote": {"bookmaker": "1xBet", "fetchedAt": payload["startTimeIso"]}, "status": "preliminary"}]},
             matches={match: payload})
         news_fact = next(f for f in facts["facts"] if f["id"] == "L1.news1")
-        assert "BBC Sport" in news_fact["text"] and "сообщают СМИ" in news_fact["text"]
+        assert "BBC Sport" not in news_fact["text"] and "По сообщениям СМИ" in news_fact["text"]  # без названий источников
 
 
 def test_news_validation_rejects_invented_numbers() -> None:

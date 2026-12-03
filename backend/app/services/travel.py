@@ -115,7 +115,12 @@ def ensure_places(db: Session, settings: Settings, teams: list[dict[str, Any]], 
             a = by_index.get(i)
             if a is None or _base(a.team)[:4] != key[:4]:  # номер не тот — ищем по названию
                 a = by_key.get(key)
-            loc = locate(db, geo_client, a.city, a.country_code.upper()[:2]) if a else None
+            loc = None
+            for name in ([a.city_ru, a.city] if a else []):  # по-русски точнее для городов СНГ
+                if name and name.strip():
+                    loc = locate(db, geo_client, name, a.country_code.upper()[:2])
+                    if loc.found and loc.latitude is not None:
+                        break
             if a is not None and loc is not None and loc.found and loc.latitude is not None:
                 row.city, row.country_code = loc.name or a.city, (loc.country_code or a.country_code).upper()
                 row.latitude, row.longitude, row.status = loc.latitude, loc.longitude, "ok"

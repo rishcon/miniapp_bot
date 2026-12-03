@@ -86,8 +86,10 @@ class OpenMeteoClient:
         results = self._get(GEOCODE_URL, params).get("results") or []
         if not results:
             return None
-        # населённый пункт (PPL*), а не аэропорт или район с тем же названием
-        r = next((x for x in results if str(x.get("feature_code") or "").startswith("PPL")), results[0])
+        # только населённый пункт (PPL*): аэропорт или район с тем же названием не принимается
+        r = next((x for x in results if str(x.get("feature_code") or "PPL").startswith("PPL")), None)
+        if r is None:
+            return None
         return Location(name=r.get("name") or city, latitude=float(r["latitude"]), longitude=float(r["longitude"]),
                         country_code=r.get("country_code"))
 

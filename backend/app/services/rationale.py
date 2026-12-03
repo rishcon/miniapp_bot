@@ -274,8 +274,7 @@ def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, 
     for f in ((leg.get("precheck") or {}).get("findings") or [])[:3]:
         if f.get("impact") not in ("for", "against") or f.get("stale"):
             continue
-        src = f.get("sourceName") or "источник"
-        points.append({"kind": "news", "text": f"Новости ({src}): {f['statement']}",
+        points.append({"kind": "news", "text": f"Новости: {f['statement']}",
                        "stance": FOR if f["impact"] == "for" else AGAINST, "url": f.get("url") or ""})
     return points
 

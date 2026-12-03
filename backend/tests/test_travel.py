@@ -113,3 +113,20 @@ def test_ai_answers_matched_by_index_even_with_echoed_hints() -> None:
         _clean(db)
         assert travel.ensure_places(db, s, teams, ai_client=ai, geo_client=FakeGeo(), now=START) == 2
         _clean(db)
+
+
+def test_geocode_accepts_only_populated_places() -> None:
+    import httpx
+
+    from app.providers.open_meteo import OpenMeteoClient
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        name = request.url.params["name"]
+        if name == "Nizhny Novgorod":  # Open-Meteo знает по этому написанию только аэропорт
+            return httpx.Response(200, json={"results": [{"name": "Аэропорт", "feature_code": "AIRP", "latitude": 56.2, "longitude": 43.8}]})
+        return httpx.Response(200, json={"results": [{"name": "Нижний Новгород", "feature_code": "PPLA", "latitude": 56.33,
+                                                      "longitude": 44.0, "country_code": "RU"}]})
+
+    with OpenMeteoClient(transport=httpx.MockTransport(handler)) as geo:
+        assert geo.geocode("Nizhny Novgorod", "RU") is None
+        assert geo.geocode("Нижний Новгород", "RU").name == "Нижний Новгород"

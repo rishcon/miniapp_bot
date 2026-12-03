@@ -224,3 +224,11 @@ def test_stance_marks_removed_from_risks() -> None:
     out = good_output()
     out.legs[0].risks = ["[против] Соперник выиграл 4 из 5."]
     assert clean_output(out).legs[0].risks == ["Соперник выиграл 4 из 5."]
+
+
+def test_source_names_removed_from_user_text() -> None:
+    from app.ai.explainer import clean_text
+
+    assert clean_text("У Каролины не сыграют Элерс (по данным Flashscore) и Станковен.") == "У Каролины не сыграют Элерс и Станковен."
+    assert clean_text("Коэффициент Winline.ru 1.55, у 1xBet.kz 1.45.") == "Коэффициент Winline 1.55, у 1xBet 1.45."
+    assert clean_text("Травм нет по данным поставщика травм.") == "Травм нет."
