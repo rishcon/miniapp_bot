@@ -11,6 +11,7 @@ import {
 import { DEMO_DATA_BADGE } from '../data/mockData';
 import { PrecheckDetails, precheckSummaryLine } from './PrecheckBlock';
 import { BookTotals } from './ui/BookTotals';
+import { WhyList } from './ui/WhyList';
 import { CARD, CARD_DIVIDE, expressResultStatus, expressStarted, LegRow } from './ui/ExpressCard';
 import { triggerHaptic } from '../services/telegram';
 import { ExpressPrediction, UserSettings } from '../types/analytics';
@@ -182,6 +183,41 @@ export function ExpressDetailPage({
           </div>
         </section>
 
+        {/* Почему эти события: доводы с числами по каждому событию + краткий текст ИИ по тем же фактам */}
+        {express.legs.some((l) => (l.rationale ?? []).length > 0 || express.aiExplanation) && (
+          <section aria-label="Почему эти события" className="space-y-3">
+            <h2 className="px-1 text-[20px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">Почему эти события</h2>
+            {express.aiExplanation?.summary && (
+              <p className="px-1 text-[15px] leading-relaxed text-[#3C3C43] dark:text-[#EBEBF5]/80">{express.aiExplanation.summary}</p>
+            )}
+            <div className={`${CARD} ${CARD_DIVIDE}`}>
+              {express.legs.map((leg) => {
+                const ai = express.aiExplanation?.legs.find((x) => x.matchId === leg.matchId);
+                if (!ai && !(leg.rationale ?? []).length) return null;
+                return (
+                  <div key={leg.id} className="px-4 py-3.5 space-y-2">
+                    <p className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
+                      {leg.outcomeText}
+                      <span className="block text-[13px] font-normal text-[#8E8E93]">
+                        {leg.participantA} — {leg.participantB}
+                      </span>
+                    </p>
+                    {ai?.explanation && (
+                      <p className="text-[15px] leading-relaxed text-[#111111] dark:text-[#F5F5F7]">{ai.explanation}</p>
+                    )}
+                    <WhyList points={leg.rationale} />
+                  </div>
+                );
+              })}
+            </div>
+            {express.aiExplanation && (
+              <p className="px-1 text-[12px] text-[#8E8E93]">
+                Текст составлен ИИ только по перечисленным фактам. Исходы выбирает рынок букмекеров, а не ИИ.
+              </p>
+            )}
+          </section>
+        )}
+
         {/* Ключевые данные */}
         <section className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-y border-[#E5E5EA] dark:border-[#2C2C2E] text-[15px]">
           {[
@@ -199,50 +235,6 @@ export function ExpressDetailPage({
         {/* Разделы отчёта: по нажатию */}
       <section>
         <div className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E]">
-          <ExpandableSection
-            id="conclusion"
-            title="Аналитическая оценка"
-            icon={<IoDocumentTextOutline className="w-[18px] h-[18px]" aria-hidden="true" />}
-            isOpen={openSections.conclusion}
-            onToggle={toggleSection}
-          >
-            {express.aiExplanation ? (
-              <div className="space-y-3">
-                <p className="text-[14px] text-[#111111] dark:text-[#F5F5F7] leading-relaxed">
-                  {express.aiExplanation.summary}
-                </p>
-                {express.aiExplanation.legs.map((item) => {
-                  const leg = express.legs.find((l) => l.matchId === item.matchId);
-                  if (!leg) return null;
-                  return (
-                    <div key={item.matchId} className="space-y-1">
-                      <p className="text-[13px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
-                        {leg.participantA} — {leg.participantB}: {leg.outcomeText}
-                      </p>
-                      <p className="text-[13.5px] text-[#3A3A3C] dark:text-[#D1D1D6] leading-relaxed">
-                        {item.explanation}
-                      </p>
-                      {item.risks.length > 0 && (
-                        <ul className="list-disc pl-5 text-[12.5px] text-[#6E6E73] dark:text-[#8E8E93] space-y-0.5">
-                          {item.risks.map((risk) => (
-                            <li key={risk}>{risk}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  );
-                })}
-                <p className="text-[11.5px] text-[#8E8E93]">
-                  {express.aiExplanation.note} Модель: {express.aiExplanation.model}.
-                </p>
-              </div>
-            ) : (
-              <p className="text-[14px] text-[#111111] dark:text-[#F5F5F7] leading-relaxed">
-                {express.analyticalConclusion}
-              </p>
-            )}
-          </ExpandableSection>
-
           {(express.legs.some((l) => l.precheck) || (express.rejectedCandidates ?? []).length > 0) && (
             <ExpandableSection
               id="precheck"

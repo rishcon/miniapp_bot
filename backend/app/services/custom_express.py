@@ -129,6 +129,9 @@ def build_custom(db: Session, settings: Settings, p: CustomParams, owner_telegra
         if mc:
             leg["modelCheck"] = mc
             leg["calculatedProbabilityPct"] = mc["modelPct"]
+    from app.services import rationale
+
+    rationale.attach(db, legs)
     n = max([int(r.id.rsplit("-", 1)[-1]) for r in existing if r.id.rsplit("-", 1)[-1].isdigit()] + [0]) + 1
     report_id = f"{PREFIX}{p.date}-{n}"
     report = ExpressReport(id=report_id, date=p.date, title=f"Мой экспресс №{n}", is_demo=False)

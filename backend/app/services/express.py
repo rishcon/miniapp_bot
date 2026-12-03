@@ -388,7 +388,9 @@ def express_payload(
         "summaryNote": f"{len(legs)} события из разных матчей; общий коэффициент {total:.2f}"
                        + (f" у {bookmaker}" if bookmaker else "") + ".",
         "analyticalConclusion": " ".join(
-            f"{leg['participantA']} — {leg['participantB']}: {leg['outcomeText']}. {leg_reasoning(leg)}" for leg in legs
+            f"{leg['participantA']} — {leg['participantB']}: {leg['outcomeText']}. "
+            + (" ".join(p["text"] for p in leg["rationale"] if p["stance"] != "against") if leg.get("rationale")
+               else leg_reasoning(leg)) for leg in legs
         ) + " " + METHOD_NOTE,
         "verificationStages": stages,
         "sources": [
@@ -487,6 +489,7 @@ def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], repo
         "limitations": " ".join(LIMITATIONS), "changeHistory": history, "changeReason": leg.get("changeReason"),
         "precheck": leg.get("precheck"), "modelCheck": leg.get("modelCheck"),
         "bookmaker": (leg.get("oddsQuote") or {}).get("bookmaker"),
+        "rationale": leg.get("rationale") or [],
     }
     payload["predictionStatus"] = leg["status"]
     payload["analyticsAvailable"] = True
@@ -572,6 +575,9 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
             if mc:  # режим наблюдения: вероятность модели показывается, на отбор не влияет
                 leg["modelCheck"] = mc
                 leg["calculatedProbabilityPct"] = mc["modelPct"]
+        from app.services import rationale
+
+        rationale.attach(db, legs)  # «почему этот исход» — после проверки новостей, чтобы учесть её факты
         report_id = f"exp-{local_date}-{index}"
         report = ExpressReport(id=report_id, date=local_date, title=f"Экспресс №{index}", is_demo=False)
         db.add(report)

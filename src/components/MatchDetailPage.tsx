@@ -49,6 +49,7 @@ import {
   PredictionStatusLabel,
   TeamLogo,
 } from './ui/SportPrimitives';
+import { WhyList } from './ui/WhyList';
 
 interface MatchDetailPageProps {
   match: MatchItem;
@@ -472,7 +473,14 @@ export function MatchDetailPage({
                   <span key={m as string}>· {m}</span>
                 ))}
               </div>
-              {prediction.reasoning && <ClampText text={prediction.reasoning} />}
+              {prediction.rationale && prediction.rationale.length > 0 ? (
+                <div className="pt-1 space-y-2">
+                  <p className="text-[13px] font-semibold text-[#8E8E93]">Почему этот исход</p>
+                  <WhyList points={prediction.rationale} />
+                </div>
+              ) : (
+                prediction.reasoning && <ClampText text={prediction.reasoning} />
+              )}
             </section>
 
             {prediction.precheck && (

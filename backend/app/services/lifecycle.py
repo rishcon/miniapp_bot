@@ -306,6 +306,9 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
         if not changed_any:
             continue
         reasons += rebalance_bookmaker(payload["legs"], settings, now)
+        from app.services import rationale
+
+        rationale.attach(db, payload["legs"])  # обоснование по свежим данным (кэфы, составы, форма)
         status_before = latest.status
         new_payload = express_payload(
             report.id, report.title, report.date, payload["legs"], now, payload["verificationStages"],
@@ -361,6 +364,9 @@ def refresh_express_odds(db: Session, settings: Settings, report: ExpressReport,
     if not touched:
         return False, []
     notes = rebalance_bookmaker(legs, settings, now, cancel=False)
+    from app.services import rationale
+
+    rationale.attach(db, legs)
     after = [(leg["odds"], (leg.get("oddsQuote") or {}).get("bookmaker"),
               sorted((e["bookmaker"], e["odds"]) for e in leg.get("oddsCompare") or [])) for leg in legs]
     history = payload["changeHistory"]

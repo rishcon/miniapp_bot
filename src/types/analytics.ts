@@ -344,6 +344,14 @@ export interface DataLimitations {
   notes: string;
 }
 
+/** Довод «почему этот исход»: факт с числами и отметкой за / против / нейтрально. */
+export interface RationalePoint {
+  kind: string;
+  text: string;
+  stance: 'for' | 'against' | 'neutral';
+  url?: string;
+}
+
 export interface MatchPredictionSummary {
   outcomeText: string;
   outcomeType: PredictionOutcomeType;
@@ -363,6 +371,8 @@ export interface MatchPredictionSummary {
   changeHistory: ChangeHistoryEntry[];
   /** Проверка новостей, составов, отдыха и погоды перед сборкой экспресса. */
   precheck?: PickPrecheck | null;
+  /** Почему выбран этот исход. */
+  rationale?: RationalePoint[];
 }
 
 /** Собственная модель model-v1 (режим наблюдения: на выбор исхода не влияет). */
@@ -538,6 +548,8 @@ export interface ExpressLeg {
   gamePeriod: string;
   odds: number;
   oddsQuote?: OddsQuote;
+  /** Почему выбран этот исход: доводы с числами. */
+  rationale?: RationalePoint[];
   /** Коэффициент того же исхода у предпочтительных контор (1xBet, Winline, Olimpbet), по убыванию. */
   oddsCompare?: Array<{ bookmaker: string; odds: number; fetchedAt?: string }>;
   modelCheck?: ModelLegCheck;
