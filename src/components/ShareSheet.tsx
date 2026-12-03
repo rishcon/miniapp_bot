@@ -4,13 +4,15 @@ import { getTelegramWebApp, triggerHaptic } from '../services/telegram';
 import { BottomSheet } from './ui/BottomSheet';
 import { CARD, CARD_DIVIDE } from './ui/ExpressCard';
 
-type Option = 'telegram' | 'apps' | 'bot';
+type Option = 'share' | 'save' | 'bot';
 
 /**
- * «Поделиться» экспрессом:
- * — Telegram: штатное окно «выберите чат» (shareMessage, Bot API 8.0), на старых клиентах — t.me/share;
- * — другие приложения: системное меню телефона с картинкой (navigator.share), иначе сохранение файла (downloadFile);
- * — чат с ботом: бот присылает картинку, оттуда обычное «Переслать» — работает всегда.
+ * «Поделиться» экспрессом — только картинка, как обычное фото от самого человека (без «с помощью @бота»):
+ * — системное меню телефона с файлом (navigator.share): Telegram, WhatsApp, Instagram и др.;
+ * — сохранение картинки (WebApp.downloadFile, Bot API 8.0);
+ * — запасной путь: бот присылает картинку в чат с ним, при пересылке — «Скрыть имя отправителя».
+ * Окно Telegram «выберите чат» (shareMessage) не используется: Telegram всегда подписывает такие сообщения
+ * «с помощью @бота» и показывал серую заглушку вместо части картинки (замечание заказчика 03.12.2026).
  */
 export function ShareSheet({
   open,
@@ -25,15 +27,7 @@ export function ShareSheet({
 }) {
   const [busy, setBusy] = useState<Option | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [fallback, setFallback] = useState<{ url: string; text: string } | null>(null);
   const tg = getTelegramWebApp();
-
-  /** Обычная ссылка «Поделиться» Telegram — открывает выбор чата в любом клиенте. Только картинка, без текста. */
-  const shareByLink = (url: string, _text?: string) => {
-    const link = `https://t.me/share/url?url=${encodeURIComponent(url)}`;
-    if (tg?.openTelegramLink) tg.openTelegramLink(link);
-    else window.open(link, '_blank');
-  };
 
   const run = async (opt: Option, action: () => Promise<string | null>) => {
     if (busy) return;
@@ -49,30 +43,12 @@ export function ShareSheet({
     }
   };
 
-  const toTelegram = async (): Promise<string | null> => {
-    const info = await sportiqApi.shareExpress(expressId, 'telegram');
-    setFallback({ url: info.photoUrl, text: info.text });
-    // Окно «выберите чат» (shareMessage) есть в официальных клиентах с Bot API 8.0; в Unigram и старых версиях —
-    // обычная ссылка «Поделиться».
-    const native = info.preparedMessageId && tg?.shareMessage && (tg.isVersionAtLeast?.('8.0') ?? false)
-      && tg.platform !== 'unigram' && tg.platform !== 'unknown';
-    if (native && tg?.shareMessage) {
-      const onFailed = () => {
-        tg.offEvent?.('shareMessageFailed', onFailed);
-        shareByLink(info.photoUrl, info.text);
-      };
-      tg.onEvent?.('shareMessageFailed', onFailed);
-      tg.shareMessage(info.preparedMessageId!, (sent) => {
-        tg.offEvent?.('shareMessageFailed', onFailed);
-        if (sent) {
-          triggerHaptic('success');
-          onClose();
-        }
-      });
-      return null;
-    }
-    shareByLink(info.photoUrl, info.text);
-    return null;
+  const canSave = Boolean(tg?.downloadFile && (tg.isVersionAtLeast?.('8.0') ?? false));
+
+  const save = async (): Promise<string | null> => {
+    const info = await sportiqApi.shareExpress(expressId, 'link');
+    tg!.downloadFile!({ url: info.pngUrl, file_name: `${title}.png` });
+    return 'Картинка сохраняется — дальше её можно отправить как обычное фото.';
   };
 
   const toApps = async (): Promise<string | null> => {
@@ -87,25 +63,21 @@ export function ShareSheet({
         if (e instanceof DOMException && e.name === 'AbortError') return null; // закрыли меню
       }
     }
-    if (tg?.downloadFile && (tg.isVersionAtLeast?.('8.0') ?? false)) {
-      const info = await sportiqApi.shareExpress(expressId, 'link');
-      tg.downloadFile({ url: info.pngUrl, file_name: `${title}.png` });
-      return 'Сохраните картинку — дальше её можно отправить в любое приложение.';
-    }
+    if (canSave) return save();
     await sportiqApi.shareExpress(expressId, 'bot');
-    return 'Этот телефон не открывает меню «Поделиться» из Telegram — картинка отправлена в чат с ботом: откройте её и нажмите «Переслать» или «Поделиться».';
+    return 'Этот телефон не открывает меню «Поделиться» из Telegram — картинка отправлена в чат с ботом. Перешлите её и нажмите «Скрыть имя отправителя».';
   };
 
   const toBot = async (): Promise<string | null> => {
     await sportiqApi.shareExpress(expressId, 'bot');
     triggerHaptic('success');
-    return 'Картинка в чате с ботом. Откройте её и нажмите «Переслать» или «Поделиться» — выйдут все приложения.';
+    return 'Картинка в чате с ботом. Перешлите её и в окне пересылки нажмите «Скрыть имя отправителя» — тогда бот не будет указан.';
   };
 
   const items: Array<{ id: Option; title: string; hint: string; action: () => Promise<string | null> }> = [
-    { id: 'telegram', title: 'Отправить в Telegram', hint: 'Выбрать чат, группу или канал', action: toTelegram },
-    { id: 'apps', title: 'Другие приложения', hint: 'WhatsApp, Instagram, сохранить картинку', action: toApps },
-    { id: 'bot', title: 'Прислать в чат с ботом', hint: 'Оттуда — «Переслать» куда угодно', action: toBot },
+    { id: 'share', title: 'Поделиться', hint: 'Telegram, WhatsApp, Instagram — как обычное фото', action: toApps },
+    ...(canSave ? [{ id: 'save' as const, title: 'Сохранить картинку', hint: 'В галерею телефона', action: save }] : []),
+    { id: 'bot', title: 'Прислать в чат с ботом', hint: 'Если меню «Поделиться» не открылось', action: toBot },
   ];
 
   return (
@@ -126,15 +98,6 @@ export function ShareSheet({
           </button>
         ))}
       </div>
-      {fallback && (
-        <button
-          type="button"
-          onClick={() => shareByLink(fallback.url, fallback.text)}
-          className="w-full px-1 text-left text-[15px] text-[#007AFF] dark:text-[#0A84FF] pressable"
-        >
-          Окно не открылось? Отправить ссылкой
-        </button>
-      )}
       {note && (
         <p role="status" className="px-1 text-[15px] leading-snug text-[#111111] dark:text-[#F5F5F7]">
           {note}
