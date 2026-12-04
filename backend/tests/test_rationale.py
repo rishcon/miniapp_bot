@@ -105,3 +105,21 @@ def test_context_findings_never_veto_and_are_not_stale_by_kind() -> None:
     assert decide([ctx, dict(ctx)], [], now)[0] == "keep"
     assert is_stale(ctx, now) is False
     assert is_stale({**ctx, "published": "2026-11-20"}, now) is True
+
+
+def test_squad_value_point() -> None:
+    """Стоимость стартовых составов: «за», если у нашей стороны в 1,5 раза дороже; для тотала — нейтрально."""
+    card = {"participantA": "Тоттенхэм", "participantB": "Фулхэм",
+            "lineups": {"squad": {"home": {"value": 420_000_000, "age": 26.4, "height": 184, "predicted": True},
+                                  "away": {"value": 180_500_000, "age": 28.9, "height": 182, "predicted": False}}}}
+    leg = {"participantA": "Тоттенхэм", "participantB": "Фулхэм", "sport": "football",
+           "selection": {"market": "win", "side": "home", "line": None}}
+    p = {x["kind"]: x for x in rationale.build(card, leg)}["squad"]
+    assert p["text"] == ("Состав (вероятные составы): стоимость стартового состава Тоттенхэм — €420 млн, "
+                         "Фулхэм — €180 млн; средний возраст 26,4 и 28,9 года.")
+    assert p["stance"] == "for"
+    leg["selection"] = {"market": "win", "side": "away", "line": None}
+    assert {x["kind"]: x for x in rationale.build(card, leg)}["squad"]["stance"] == "against"
+    leg["selection"] = {"market": "total", "side": "over", "line": 2.5}
+    assert {x["kind"]: x for x in rationale.build(card, leg)}["squad"]["stance"] == "neutral"
+    assert rationale.money(770_000) == "€770 тыс."

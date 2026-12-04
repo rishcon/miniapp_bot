@@ -1324,6 +1324,22 @@ def lineup_block(db: Session, match: Match, fm: FootballMatch, lineups: dict[str
                         "status": "starting" if p["group"] == "starter" else "questionable"})
         return out
 
+    def squad(side: str) -> dict[str, Any] | None:
+        """Стартовый состав в цифрах: стоимость, средний возраст и рост (если известны у большинства игроков)."""
+        row = lineups.get(side)
+        if row is None:
+            return None
+        st = [p for p in row.players if p.get("group") == "starter"]
+        need = max(5, round(len(st) * 0.8))
+        vals = [p["market_value"] for p in st if p.get("market_value")]
+        ages = [p["age"] for p in st if p.get("age")]
+        heights = [p["height"] for p in st if p.get("height")]
+        out = {"value": sum(vals) if len(vals) >= need else None,
+               "age": round(sum(ages) / len(ages), 1) if len(ages) >= need else None,
+               "height": round(sum(heights) / len(heights)) if len(heights) >= need else None,
+               "players": len(st), "predicted": row.status == "predicted"}
+        return out if any(out[k] for k in ("value", "age", "height")) else None
+
     h, a = lineups.get("home"), lineups.get("away")
     confirmed = all(x is not None and x.status == "confirmed" for x in (h, a))
     predicted = any(x is not None and x.status == "predicted" for x in (h, a))
@@ -1333,7 +1349,8 @@ def lineup_block(db: Session, match: Match, fm: FootballMatch, lineups: dict[str
             "confirmedAt": _utc(max(x.fetched_at for x in (h, a) if x)).isoformat() if (h or a) else None,
             "source": SOURCE_LABEL + ("; вероятный состав (прогноз поставщика, не заявка)" if predicted else
                                       "" if known else "; получено после начала матча — до игры не подтверждено"),
-            "sideAPlayers": players("home"), "sideBPlayers": players("away")}
+            "sideAPlayers": players("home"), "sideBPlayers": players("away"),
+            "squad": {s: q for s in ("home", "away") if (q := squad(s))}}
 
 
 def refresh_cards(db: Session, sports: tuple[str, ...] = ("football",)) -> int:

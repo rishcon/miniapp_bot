@@ -185,8 +185,41 @@ export function FootballTeamStats({ details }: { details: FootballDetails }) {
   );
 }
 
-function PitchPlayer({ p, side }: { p: FootballLineupPlayer; side: 'home' | 'away' }) {
+type PlayerMetric = 'rating' | 'value' | 'age' | 'height';
+
+const METRIC_LABELS: Record<PlayerMetric, string> = {
+  rating: 'Рейтинг',
+  value: 'Стоимость',
+  age: 'Возраст',
+  height: 'Рост',
+};
+
+/** Стоимость в евро: «€17,4 млн», «€120 млн», «€770 тыс.». */
+function formatMoney(v: number): string {
+  if (v >= 100_000_000) return `€${Math.round(v / 1e6)} млн`;
+  if (v >= 1_000_000) return `€${(v / 1e6).toFixed(1).replace('.', ',')} млн`;
+  return `€${Math.round(v / 1e3)} тыс.`;
+}
+
+/** Короткая подпись под игроком на поле: «€17,4M», «€770K». */
+function shortMoney(v: number): string {
+  if (v >= 1_000_000) return `€${(v / 1e6).toFixed(v >= 10_000_000 ? 0 : 1).replace('.', ',')}M`;
+  return `€${Math.round(v / 1e3)}K`;
+}
+
+function metricOf(p: FootballLineupPlayer, m: PlayerMetric): string | null {
+  if (m === 'rating') {
+    const r = p.rating ?? p.average_rating;
+    return r !== null && r !== undefined ? Number(r).toFixed(1) : null;
+  }
+  if (m === 'value') return p.market_value ? shortMoney(p.market_value) : null;
+  if (m === 'age') return p.age ? `${p.age}` : null;
+  return p.height ? `${p.height}` : null;
+}
+
+function PitchPlayer({ p, side, metric }: { p: FootballLineupPlayer; side: 'home' | 'away'; metric: PlayerMetric }) {
   const label = (p.name ?? p.list_name ?? '').split(' ')[0];
+  const value = metricOf(p, metric);
   return (
     <div className="flex flex-col items-center w-[58px] min-w-0">
       <div
@@ -202,11 +235,25 @@ function PitchPlayer({ p, side }: { p: FootballLineupPlayer; side: 'home' | 'awa
         )}
       </div>
       <span className={`mt-0.5 text-[10.5px] leading-tight text-center truncate max-w-full ${TEXT}`}>{label}</span>
-      {p.rating !== null && p.rating !== undefined && (
-        <span className={`text-[9.5px] tabular-nums ${MUTED}`}>{p.rating.toFixed(1)}</span>
-      )}
+      {value && <span className={`text-[9.5px] tabular-nums ${MUTED}`}>{value}</span>}
     </div>
   );
+}
+
+/** Итог стартового состава: стоимость, средний возраст и рост (если известны у большинства). */
+function squadSummary(players: FootballLineupPlayer[]): string | null {
+  const st = players.filter((p) => p.group === 'starter');
+  const need = Math.max(5, Math.round(st.length * 0.8));
+  const vals = st.map((p) => p.market_value).filter((v): v is number => !!v);
+  const ages = st.map((p) => p.age).filter((v): v is number => !!v);
+  const hs = st.map((p) => p.height).filter((v): v is number => !!v);
+  const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+  const parts = [
+    vals.length >= need ? formatMoney(vals.reduce((s, x) => s + x, 0)) : null,
+    ages.length >= need ? `средний возраст ${avg(ages).toFixed(1).replace('.', ',')}` : null,
+    hs.length >= need ? `рост ${Math.round(avg(hs))} см` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
 }
 
 function rowsOf(players: FootballLineupPlayer[]): FootballLineupPlayer[][] {
@@ -225,6 +272,7 @@ export function FootballPitch({ details }: { details: FootballDetails }) {
   const home = details.lineups?.home;
   const away = details.lineups?.away;
   if (!home && !away) return null;
+  const [metric, setMetric] = useState<PlayerMetric>('rating');
   const homeRows = home ? rowsOf(home.players) : [];
   const awayRows = away ? rowsOf(away.players) : [];
   const known = home?.knownBeforeKickoff || away?.knownBeforeKickoff;
@@ -233,12 +281,22 @@ export function FootballPitch({ details }: { details: FootballDetails }) {
     (details.lineups?.[side]?.players ?? []).filter((p) => p.group === 'substitute');
   const coach = (side: 'home' | 'away') =>
     (details.lineups?.[side]?.players ?? []).find((p) => p.group === 'coach');
+  const starters = [...(home?.players ?? []), ...(away?.players ?? [])].filter((p) => p.group === 'starter');
+  const metrics = (Object.keys(METRIC_LABELS) as PlayerMetric[]).filter((m) => starters.some((p) => metricOf(p, m)));
+  const shown: PlayerMetric = metrics.includes(metric) ? metric : (metrics[0] ?? 'rating');
   return (
     <Section
       title={predicted ? 'Вероятная расстановка' : 'Расстановка'}
       subtitle={`${home?.formation ?? '—'} — ${away?.formation ?? '—'}`}
     >
       <div className="space-y-3">
+        {metrics.length > 1 && (
+          <Segmented
+            items={metrics.map((m) => ({ id: m, label: METRIC_LABELS[m] }))}
+            value={shown}
+            onChange={setMetric}
+          />
+        )}
         <div className="relative rounded-[12px] border border-[#D1D1D6] dark:border-[#3A3A3C] bg-[#F7FBF7] dark:bg-[#15201A] overflow-hidden">
           <div className="absolute inset-x-0 top-1/2 border-t border-[#D1D1D6] dark:border-[#3A3A3C]" />
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[70px] h-[70px] rounded-full border border-[#D1D1D6] dark:border-[#3A3A3C]" />
@@ -248,7 +306,7 @@ export function FootballPitch({ details }: { details: FootballDetails }) {
             {awayRows.map((row, i) => (
               <div key={`a${i}`} className="flex justify-around px-1">
                 {row.map((p) => (
-                  <PitchPlayer key={p.id} p={p} side="away" />
+                  <PitchPlayer key={p.id} p={p} side="away" metric={shown} />
                 ))}
               </div>
             ))}
@@ -256,7 +314,7 @@ export function FootballPitch({ details }: { details: FootballDetails }) {
             {[...homeRows].reverse().map((row, i) => (
               <div key={`h${i}`} className="flex justify-around px-1">
                 {row.map((p) => (
-                  <PitchPlayer key={p.id} p={p} side="home" />
+                  <PitchPlayer key={p.id} p={p} side="home" metric={shown} />
                 ))}
               </div>
             ))}
@@ -268,6 +326,11 @@ export function FootballPitch({ details }: { details: FootballDetails }) {
               {details.teams?.[side]}
               {coach(side) && <span className={`font-normal ${MUTED}`}> · тренер {coach(side)?.name}</span>}
             </p>
+            {squadSummary(details.lineups?.[side]?.players ?? []) && (
+              <p className={`text-[12.5px] tabular-nums ${MUTED}`}>
+                Стартовый состав: {squadSummary(details.lineups?.[side]?.players ?? [])}
+              </p>
+            )}
             {subs(side).length > 0 && (
               <p className={`text-[12.5px] ${MUTED} leading-snug`}>
                 Запасные:{' '}

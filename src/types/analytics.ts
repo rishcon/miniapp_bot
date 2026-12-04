@@ -764,6 +764,11 @@ export interface FootballLineupPlayer {
   formation_line: number | null;
   formation_order: number | null;
   rating: number | null;
+  average_rating?: number | null;
+  age?: number | null;
+  height?: number | null;
+  /** Рыночная стоимость, евро. */
+  market_value?: number | null;
   sub_in_minute: string | null;
   sub_out_minute: string | null;
 }

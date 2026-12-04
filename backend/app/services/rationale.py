@@ -34,6 +34,18 @@ def _plural(n: int, one: str, few: str, many: str) -> str:
     return few if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else many
 
 
+SQUAD_RATIO = 1.5  # стоимость состава в 1,5 раза больше — довод «за» исход этой стороны
+
+
+def money(value: float) -> str:
+    """Стоимость в евро: «€17,4 млн», «€120 млн», «€770 тыс.»."""
+    if value >= 100_000_000:
+        return f"€{value / 1e6:.0f} млн"
+    if value >= 1_000_000:
+        return f"€{value / 1e6:.1f} млн".replace(".", ",")
+    return f"€{value / 1e3:.0f} тыс."
+
+
 def _point(text: str, stance: str, kind: str) -> dict[str, str]:
     return {"kind": kind, "text": text, "stance": stance}
 
@@ -227,6 +239,20 @@ def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, 
                 if abs(diff) >= 2:
                     stance = AGAINST if (s_ == side) == (diff > 0) else FOR
             points.append(_point(f"Потери: у {team} не сыграют {len(players)} — {names_txt}{more}.", stance, "absences"))
+
+    # Состав в цифрах: стоимость стартовых составов, возраст
+    sq = (card.get("lineups") or {}).get("squad") or {}
+    sh, sw = sq.get("home") or {}, sq.get("away") or {}
+    if sh.get("value") and sw.get("value"):
+        tag = " (вероятные составы)" if sh.get("predicted") or sw.get("predicted") else ""
+        text = f"Состав{tag}: стоимость стартового состава {a} — {money(sh['value'])}, {b} — {money(sw['value'])}"
+        if sh.get("age") and sw.get("age"):
+            text += f"; средний возраст {sh['age']:.1f} и {sw['age']:.1f} года".replace(".", ",")
+        stance = NEUTRAL
+        if side and market in ("win", "handicap"):
+            ratio = (sh if side == "home" else sw)["value"] / (sw if side == "home" else sh)["value"]
+            stance = FOR if ratio >= SQUAD_RATIO else AGAINST if ratio <= 1 / SQUAD_RATIO else NEUTRAL
+        points.append(_point(text + ".", stance, "squad"))
 
     # График: отдых и перелёты
     if sched:
