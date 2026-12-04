@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  matchWhere,
   computeHistorySummaryStats,
   computeTotalOdds,
   deriveExpressIsChanged,
@@ -301,4 +302,12 @@ test('computeBookmakerStats: итог отдельно по каждой кон�
   assert.deepEqual(by['Winline'], { bookmaker: 'Winline', settled: 2, won: 1, profit: 1.08 });
   // у Olimpbet проигранного экспресса не было целиком — в итог не входит
   assert.deepEqual(by['Olimpbet'], { bookmaker: 'Olimpbet', settled: 1, won: 1, profit: 2.1 });
+});
+
+test('matchWhere: вид спорта · страна · турнир, без повтора страны', () => {
+  assert.equal(matchWhere({ sport: 'football', country: 'Англия', tournament: 'Английская Премьер-лига' }),
+    'Футбол · Английская Премьер-лига');
+  assert.equal(matchWhere({ sport: 'football', country: 'Россия', tournament: 'Чемпионат России' }), 'Футбол · Чемпионат России');
+  assert.equal(matchWhere({ sport: 'hockey', country: 'США', tournament: 'НХЛ' }), 'Хоккей · США · НХЛ');
+  assert.equal(matchWhere({ sport: 'volleyball', tournament: 'Суперлига' }), 'Волейбол · Суперлига');
 });

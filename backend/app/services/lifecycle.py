@@ -596,7 +596,7 @@ def settle(db: Session, settings: Settings) -> int:
             initial = first_legs.get(leg["matchId"], leg)
             item = {
                 "matchId": leg["matchId"], "sport": leg["sport"], "countryCode": leg.get("countryCode"),
-                "competitionId": leg["competitionId"], "tournament": leg["tournament"], "leagueLogoUrl": leg.get("leagueLogoUrl"),
+                "competitionId": leg["competitionId"], "tournament": leg["tournament"], "country": leg.get("country"), "leagueLogoUrl": leg.get("leagueLogoUrl"),
                 "participantA": leg["participantA"], "participantB": leg["participantB"],
                 "participantALogoUrl": leg.get("participantALogoUrl"), "participantBLogoUrl": leg.get("participantBLogoUrl"),
                 "outcomeText": leg["outcomeText"], "odds": leg["odds"], "actualScore": actual, "status": status,

@@ -28,6 +28,7 @@ import {
   OUTCOME_TYPE_LABELS,
   shiftIsoDate,
   SPORT_LABELS,
+  matchWhere,
 } from '../utils/analyticsLogic';
 import { HistoryStats, StatItem } from './HistoryStats';
 import { BookmakerIcon } from './ui/BookmakerIcon';
@@ -128,9 +129,12 @@ function HistoryExpressCard({
             onClick={() => (leg.matchId && onSelectMatch ? onSelectMatch(leg.matchId) : onOpen())}
             className={`relative overflow-hidden w-full text-left px-4 py-3 block pressable result-tint ${TINT[st].bg} ${st === 'live' ? 'live-sheen' : ''}`}
           >
+            <span className="mb-0.5 flex items-center gap-1.5 text-[13px] text-[#8E8E93] min-w-0">
+              <SportIcon sport={leg.sport} className="w-[13px] h-[13px] shrink-0" />
+              <span className="truncate">{matchWhere(leg)}</span>
+            </span>
             <span className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 flex items-center gap-1.5">
-                <SportIcon sport={leg.sport} className="w-[14px] h-[14px] shrink-0 text-[#8E8E93]" />
                 <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7] truncate">
                   {leg.participantA} — {leg.participantB}
                 </span>
@@ -444,7 +448,7 @@ export function HistoryPage({
                           size="xs"
                         />
                         <CountryFlag code={leg.countryCode} />
-                        <span className="truncate">{leg.tournament}</span>
+                        <span className="truncate">{matchWhere(leg)}</span>
                       </span>
                       <span className={`font-medium shrink-0 ${getHistoryStatusColor(leg.status)}`}>
                         {HISTORY_STATUS_LABELS[leg.status]}
@@ -514,7 +518,7 @@ export function HistoryPage({
                 />
                 <CountryFlag code={selectedDetail.item.countryCode} />
                 <span className="truncate">
-                  {SPORT_LABELS[selectedDetail.item.sport]} · {selectedDetail.item.tournament}
+                  {matchWhere(selectedDetail.item)}
                 </span>
               </span>
               <span className={`font-semibold shrink-0 ${getHistoryStatusColor(selectedDetail.item.status)}`}>

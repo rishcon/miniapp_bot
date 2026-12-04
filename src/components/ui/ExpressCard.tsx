@@ -3,7 +3,7 @@ import { BookmakerIcon } from './BookmakerIcon';
 import { BookTotals, staleBooksNote } from './BookTotals';
 import { SportIcon } from './SportPrimitives';
 import { ExpressLeg, ExpressPrediction, LegResultStatus } from '../../types/analytics';
-import { formatTimeInTimezone, getNextScheduledCheck, isOddsQuoteStale } from '../../utils/analyticsLogic';
+import { formatTimeInTimezone, matchWhere, getNextScheduledCheck, isOddsQuoteStale } from '../../utils/analyticsLogic';
 
 interface ExpressCardProps {
   express: ExpressPrediction;
@@ -206,9 +206,12 @@ export function LegRow({
       className={`relative overflow-hidden w-full text-left px-4 py-3 flex items-center gap-3 pressable result-tint ${TINT[status].bg} ${status === 'live' ? 'live-sheen' : ''}`}
     >
       <div className="min-w-0 flex-1">
+        <p className={`mb-0.5 flex items-center gap-1.5 text-[13px] ${MUTED} min-w-0`}>
+          <SportIcon sport={leg.sport} className="w-[13px] h-[13px] shrink-0" />
+          <span className="truncate">{matchWhere(leg)}</span>
+        </p>
         <div className="flex items-baseline justify-between gap-3">
           <span className="min-w-0 flex items-center gap-1.5">
-            <SportIcon sport={leg.sport} className="w-[14px] h-[14px] shrink-0 text-[#8E8E93]" />
             <span className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7] truncate">
               {leg.participantA} — {leg.participantB}
             </span>
@@ -231,7 +234,6 @@ export function LegRow({
         </div>
         {detailed && (
           <div className={`mt-1 space-y-1 text-[13px] tabular-nums ${MUTED}`}>
-            <p className="truncate">{leg.tournament}</p>
             {SHOW_MODEL && leg.modelCheck && (
               <p>
                 Рынок {Math.round(leg.modelCheck.marketPct)}% · модель {Math.round(leg.modelCheck.modelPct)}%

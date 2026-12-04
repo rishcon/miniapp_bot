@@ -58,11 +58,13 @@ def _book(name: str | None) -> str:
 
 
 def where(leg: dict[str, Any]) -> str:
-    """«Футбол · Англия · Английская Премьер-лига» — вид спорта, страна и турнир события."""
+    """«Хоккей · США · НХЛ» — вид спорта, страна и турнир события."""
     sport = SPORT_RU.get(leg.get("sport") or "", leg.get("sport") or "")
     country = leg.get("country")
     tournament = leg.get("tournament")
-    if country and tournament and country.lower() in tournament.lower():
+    stem = (country or "").lower()
+    stem = stem[:-1] if len(stem) >= 5 else stem  # «Россия» ~ «России», «Англия» ~ «Английская»
+    if country and tournament and stem in tournament.lower():
         country = None  # «Россия · Чемпионат России» — страна уже в названии
     return " · ".join(x for x in (sport, country, tournament) if x)
 

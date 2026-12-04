@@ -26,6 +26,16 @@ export const SPORT_LABELS: Record<SportId, string> = {
   tennis: 'Теннис',
 };
 
+/** «Хоккей · США · НХЛ» — вид спорта, страна и турнир (как на картинке «Поделиться»).
+ * Страна не повторяется, если уже есть в названии турнира («Чемпионат России»). */
+export function matchWhere(m: { sport: SportId; country?: string | null; tournament?: string | null }): string {
+  const tournament = m.tournament ?? '';
+  const c = (m.country ?? '').toLowerCase();
+  const stem = c.length >= 5 ? c.slice(0, -1) : c; // «Россия» ~ «России», «Англия» ~ «Английская»
+  const country = m.country && !tournament.toLowerCase().includes(stem) ? m.country : '';
+  return [SPORT_LABELS[m.sport], country, tournament].filter(Boolean).join(' · ');
+}
+
 export const SPORT_SCOPE_NOTES: Record<SportId, string> = {
   football: 'Только мужские турниры',
   hockey: 'Только мужские турниры',

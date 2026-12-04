@@ -641,6 +641,7 @@ export interface ExpressHistoryLeg {
   matchId?: string;
   sport: SportId;
   countryCode?: string;
+  country?: string;
   competitionId: string;
   tournament: string;
   leagueLogoUrl?: string;

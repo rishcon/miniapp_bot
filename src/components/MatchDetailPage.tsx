@@ -40,6 +40,7 @@ import {
   MATCH_STATUS_LABELS,
   OUTCOME_TYPE_LABELS,
   SPORT_LABELS,
+  matchWhere,
 } from '../utils/analyticsLogic';
 import {
   CountryFlag,
@@ -434,7 +435,7 @@ export function MatchDetailPage({
           <div className="flex items-center justify-center gap-1.5 text-[13px] text-[#8E8E93]">
             <LeagueLogo logoUrl={match.leagueLogoUrl} sport={match.sport} name={match.tournament} size="xs" />
             <span className="truncate">
-              {match.tournament}
+              {matchWhere(match)}
               {match.round ? ` · ${match.round}` : ''}
             </span>
           </div>

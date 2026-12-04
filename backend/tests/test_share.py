@@ -48,7 +48,7 @@ def test_share_prepares_telegram_message_and_sends_to_bot_chat(client: TestClien
     assert prep["user_id"] == "111" and '"type": "photo"' in prep["result"]
     assert "caption" not in prep["result"] and "reply_markup" not in prep["result"]  # только картинка
     assert '"photo_width": 1080' in prep["result"] and '"photo_height"' in prep["result"]
-    assert "Футбол · Англия · Английская Премьер-лига" in body["text"] and "SPORTIQ" not in body["text"]
+    assert "Футбол · Английская Премьер-лига" in body["text"] and "SPORTIQ" not in body["text"]
 
     res = client.post("/api/v1/expresses/exp-1/share?target=bot", headers=auth_headers)
     assert res.status_code == 200 and res.json()["sent"] is True
