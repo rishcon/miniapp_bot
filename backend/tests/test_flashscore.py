@@ -479,3 +479,16 @@ def test_prematch_parsers() -> None:
         "topScorers": [{"playerId": "p", "listName": "Рудони Д.", "goals": 3}]}]}}}
     t = prematch.parse_top_scorers(ts)["home"]
     assert t["season"]["AVG_GOALS"]["value"] == 1.083333 and t["topScorers"][0]["goals"] == 3
+
+
+def test_unchanged_list_page_skips_full_relink(tmp_path: Path, monkeypatch) -> None:  # noqa: ANN001
+    """Неизменившаяся страница турнира не запускает полный обход архива (держал блокировку SQLite ~15 с)."""
+    docs = [d for d in read_har(make_har(tmp_path)) if d.category in fs.LIST_CATEGORIES]
+    assert docs
+    with SessionLocal() as db:
+        fs.import_documents(db, docs, kind="test_import", refresh=False)
+        calls: list[object] = []
+        real = fs.link_fixtures
+        monkeypatch.setattr(fs, "link_fixtures", lambda db_, ids: calls.append(ids) or real(db_, ids))
+        report = fs.import_documents(db, docs, kind="test_import", refresh=False)
+        assert report["processed"] == 0 and calls == []

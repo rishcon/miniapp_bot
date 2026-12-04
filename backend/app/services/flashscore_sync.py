@@ -992,10 +992,11 @@ def import_documents(db: Session, docs: list[Document], *, source_file: str | No
                     again.status, again.error = "error", str(exc)[:500]
     if ctx.touched_matches:
         links = link_fixtures(db, ctx.touched_matches)
-    elif any(d.category in LIST_CATEGORIES for d in docs):
+    elif processed and any(d.category in LIST_CATEGORIES for d in docs):
         links = link_fixtures(db, None)  # списки матчей: досвязать и ранее загруженные (появились новые карточки)
     else:
-        # только подробности матча (коэффициенты, составы…) — новых матчей нет; полный обход архива занимал ~25 с
+        # только подробности матча (коэффициенты, составы…) или страница не изменилась — новых матчей нет;
+        # полный обход архива (~15–25 с) держал блокировку записи SQLite, и «Обновить» в приложении ждал его
         links = {"linked": 0, "probable": 0, "already": 0}
     report = {"documents": len(docs), "processed": processed, "unchanged": unchanged, "ignored": skipped,
               "counts": ctx.counts, "links": links, "errors": ctx.errors}
