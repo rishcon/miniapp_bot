@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     odds_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet", "Winline", "Olimpbet"])
     # Какие конторы используются вообще (оценка вероятности и показ); «*» — все (тесты)
     odds_allowed_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet", "Winline", "Olimpbet"])
+    # Точные названия, которые не используются никогда: Winline.ru из Flashscore заморожен (04.12.2026)
+    odds_excluded_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["Winline.ru"])
     express_min_total_odds: float = 3.0
     express_max_per_day: int = 2
     express_leg_min_odds: float = 1.40
@@ -157,8 +159,9 @@ class Settings(BaseSettings):
     flashscore_details_days_ahead: int = 2
     flashscore_geo_code: str = "KZ"
     flashscore_geo_subdivision: str = "KZ71"
-    # Дополнительные регионы для коэффициентов: «страна:регион» через запятую (RU — Winline.ru)
-    flashscore_extra_odds_geos: str = "RU:RU-MOW"
+    # Дополнительные регионы для коэффициентов: «страна:регион» через запятую (RU — Winline.ru).
+    # С 04.12.2026 пусто: котировки Winline.ru во Flashscore заморожены (active=false), Winline берётся с winline.kz
+    flashscore_extra_odds_geos: str = ""
     # Olimpbet.kz — дополнительный поставщик котировок (публичный JSON-API сайта)
     # История коэффициентов для проверки модели model-v1: догрузка на остаток суточного лимита Flashscore
     model_history_since: str = "2025-08-01"  # пусто — не догружать
@@ -169,6 +172,13 @@ class Settings(BaseSettings):
     olimpbet_daily_request_limit: int = 3000  # с живым счётом (раз в 3 мин на вид спорта с идущими матчами)
     olimpbet_odds_window_hours: int = 48  # коэффициенты матча (~1 МБ) — только для ближайших матчей (= окно привязки)
     olimpbet_link_interval_min: int = 60
+    # Winline.kz — дополнительный поставщик котировок (публичный JSON-API сайта) вместо Winline.ru из Flashscore
+    winline_enabled: bool = True
+    winline_request_interval_sec: float = 2.0
+    winline_daily_request_limit: int = 2000
+    winline_odds_window_hours: int = 72
+    winline_link_interval_min: int = 60
+    winline_odds_interval_min: int = 10
     flashscore_media_per_cycle: int = 60
     # Локальное хранилище медиа (эмблемы клубов), раздаётся backend по /media/
     media_dir: str = "media"
@@ -208,6 +218,8 @@ class Settings(BaseSettings):
         return rules.get(sport or "", self.express_min_bookmakers)
 
     def bookmaker_allowed(self, name: str) -> bool:
+        if name in self.odds_excluded_bookmakers:
+            return False
         allowed = self.odds_allowed_bookmakers
         if "*" in allowed:
             return True
@@ -222,7 +234,8 @@ class Settings(BaseSettings):
                 out.append((geo.strip(), sub.strip()))
         return tuple(out)
 
-    @field_validator("odds_bookmakers", "odds_allowed_bookmakers", "build_local_times", mode="before")
+    @field_validator("odds_bookmakers", "odds_allowed_bookmakers", "odds_excluded_bookmakers", "build_local_times",
+                     mode="before")
     @classmethod
     def _split_list(cls, value: object) -> object:
         if isinstance(value, str):

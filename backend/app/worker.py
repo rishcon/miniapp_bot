@@ -420,6 +420,24 @@ def olimpbet_step(settings: Settings, now: datetime) -> None:
     logger.info("Olimpbet: привязка %s, %s", run.status, (run.details or {}).get("counts"))
 
 
+def winline_step(settings: Settings, now: datetime) -> None:
+    """Winline.kz: привязка матчей раз в час (1 запрос на вид спорта), коэффициенты всех привязанных матчей
+    ближайших 72 ч — раз в 10 минут одним запросом."""
+    if not settings.winline_enabled:
+        return
+    from app.services.winline_sync import link_events, refresh_odds
+
+    if _due("winline_link_cycle", settings.winline_link_interval_min, now):
+        with SessionLocal() as db:
+            run = link_events(db, settings, now)
+        logger.info("Winline: привязка %s, %s", run.status, (run.details or {}).get("counts"))
+    if _due("winline_odds_cycle", settings.winline_odds_interval_min, now):
+        with SessionLocal() as db:
+            run = refresh_odds(db, settings, now=now)
+        if run is not None:
+            logger.info("Winline: коэффициенты %s, %s", run.status, (run.details or {}).get("counts"))
+
+
 def live_step(settings: Settings, now: datetime) -> None:
     """Живой счёт идущих матчей (Olimpbet) — раз в 3 минуты, только когда есть идущие привязанные матчи."""
     if not settings.olimpbet_enabled or not _due("olimpbet_live", 3, now):
@@ -491,6 +509,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                          ("flashscore_prematch", lambda: flashscore_prematch_step(settings, now)),
                          ("olimpbet", lambda: olimpbet_step(settings, now)),
                          ("olimpbet_live", lambda: live_step(settings, now)),
+                         ("winline", lambda: winline_step(settings, now)),
                          ("model_v1", lambda: model_step(now)),
                          ("enrich", lambda: enrich_step(clients, now))):
             try:

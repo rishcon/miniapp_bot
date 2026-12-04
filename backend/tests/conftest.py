@@ -29,6 +29,7 @@ os.environ.update(
         "API_SPORTS_KEY": "",
         "MEDIA_DIR": (_TMP / "media").as_posix(),
         "OLIMPBET_ENABLED": "false",
+        "WINLINE_ENABLED": "false",
         "MODEL_HISTORY_SINCE": "",
         "ODDS_ALLOWED_BOOKMAKERS": "*",  # тестовые данные — с разными конторами  # никаких сетевых запросов к Olimpbet из тестов
     }

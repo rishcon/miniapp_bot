@@ -793,6 +793,13 @@ def fetch_match_parts(db: Session, settings: Settings, fm: FootballMatch, parts:
         except Exception as exc:  # noqa: BLE001 — дополнительный поставщик не должен ломать основной
             log.warning("Olimpbet %s: %s", fm.match_id, exc)
             db.rollback()
+        try:  # и Winline.kz (1 небольшой запрос, не чаще раза в минуту на матч)
+            from app.services.winline_sync import refresh_match_odds as winline_odds
+
+            winline_odds(db, settings, fm.match_id, now=now)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Winline %s: %s", fm.match_id, exc)
+            db.rollback()
     return run
 
 
@@ -993,7 +1000,7 @@ def update_source_status(db: Session, settings: Settings, report: NetReport | No
     else:
         src.status = "online" if report is not None else src.status
         src.scope = ("Футбол: расписание, результаты, сезоны, составы и схемы, отсутствующие, сводная статистика, "
-                     "статистика игроков, коэффициенты 1xBet.kz и Winline.ru. Недоступны: таблица поставщика, "
+                     "статистика игроков, коэффициенты 1xBet.kz. Недоступны: таблица поставщика, "
                      "статистика по таймам, события, H2H"
                      + ("; хоккей: расписание, результаты по периодам, составы (звенья), отсутствующие, броски, "
                         "форма, коэффициенты на основное время" if hockey else "")

@@ -127,7 +127,9 @@ def test_recheck_moves_to_better_bookmaker_instead_of_cancelling(monkeypatch) ->
     assert "у 1xBet: 1.82" in notes[0] and "недоступна" in notes[0]
 
 
-def test_winline_inactive_flag_is_ignored() -> None:
+def test_winline_ru_inactive_quotes_dropped_and_excluded() -> None:
+    """Winline.ru во Flashscore приходит с active=false и заморожен (04.12.2026): не используется."""
+    from app.config import get_settings
     from app.models.football import OddsOpenLatest
     from app.services.flashscore_odds import current_quotes, presence_key
 
@@ -135,7 +137,7 @@ def test_winline_inactive_flag_is_ignored() -> None:
         from tests.test_flashscore_odds import make_match
 
         fm = make_match(db, "WLACT", T + timedelta(hours=10))
-        rows = [(454, "Winline.ru", False), (471, "1xBet.kz", False)]
+        rows = [(454, "Winline.ru", False), (471, "1xBet.kz", True)]
         for bid, name, active in rows:
             db.add(OddsOpenLatest(football_match_id=fm.id, source="flashscore", bookmaker_id=bid, bookmaker=name,
                                   market="HOME_DRAW_AWAY", scope="FULL_TIME", selection="home", line=None, opening=1.9,
@@ -144,8 +146,11 @@ def test_winline_inactive_flag_is_ignored() -> None:
             presence_key(bid, "HOME_DRAW_AWAY", "FULL_TIME", "home", None) for bid, _, _ in rows]}}
         db.flush()
         odds, _ = current_quotes(db, fm)
-        assert [o.bookmaker for o in odds] == ["Winline.ru"]  # у 1xBet active=false значит «снято»
+        assert [o.bookmaker for o in odds] == ["1xBet.kz"]
         db.rollback()
+    s = get_settings()
+    assert not s.bookmaker_allowed("Winline.ru") and s.bookmaker_allowed("Winline.kz")
+    assert s.flashscore_extra_odds_geo_list == ()
 
 
 def test_volleyball_needs_two_bookmakers_others_three() -> None:

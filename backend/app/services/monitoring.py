@@ -42,6 +42,8 @@ SOURCES = (
     Watched("rss", "новости", "rss", ("rss",), timedelta(hours=6), lambda s: True),
     Watched("olimpbet", "коэффициенты Olimpbet", "olimpbet", ("olimpbet_link", "odds"), timedelta(hours=3),
             lambda s: s.olimpbet_enabled),
+    Watched("winline", "коэффициенты Winline", "winline", ("winline_link", "winline_odds"), timedelta(hours=3),
+            lambda s: s.winline_enabled),
 )
 WORKER_DOWN = timedelta(minutes=20)
 

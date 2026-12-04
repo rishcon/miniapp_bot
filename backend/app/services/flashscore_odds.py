@@ -127,9 +127,9 @@ def _utc(dt: datetime) -> datetime:
 
 
 SWAP = {"home": "away", "away": "home"}
-# Winline.ru во Flashscore всегда приходит с active=false (во всех проектах; значения при этом живые —
-# сверено 02.12.2026 с 1xBet/Fonbet/Oinabet): снятие определяется только отсутствием котировки в ответе
-ACTIVE_FLAG_UNRELIABLE = {454}
+# Winline.ru во Flashscore всегда приходит с active=false. 02.12.2026 флаг считали ненадёжным, но 04.12.2026
+# выяснилось: эти котировки заморожены (у 99% матчей не менялись больше суток) — флаг верный, Winline — с winline.kz
+ACTIVE_FLAG_UNRELIABLE: set[int] = set()
 
 
 def normalize_row(r: OddsOpenLatest, sport: str = "football", swapped: bool = False) -> NormalizedOdd | None:

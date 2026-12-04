@@ -39,7 +39,7 @@ class Quote:
     provider: str = PROVIDER
 
 
-SOURCE_LABELS = {"api-sports": "API-Sports", "flashscore": "Flashscore", "olimpbet": "Olimpbet"}
+SOURCE_LABELS = {"api-sports": "API-Sports", "flashscore": "Flashscore", "olimpbet": "Olimpbet", "winline": "Winline"}
 
 
 def source_label(provider: str) -> str:
@@ -109,7 +109,7 @@ def fetch_match_odds(db: Session, client: ApiSportsClient, match: Match) -> Sync
 
 
 # Дополнительные поставщики: их котировки объединяются с основным источником матча, а не заменяют его
-SUPPLEMENT_PROVIDERS = ("olimpbet",)
+SUPPLEMENT_PROVIDERS = ("olimpbet", "winline")
 
 
 def _last_ok_run(db: Session, match_id: str, provider: str | None = None) -> SyncRun | None:

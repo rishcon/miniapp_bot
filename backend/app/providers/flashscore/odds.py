@@ -1,7 +1,7 @@
 """Коэффициенты Flashscore (GraphQL `findOddsByEventId` — хеш oce; `findPrematchOddsForBookmaker` — ope2).
 
 Проверено по HAR (30.11.2026, Арсенал — Манчестер Сити 2:2, 1-й тайм 1:1):
-- букмекеры: 1xBet.kz (471), Fonbet.kz (547), Oinabet (1291). Olimpbet и Winline в ответах нет;
+- букмекеры: 1xBet.kz (471), Fonbet.kz (547), Oinabet (1291); Winline.ru (454) — только регион RU, заморожен;
 - `opening` — начальный коэффициент, `value` — последний на момент сохранения. Это две точки,
   а не история движения;
 - HOME_DRAW_AWAY / DOUBLE_CHANCE: eventParticipantId хозяев/гостей, без участника — ничья (1X2)
