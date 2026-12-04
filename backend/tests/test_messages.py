@@ -26,20 +26,36 @@ def test_built_message_is_structured_and_escaped() -> None:
     assert plain(text).splitlines()[3] == "1. Локомотив <Нск> — Кузбасс"
 
 
-def test_recheck_message_shows_odds_change_lineup_and_news() -> None:
+def test_recheck_message_shows_summary_odds_change_lineup_and_news() -> None:
     hockey = {**LEG, "matchId": "m2", "sport": "hockey", "participantA": "Металлург", "participantB": "СКА",
               "outcomeText": "Фора СКА (+2.5)", "odds": 1.40}
-    old = {"totalOdds": 2.17, "legs": [LEG, hockey]}
+    third = {**LEG, "matchId": "m3", "participantA": "А", "participantB": "Б", "odds": 1.60}
+    old = {"totalOdds": 2.17, "legs": [LEG, hockey, third]}
     new = {"totalOdds": 2.12, "bookmaker": "Winline.ru", "status": "preliminary",
            "legs": [{**LEG, "odds": 1.52, "status": "confirmed", "recheckedAt": "x"},
-                    {**hockey, "status": "preliminary", "recheckedAt": "x"}]}
-    text = messages.rechecked(REPORT, old, new, "Asia/Almaty", {"m2": ["Против: вратарь травмирован.", "За: у хозяев нет капитана."]},
+                    {**hockey, "status": "preliminary", "recheckedAt": "x"},
+                    {**third, "status": "preliminary", "recheckedAt": "x"}]}
+    text = messages.rechecked(REPORT, old, new, "Asia/Almaty",
+                              {"m2": ["Против ставки: СКА: Иванов (основной вратарь) — не сыграет (травма).",
+                                      "В пользу ставки: Металлург: Петров — не сыграет.",
+                                      "Важно: серьёзные новости против ставки — решите, оставлять ли это событие."]},
                               ["Экспресс переведён в Winline: общий кэф выше."])
-    assert text.splitlines()[0] == "🔄 <b>Экспресс №1 — проверка перед матчами</b>"
-    assert "Общий кэф <b>2.17 → 2.12</b> — Winline" in text
-    assert "кэф <b>1.55 → 1.52</b>" in text and "✅ Официальный состав вышел." in text
-    assert "⏳ Официальный состав ещё не объявлен." in text and "⚠️ Против: вратарь травмирован." in text and "➕ За: у хозяев нет капитана." in text
+    lines = text.splitlines()
+    assert lines[0] == "🔄 <b>Экспресс №1 — проверка перед матчами</b>"
+    assert lines[1] == ("Итог: изменился кэф — событие 1; новости против ставки — событие 2; "
+                        "новости в пользу ставки — событие 2.")
+    assert lines[2].startswith("❗ <b>Серьёзные новости против ставки — событие 2.</b>")
+    assert "Общий кэф <b>2.17 → 2.12</b> — Winline (снизился)" in text
+    assert "кэф <b>1.55 → 1.52</b> (снизился)" in text and "✅ Вышел официальный состав." in text
+    assert "➖ Против ставки: СКА: Иванов (основной вратарь) — не сыграет (травма)." in text
+    assert "➕ В пользу ставки: Металлург: Петров — не сыграет." in text
+    assert "ещё не объявлен" not in text
+    assert lines[lines.index("<b>3. А — Б</b>") + 3] == "✅ Без изменений."
     assert "ℹ️ Экспресс переведён в Winline" in text
+    calm = messages.rechecked(REPORT, {"totalOdds": 1.55, "legs": [LEG]},
+                              {"totalOdds": 1.55, "status": "preliminary", "legs": [{**LEG, "recheckedAt": "x"}]},
+                              "Asia/Almaty", {}, [])
+    assert calm.splitlines()[1] == "Итог: ничего важного не изменилось, экспресс в силе."
 
 
 def test_results_messages() -> None:
@@ -52,8 +68,28 @@ def test_results_messages() -> None:
 def test_news_lines_keep_only_people_news_without_sites() -> None:
     from app.services.lifecycle import news_lines
 
-    f = {"stale": False, "impact": "for", "kind": "lineup", "player": None,
+    f = {"stale": False, "impact": "for", "kind": "lineup", "player": None, "team": "home",
          "statement": "Официальный матч-центр опубликовал составы команд (протокол на vl-01.volley.ru)."}
-    g = {"stale": False, "impact": "against", "kind": "injury", "player": "Бардаков", "statement": "Бардаков травмирован и не сыграет."}
+    g = {"stale": False, "impact": "against", "kind": "injury", "player": "Бардаков", "team": "away", "status": "out",
+         "playerRole": "основной защитник", "statement": "Бардаков травмирован и не сыграет."}
+    h = {"stale": False, "impact": "for", "kind": "coach", "player": None, "team": "home",
+         "statement": "Тренер подтвердил ротацию перед кубковым матчем."}
     old = {**g, "player": "Старый", "statement": "Давно известно."}
-    assert news_lines([f, g, old], {"Давно известно."}) == ["Против: Бардаков травмирован и не сыграет."]
+    assert news_lines([f, g, h, old], {"Давно известно."}, {"home": "Металлург", "away": "СКА"}) == [
+        "Против ставки: СКА: Бардаков (основной защитник) — не сыграет (травма).",
+        "В пользу ставки: Металлург: Тренер подтвердил ротацию перед кубковым матчем."]
+
+
+def test_orient_fixes_ai_sides_for_player_news() -> None:
+    """ИИ пометил потерю соперника «против» — правило ставит «за»; возвращение игрока соперника — «против»."""
+    from app.services.pick_check import orient
+
+    fs = [{"team": "away", "player": "Питерс", "status": "out", "kind": "injury", "impact": "against"},
+          {"team": "away", "player": "Болмаро", "status": "available", "kind": "lineup", "impact": "for"},
+          {"team": "home", "player": "Свой", "status": "doubtful", "kind": "injury", "impact": "for"},
+          {"team": "both", "player": None, "status": "n/a", "kind": "context", "impact": "neutral"}]
+    assert orient(fs, "win", "home") == 3
+    assert [f["impact"] for f in fs] == ["for", "against", "against", "neutral"]
+    assert fs[0]["impact_ai"] == "against"
+    total = [{"team": "away", "player": "Х", "status": "out", "kind": "injury", "impact": "for"}]
+    assert orient(total, "total", "under") == 0 and total[0]["impact"] == "for"  # тотал — оценка ИИ

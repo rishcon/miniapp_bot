@@ -53,6 +53,28 @@ def _picked_team(market: str, side: str) -> str | None:
     return None
 
 
+def orient(findings: list[dict[str, Any]], market: str, side: str) -> int:
+    """«За/против» у фактов об игроках — по правилу, а не по ИИ (ИИ путал стороны: потеря соперника шла «против»).
+    Не сыграет / под вопросом — минус его команде, вернулся — плюс; сравнивается с командой ставки.
+    Только для победы и форы; тоталы — оценка ИИ. Возвращает число исправлений."""
+    if market not in ("win", "handicap") or side not in ("home", "away"):
+        return 0
+    picked, fixed = side, 0
+    for f in findings:
+        status = f.get("status")
+        if status in (None, "n/a") and f.get("kind") in ("injury", "suspension"):
+            status = "out"
+        if f.get("team") not in ("home", "away") or not f.get("player") or status not in ("out", "doubtful", "available"):
+            continue
+        good_for_team = status == "available"
+        impact = "for" if (f["team"] == picked) == good_for_team else "against"
+        if f.get("impact") != impact:
+            f.setdefault("impact_ai", f.get("impact"))
+            f["impact"] = impact
+            fixed += 1
+    return fixed
+
+
 # --- правила по нашим данным ------------------------------------------------------------------
 
 
@@ -210,8 +232,9 @@ def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, o
         # Факты те же, но правила решения могли измениться — пересчитываем без нового запроса к ИИ
         for f in cached.findings:
             f["stale"] = is_stale(f, now)
+        fixed = orient(cached.findings, quote.market, quote.side)
         verdict, reasons = decide(cached.findings, cached.flags, now)
-        if (verdict, reasons) != (cached.verdict, cached.reasons):
+        if fixed or (verdict, reasons) != (cached.verdict, cached.reasons):
             cached.verdict, cached.reasons = verdict, reasons
             cached.findings = [dict(f) for f in cached.findings]
             db.commit()
@@ -236,6 +259,7 @@ def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, o
     findings = ai["findings"] if ai and ai["status"] == "ok" else []
     for f in findings:
         f["stale"] = is_stale(f, now)  # давно известно — показывается, на решение не влияет
+    orient(findings, quote.market, quote.side)
     verdict, reasons = decide(findings, flags, now)
     row = PickCheck(match_id=match.id, selection_key=key, status="ok" if ai and ai["status"] == "ok" else "partial",
                     verdict=verdict, reasons=reasons, findings=findings, dropped=(ai or {}).get("dropped") or [],

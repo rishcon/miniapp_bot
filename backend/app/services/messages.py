@@ -80,27 +80,77 @@ def built(report: Any, payload: dict[str, Any], tz: str, recheck_at: str | None)
     return "\n".join(lines)
 
 
+def _moved(old: Any, new: Any) -> str | None:
+    """«вырос» / «снизился» / None, если кэф тот же."""
+    if old is None or odds(old) == odds(new) or odds(old) == "—" or odds(new) == "—":
+        return None
+    return "вырос" if float(new) > float(old) else "снизился"
+
+
+def _nums(ns: list[int]) -> str:
+    return ("событие " if len(ns) == 1 else "события ") + ", ".join(map(str, ns))
+
+
 def rechecked(report: Any, old: dict[str, Any], new: dict[str, Any], tz: str, news: dict[str, list[str]],
               extra: list[str]) -> str:
-    """Итог проверки перед матчами: по каждому событию — кэф (было → стало), состав, свежие новости."""
+    """Итог проверки перед матчами. Сначала одной строкой — что изменилось (или «ничего»), затем по каждому
+    событию: ставка, кэф «было → стало», что нового; у события без перемен — «Без изменений»."""
     old_legs = {l["matchId"]: l for l in old.get("legs") or []}
-    lines = [f"🔄 <b>{e(report.title)} — проверка перед матчами</b>", total_line(new, old.get("totalOdds")), ""]
+    blocks: list[list[str]] = []
+    cancelled, moved, against, pro, serious = [], [], [], [], []
     for n, leg in enumerate(new.get("legs") or [], start=1):
         was = old_legs.get(leg["matchId"]) or {}
-        lines += leg_block(n, leg, tz, was.get("odds"))
+        block = leg_block(n, leg, tz, was.get("odds"))
+        notes: list[str] = []
         status = leg.get("status")
         if status == "cancelled":
-            lines.append(f"⛔ Снято: {e(leg.get('changeReason') or 'котировка недоступна')}")
+            cancelled.append(n)
+            notes.append(f"⛔ Снято: {e(leg.get('changeReason') or 'котировка недоступна')}")
         elif status == "awaiting_recheck":
-            lines.append("⏳ Проверить не удалось — повторю позже.")
-        elif status == "confirmed":
-            lines.append("✅ Официальный состав вышел.")
-        elif leg.get("sport") in LINEUP_SPORTS and leg.get("recheckedAt"):
-            lines.append("⏳ Официальный состав ещё не объявлен.")
+            notes.append("⏳ Проверить не удалось — повторю позже.")
+        if (d := _moved(was.get("odds"), leg.get("odds"))) and status != "cancelled":
+            moved.append(n)
+            block[-1] += f" ({d})"
+        if status == "confirmed":
+            notes.append("✅ Вышел официальный состав.")
         for item in news.get(leg["matchId"]) or []:
-            mark = "➕" if item.startswith("За:") else "⚠️"
-            lines.append(f"{mark} {e(item)}")
-        lines.append("")
+            if item.startswith("Важно:"):
+                serious.append(n)
+                notes.append(f"❗ {e(item)}")
+            elif item.startswith("В пользу ставки:"):
+                pro.append(n)
+                notes.append(f"➕ {e(item)}")
+            else:
+                against.append(n)
+                notes.append(f"➖ {e(item)}")
+        if not notes and n not in moved:
+            notes.append("✅ Без изменений.")
+        blocks.append(block + notes)
+
+    parts = []
+    if cancelled:
+        parts.append("снято " + _nums(cancelled))
+    if moved:
+        parts.append("изменился кэф — " + _nums(moved))
+    if against:
+        parts.append("новости против ставки — " + _nums(sorted(set(against))))
+    if pro:
+        parts.append("новости в пользу ставки — " + _nums(sorted(set(pro))))
+    if new.get("status") == "cancelled":
+        summary = "⛔ Экспресс отменён."
+    elif not parts:
+        summary = "Итог: ничего важного не изменилось, экспресс в силе."
+    else:
+        summary = "Итог: " + "; ".join(parts) + "."
+    lines = [f"🔄 <b>{e(report.title)} — проверка перед матчами</b>", e(summary)]
+    if serious:
+        lines.append(f"❗ <b>Серьёзные новости против ставки — {_nums(sorted(set(serious)))}.</b> Решите, оставлять ли.")
+    total = total_line(new, old.get("totalOdds"))
+    if (d := _moved(old.get("totalOdds"), new.get("totalOdds"))):
+        total += f" ({d})"
+    lines += [total, ""]
+    for block in blocks:
+        lines += block + [""]
     for x in extra:
         lines.append(f"ℹ️ {e(x)}")
     if new.get("status") != "cancelled":

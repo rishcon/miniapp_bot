@@ -268,6 +268,6 @@ def test_recheck_runs_fresh_news_and_warns_without_cancelling(monkeypatch) -> No
         leg = v.payload["legs"][0]
         assert len(calls) == 1 and leg["status"] != "cancelled"  # не снимается — только предупреждение
         assert leg["precheck"]["findings"][0]["playerRole"] == "основной вратарь"
-        assert "Против: Иванов травмировался на разминке" in v.payload["changeHistory"][-1]["reason"]
-        assert "серьёзные доводы против" in v.payload["changeHistory"][-1]["reason"]
+        assert "Против ставки: Хозяева FSODD9: Иванов (основной вратарь) — не сыграет (травма)." in v.payload["changeHistory"][-1]["reason"]
+        assert "серьёзные новости против ставки" in v.payload["changeHistory"][-1]["reason"]
         db.rollback()
