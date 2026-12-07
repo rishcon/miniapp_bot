@@ -3,7 +3,8 @@
 market-v1 НЕ является прогнозной моделью. Он выбирает исходы, которые рынок
 (консенсус нескольких букмекеров без маржи) считает наиболее вероятными,
 в рамках правил заказчика:
-  • 1–2 экспресса в день, 2–3 события, общий коэффициент ≥ 3.00;
+  • 1–2 экспресса в день, EXPRESS_LEG_COUNTS событий (с 07.12.2026 — 2), общий коэффициент ≥ EXPRESS_MIN_TOTAL_ODDS
+    (2.50; при сборке — с запасом EXPRESS_BUILD_MIN_TOTAL_ODDS, 2.60);
   • один исход на матч, матч не повторяется между экспрессами;
   • общий коэффициент считается отдельно у каждой предпочтительной конторы (ODDS_BOOKMAKERS: 1xBet, Winline,
     Olimpbet) — только из её собственных коэффициентов на тот же исход, рынок, период и линию; кэфы разных
@@ -19,6 +20,7 @@ market-v1 НЕ является прогнозной моделью. Он выб
 from __future__ import annotations
 
 import itertools
+from types import SimpleNamespace
 import math
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -207,12 +209,18 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
     которые целиком есть хотя бы у одной конторы с общим кэфом ≥ минимума. События возвращаются с котировками
     конторы, у которой общий кэф комбинации наибольший."""
     pool = sorted(candidates, key=lambda c: (c.probability, c.expected_value), reverse=True)[:top_k]
+    # при сборке — общий кэф с запасом (к матчу кэфы обычно проседают); проверка и пересчёт — по основному минимуму
+    build_min = max(settings.express_min_total_odds, getattr(settings, "express_build_min_total_odds", 0.0))
+    sizes = sorted({n for n in getattr(settings, "express_leg_counts", (2, 3)) if n >= 2}) or [2]
+    if build_min != settings.express_min_total_odds:
+        settings = (settings.model_copy(update={"express_min_total_odds": build_min}) if hasattr(settings, "model_copy")
+                    else SimpleNamespace(**{**vars(settings), "express_min_total_odds": build_min}))
     chosen: list[list[Candidate]] = []
     used: set[str] = set()
     for _ in range(settings.express_max_per_day):
         best: tuple[float, int, list[Candidate]] | None = None
         available = [c for c in pool if c.match.id not in used]
-        for size in (2, 3):
+        for size in sizes:
             for combo in itertools.combinations(available, size):
                 book = best_book(combo_book_totals(list(combo), settings, now))
                 if book is None:

@@ -243,3 +243,23 @@ def test_manual_refresh_never_cancels(monkeypatch) -> None:
     assert all(leg["status"] == "preliminary" for leg in saved[-1]["legs"])
     assert "ни у одной конторы нет всей комбинации" in notes[0]
     assert all(not r["available"] for r in saved[-1]["bookmakerTotals"])
+
+
+def test_two_legs_and_build_margin() -> None:
+    """С 07.12.2026: экспресс бота из 2 событий; при сборке общий кэф с запасом (2.60), а не впритык к 2.50."""
+    s = settings(odds_bookmakers=BOOKS, express_min_total_odds=2.5, express_build_min_total_odds=2.6,
+                 express_leg_counts=[2], express_max_per_day=1)
+    tight = [cand("m1", {"1xBet": "1.58"}, 0.66), cand("m2", {"1xBet": "1.60"}, 0.65)]  # 2.53 — меньше запаса
+    assert choose_expresses(tight, s) == []
+    ok = tight + [cand("m3", {"1xBet": "1.70"}, 0.6), cand("m4", {"1xBet": "1.75"}, 0.59)]
+    chosen = choose_expresses(ok, s)
+    assert chosen and all(len(c) == 2 for c in chosen)
+    assert all(totals_by_book(c, s)[BOOKS[0]].total >= Decimal("2.6") for c in chosen)
+
+
+def test_custom_express_warning_uses_its_own_minimum() -> None:
+    from app.services.lifecycle import _total_odds_warning
+    s = settings(express_min_total_odds=2.5)
+    legs = [{"odds": 1.45, "status": "pending"}, {"odds": 1.45, "status": "pending"}]  # 2.10
+    assert _total_odds_warning(legs, s)  # для экспресса бота — ниже 2.50
+    assert _total_odds_warning(legs, s, {"custom": {"params": {"minTotal": 2.0}}}) == []  # свой — от 2.0

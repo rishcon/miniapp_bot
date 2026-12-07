@@ -16,6 +16,7 @@ const MARKETS: ReadonlyArray<{ id: CustomMarket; label: string }> = [
   { id: 'handicap', label: 'Фора' },
 ];
 const TOTALS = [
+  { id: '2', label: '2.0' },
   { id: '2.5', label: '2.5' },
   { id: '3', label: '3.0' },
   { id: '4', label: '4.0' },
@@ -73,7 +74,7 @@ export function CustomExpressSheet({
   const [date, setDate] = useState(initialDate === tomorrow ? tomorrow : todayDate);
   const [picked, setPicked] = useState<SportId[]>(sports);
   const [legs, setLegs] = useState<'2' | '3' | '4'>('3');
-  const [total, setTotal] = useState<'2.5' | '3' | '4' | '5'>('3');
+  const [total, setTotal] = useState<'2' | '2.5' | '3' | '4' | '5'>('3');
   const [markets, setMarkets] = useState<CustomMarket[]>(['win', 'total', 'handicap']);
   const [risk, setRisk] = useState<CustomRisk>('balance');
   const [building, setBuilding] = useState(false);

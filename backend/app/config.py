@@ -67,7 +67,12 @@ class Settings(BaseSettings):
     odds_allowed_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet", "Winline", "Olimpbet"])
     # Точные названия, которые не используются никогда: Winline.ru из Flashscore заморожен (04.12.2026)
     odds_excluded_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["Winline.ru"])
-    express_min_total_odds: float = 3.0
+    # С 07.12.2026 (решение заказчика): 2 события, общий кэф от 2.50 (было 2–3 события от 3.00)
+    express_min_total_odds: float = 2.5
+    # При сборке — с запасом: к матчу кэфы обычно проседают (04–06.12: с 3.0x до 2.64–2.94)
+    express_build_min_total_odds: float = 2.6
+    # Сколько событий в экспрессе бота (через запятую: «2» или «2,3»)
+    express_leg_counts: Annotated[list[int], NoDecode] = Field(default_factory=lambda: [2])
     express_max_per_day: int = 2
     express_leg_min_odds: float = 1.40
     express_leg_max_odds: float = 2.10
@@ -194,6 +199,15 @@ class Settings(BaseSettings):
     @field_validator("allowed_telegram_ids", "alert_telegram_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [int(v) for v in value.replace(" ", "").split(",") if v]
+        if isinstance(value, int):
+            return [value]
+        return value
+
+    @field_validator("express_leg_counts", mode="before")
+    @classmethod
+    def _split_counts(cls, value: object) -> object:
         if isinstance(value, str):
             return [int(v) for v in value.replace(" ", "").split(",") if v]
         if isinstance(value, int):

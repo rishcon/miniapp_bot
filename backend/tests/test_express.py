@@ -226,8 +226,8 @@ def test_build_follows_customer_rules(day) -> None:
         used = []
         for r in reports:
             p = r.versions[-1].payload
-            assert 2 <= len(p["legs"]) <= 3
-            assert p["totalOdds"] >= 3.0
+            assert len(p["legs"]) == 2  # с 07.12.2026 — 2 события
+            assert p["totalOdds"] >= s.express_build_min_total_odds >= 2.5  # сборка с запасом
             assert float(total_odds([Decimal(str(leg["odds"])) for leg in p["legs"]])) == p["totalOdds"]
             assert p["calculatedProbabilityPct"] is None and p["isDemo"] is False
             assert all(leg["oddsQuote"]["bookmaker"] == "1xBet" for leg in p["legs"])

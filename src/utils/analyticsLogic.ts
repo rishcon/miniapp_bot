@@ -265,8 +265,8 @@ export function getExpressesByDate(
 
 export const EXPRESS_RULES = {
   minLegs: 2,
-  maxLegs: 3,
-  minTotalOdds: 3.0,
+  maxLegs: 3, // с 07.12.2026 бот собирает 2 события; старые отчёты — до 3
+  minTotalOdds: 2.5,
   maxPerDay: 2,
   /** Допуск между заявленным общим коэффициентом и произведением (округление). */
   totalOddsTolerance: 0.01,
@@ -297,7 +297,7 @@ export function validateExpressRules(
       errors.push(`${exp.title}: ожидается 2–3 события, получено ${exp.legs.length}`);
     }
     if (exp.totalOdds < EXPRESS_RULES.minTotalOdds) {
-      errors.push(`${exp.title}: общий коэффициент ${exp.totalOdds} ниже 3.00`);
+      errors.push(`${exp.title}: общий коэффициент ${exp.totalOdds} ниже ${EXPRESS_RULES.minTotalOdds.toFixed(2)}`);
     }
     const product = computeTotalOdds(exp.legs);
     if (Math.abs(product - exp.totalOdds) > EXPRESS_RULES.totalOddsTolerance + 1e-9) {
