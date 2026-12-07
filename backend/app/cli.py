@@ -113,6 +113,12 @@ def main() -> None:
     me.add_argument("--since", required=True, help="YYYY-MM-DD")
     me.add_argument("--variant", default="latest", choices=["latest", "opening"])
     me.add_argument("--out", default=None)
+    ml = sub.add_parser("model-lab", help="эксперимент: рынок / model-v1 / статистика на одинаковых исходах (на отбор не влияет)")
+    ml.add_argument("--since", required=True, help="YYYY-MM-DD")
+    ml.add_argument("--train-end", required=True, help="начало проверочной выборки, YYYY-MM-DD")
+    ml.add_argument("--test-start", required=True, help="начало тестовой выборки, YYYY-MM-DD")
+    ml.add_argument("--until", default=None)
+    ml.add_argument("--out", default=None)
     pa = sub.add_parser("precheck-audit", help="учёт ИИ-проверки кандидатов: итоги и сдвиг коэффициентов")
     pa.add_argument("--out", default=None, help="JSON-файл с подробностями")
     sub.add_parser("tennis-rankings")
@@ -373,6 +379,22 @@ def main() -> None:
             res = evaluate(db, date.fromisoformat(args.since), args.variant)
             for name, v in res.get("sports", {}).items():
                 print(name, _json.dumps({k: v[k] for k in ("train", "test", "logloss", "marketV1") if k in v}, ensure_ascii=False))
+            if args.out:
+                Path(args.out).write_text(_json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+
+        elif args.command == "model-lab":
+            import json as _json
+
+            from app.services.model_lab import run as lab_run
+
+            res = lab_run(db, date.fromisoformat(args.since), date.fromisoformat(args.train_end),
+                          date.fromisoformat(args.test_start), date.fromisoformat(args.until) if args.until else None)
+            for name, v in res["sports"].items():
+                if "same" not in v:
+                    print(name, v["rows"], v.get("note", ""))
+                    continue
+                print(name, _json.dumps({k: {"logloss": m["logloss"], "vsMarket": m.get("vsMarket")}
+                                         for k, m in v["same"]["metrics"].items()}, ensure_ascii=False))
             if args.out:
                 Path(args.out).write_text(_json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
 
