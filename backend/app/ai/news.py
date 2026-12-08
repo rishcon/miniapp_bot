@@ -203,6 +203,8 @@ def extract_match_news(db: Session, match: Match, settings: Settings, client: An
         )
     except openai.APIError as exc:
         row.problems = [f"OpenAI: {type(exc).__name__}: {getattr(exc, 'message', exc)}"[:300]]
+    except ValueError as exc:  # обрезанный или не по схеме ответ
+        row.problems = [f"Ответ ИИ не по схеме: {str(exc)[:200]}"]
     else:
         usage = getattr(resp, "usage", None)
         row.model = getattr(resp, "model", None) or settings.ai_model

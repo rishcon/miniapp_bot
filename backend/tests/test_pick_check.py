@@ -138,3 +138,30 @@ def test_only_doubtful_mediums_do_not_veto() -> None:
     out = finding(status="out", severity="medium", player="C").model_dump()
     assert decide([d1, d2], [], now)[0] == "keep"
     assert decide([d1, out], [], now)[0] == "veto"
+
+
+def test_truncated_ai_answer_does_not_break_research() -> None:
+    """Обрезанный JSON (pydantic ValidationError) — проверка без ИИ с пометкой, без исключения: сборка продолжается."""
+    from app.ai.precheck import research
+    from app.config import get_settings
+
+    class Truncated:
+        def __init__(self) -> None:
+            self.responses = SimpleNamespace(parse=self.parse)
+
+        def parse(self, **kw):
+            return PrecheckResult.model_validate_json('{"findings": [{"status":')
+
+    out = research(get_settings(), {"home": "A", "away": "B", "sport": "football", "outcome": "П1",
+                                    "startTimeIso": "2026-12-08T20:00:00Z"}, client=Truncated())
+    assert out["status"] == "error" and "не по схеме" in out["problems"][0]
+
+
+def test_openrouter_low_reasoning_means_no_reasoning() -> None:
+    from app.ai.explainer import _OpenRouterResponses
+    from app.config import get_settings
+
+    adapted = _OpenRouterResponses(None, get_settings())._adapt({"model": "m", "reasoning": {"effort": "low"}})
+    assert adapted["reasoning"] == {"enabled": False}
+    kept = _OpenRouterResponses(None, get_settings())._adapt({"model": "m", "reasoning": {"effort": "medium"}})
+    assert kept["reasoning"] == {"effort": "medium"}

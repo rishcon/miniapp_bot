@@ -98,6 +98,8 @@ def main() -> None:
     sync.add_argument("--sport", choices=sorted([*HOSTS, "tennis"]), action="append")
     build = sub.add_parser("build")
     build.add_argument("--date", default=None, help="местная дата YYYY-MM-DD, по умолчанию сегодня")
+    build.add_argument("--replace", action="store_true",
+                       help="пересобрать экспрессы бота на дату по текущим правилам (новая версия, прежняя сохраняется)")
     sub.add_parser("recheck")
     sub.add_parser("settle")
     sub.add_parser("explain")
@@ -284,7 +286,7 @@ def main() -> None:
                 if args.command == "build":
                     local_date = args.date or game_day_iso(now, settings.timezone_default)
                     fetched = fetch_candidate_odds(clients, settings, local_date, now)
-                    reports = build_expresses(db, settings, local_date, now)
+                    reports = build_expresses(db, settings, local_date, now, replace=getattr(args, "replace", False))
                     notify_built(db, settings, reports)
                     from app.ai.explainer import explain_pending
 

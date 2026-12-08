@@ -53,8 +53,8 @@ def find_home_cities(settings: Settings, teams: list[dict[str, Any]], client: An
         kwargs["reasoning"] = {"effort": settings.openai_reasoning_effort}
     try:
         response = client.responses.parse(**kwargs)
-    except openai.APIError as exc:
-        logger.warning("ИИ (города команд): %s", exc)
+    except (openai.APIError, ValueError) as exc:  # ValueError — обрезанный или не по схеме ответ
+        logger.warning("ИИ (города команд): %s", str(exc)[:300])
         return None
     parsed = getattr(response, "output_parsed", None)
     return list(parsed.items) if parsed is not None else None

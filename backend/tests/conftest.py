@@ -40,6 +40,7 @@ os.environ.update(
         "EXPRESS_LEG_MAX_ODDS": "2.10",
         "EXPRESS_MIN_TOTAL_ODDS": "2.5",
         "EXPRESS_BUILD_MIN_TOTAL_ODDS": "2.6",
+        "EXPRESS_EXPERTS_ENABLED": "false",  # учёт мнений экспертов проверяется отдельно (test_express_experts)
         "ODDS_ALLOWED_BOOKMAKERS": "*",  # тестовые данные — с разными конторами  # никаких сетевых запросов к Olimpbet из тестов
     }
 )

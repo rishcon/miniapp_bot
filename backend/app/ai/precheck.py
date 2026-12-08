@@ -153,6 +153,9 @@ def research(settings: Settings, match_info: dict[str, Any], client: Any = None)
     except openai.APIError as exc:
         out["problems"] = [f"OpenAI: {type(exc).__name__}: {getattr(exc, 'message', exc)}"[:300]]
         return out
+    except ValueError as exc:  # обрезанный или не по схеме ответ (pydantic) — проверка без ИИ, сборка продолжается
+        out["problems"] = [f"Ответ ИИ не по схеме: {str(exc)[:200]}"]
+        return out
     usage = getattr(response, "usage", None)
     out["model"] = getattr(response, "model", None) or settings.ai_model
     out["inputTokens"], out["outputTokens"] = getattr(usage, "input_tokens", None), getattr(usage, "output_tokens", None)

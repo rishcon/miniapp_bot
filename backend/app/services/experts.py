@@ -8,6 +8,7 @@ bookmaker-ratings — 65 из 75 «новички»), поэтому «боль�
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections import Counter
@@ -338,6 +339,106 @@ def refresh_cards(db: Session, now: datetime | None = None) -> int:
             n += 1
     db.commit()
     return n
+
+
+# --- учёт при отборе событий экспресса --------------------------------------------------------------------------------
+
+
+_INF = float("inf")
+
+
+def outcome_set(sel: dict[str, Any] | None) -> tuple[str, float, float] | None:
+    """При каком исходе ставка проходит: (вид, lo, hi) — целое x (разница «хозяева − гости» или сумма) с lo < x < hi.
+    Индивидуальные тоталы и «обе забьют» — None (не сравниваются)."""
+    if not sel:
+        return None
+    market, side = sel.get("market"), sel.get("side")
+    line = float(sel["line"]) if sel.get("line") not in (None, "") else None
+    if market == "win":
+        return {"home": ("margin", 0, _INF), "away": ("margin", -_INF, 0), "draw": ("margin", -1, 1)}.get(side)
+    if market == "double":
+        return {"home_draw": ("margin", -1, _INF), "draw_away": ("margin", -_INF, 1), "home_away": None}.get(side)
+    if market == "handicap" and line is not None:
+        return ("margin", -line, _INF) if side == "home" else (("margin", -_INF, line) if side == "away" else None)
+    if market == "total" and line is not None:
+        return ("total", line, _INF) if side == "over" else (("total", -_INF, line) if side == "under" else None)
+    return None
+
+
+def _ints(lo: float, hi: float) -> tuple[float, float]:
+    import math
+
+    return (math.floor(lo) + 1 if lo != -_INF else -_INF), (math.ceil(hi) - 1 if hi != _INF else _INF)
+
+
+def relation(expert: dict[str, Any] | None, ours: dict[str, Any] | None) -> str | None:
+    """for — если прогноз эксперта проходит, проходит и наша ставка; against — обе пройти не могут;
+    neutral — совместимы, но одна не следует из другой; None — про другое (тотал против исхода и т. п.)."""
+    a, b = outcome_set(expert), outcome_set(ours)
+    if a is None or b is None or a[0] != b[0]:
+        return None
+    a_min, a_max = _ints(a[1], a[2])
+    b_min, b_max = _ints(b[1], b[2])
+    if a_max < b_min or b_max < a_min:
+        return "against"
+    if b_min <= a_min and a_max <= b_max:
+        return "for"
+    return "neutral"
+
+
+def expert_picks(db: Session, match_id: str, min_opinions: int = 3) -> list[dict[str, Any]]:
+    """Исходы, выбранные экспертами: вывод ИИ по мнениям и исход с наибольшим числом голосов (≥ min_opinions)."""
+    rows = [t for t in db.scalars(select(ExpertTip).where(ExpertTip.match_id == match_id)) if t.selection]  # JSON null
+    picks = [t.selection for t in rows if t.site == "ai"]
+    votes = Counter(json.dumps(t.selection, sort_keys=True) for t in rows if t.site != "ai")
+    if votes:
+        top, n = votes.most_common(1)[0]
+        if n >= min_opinions:
+            picks.append(json.loads(top))
+    seen, out = set(), []
+    for p in picks:
+        k = json.dumps(p, sort_keys=True)
+        if k not in seen:
+            seen.add(k)
+            out.append(p)
+    return out
+
+
+def stances_for(db: Session, picks: dict[Any, tuple[str, dict[str, Any]]], min_opinions: int = 3) -> dict[Any, dict[str, Any]]:
+    """Мнения экспертов об исходах-кандидатах {matchId: selection}: for | against | neutral (с учётом линий).
+    Против — большинство мнений о том же (исход/фора или тотал) несовместимо с нашей ставкой, либо вывод ИИ
+    (уверенность средняя/высокая) несовместим, когда большинства «за» нет. За — большинство или вывод ИИ за.
+    Нет мнений о том же — матча в ответе нет (отбор как раньше)."""
+    if not picks:
+        return {}
+    rows = db.scalars(select(ExpertTip).where(ExpertTip.match_id.in_({mid for mid, _ in picks.values()}))).all()
+    out: dict[Any, dict[str, Any]] = {}
+    for key, (mid, sel) in picks.items():
+        tips = [t for t in rows if t.match_id == mid and t.site != "ai"]
+        rel = [r for t in tips if (r := relation(t.selection, sel)) is not None]
+        total, support, against = len(rel), rel.count("for"), rel.count("against")
+        majority = None
+        if total >= min_opinions:
+            majority = "for" if support * 2 > total else ("against" if against * 2 > total else None)
+        ai = next((t for t in rows if t.match_id == mid and t.site == "ai"), None)
+        ai_rel = relation(ai.selection, sel) if ai is not None else None
+        ai_stance = "for" if ai_rel == "for" else (
+            "against" if ai_rel == "against" and (ai.extra or {}).get("confidence") in ("medium", "high") else None)
+        if not total and ai_stance is None:
+            continue
+        if majority == "against" or (ai_stance == "against" and majority != "for"):
+            stance = "against"
+        elif majority == "for" or ai_stance == "for":
+            stance = "for"
+        else:
+            stance = "neutral"
+        parts = [f"мнений о том же {total}: за {support}, против {against}"] if total else []
+        if ai is not None and ai_rel is not None:
+            parts.append(f"вывод ИИ по мнениям — {ai.pick_raw}")
+        out[key] = {"stance": stance, "support": support, "against": against, "total": total,
+                    "ai": ai.pick_raw if ai is not None and ai_rel is not None else None, "aiStance": ai_stance,
+                    "text": "; ".join(parts)}
+    return out
 
 
 # --- доводы для обоснования экспресса --------------------------------------------------------------------------------

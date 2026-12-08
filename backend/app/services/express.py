@@ -156,6 +156,38 @@ def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Can
     return best
 
 
+def ckey(c: Candidate) -> tuple:
+    """Ключ исхода-кандидата: у матча может быть два кандидата — рыночный и выбранный экспертами."""
+    return (c.match.id, c.quote.market, c.quote.period, c.quote.side, float(c.quote.line) if c.quote.line is not None else None)
+
+
+def candidate_for(match: Match, quotes: list[Quote], settings: Settings, sel: dict[str, Any]) -> Candidate | None:
+    """Кандидат на заданный исход (например, выбранный экспертами) по тем же правилам, что best_candidate:
+    кэф в диапазоне, линия x.5, не ничья, котировка у нужного числа контор, кэф не хуже рынка."""
+    line = float(sel["line"]) if sel.get("line") not in (None, "") else None
+    views = consensus(quotes)
+    def same(q: Quote, period: str | None) -> bool:
+        return (q.market == sel.get("market") and q.side == sel.get("side") and (period is None or q.period == period)
+                and (float(q.line) if q.line is not None else None) == line)
+    for period in (sel.get("period"), None):  # сначала тот же период, затем любой (с овертаймом / основное время)
+        qs = sorted((q for q in quotes if is_preferred(q.bookmaker, settings.odds_bookmakers) and q.selectable
+                     and same(q, period)), key=lambda x: x.value, reverse=True)
+        if not qs:
+            continue
+        qs = [x for x in qs if (x.market, x.period, x.side, x.line) == (qs[0].market, qs[0].period, qs[0].side, qs[0].line)]
+        fitting = [x for x in qs if _in_range(x, settings)]
+        if not fitting or not _half_line(fitting[0].line) or fitting[0].side == "draw":
+            return None
+        q = fitting[0]
+        view = views.get((q.market, q.period, q.side, q.line))
+        if view is None or view.bookmakers < settings.min_bookmakers_for(getattr(match, "sport", None),
+                                                                            getattr(match, "competition_id", None)):
+            return None
+        cand = Candidate(match, q, view, tuple(qs))
+        return cand if cand.expected_value >= 0.95 else None
+    return None
+
+
 def total_odds(legs: list[Candidate] | list[Decimal]) -> Decimal:
     values = [leg.odds if isinstance(leg, Candidate) else leg for leg in legs]
     product = math.prod(values, start=Decimal(1))
@@ -204,8 +236,53 @@ def pin(combo: list[Candidate], book: BookTotal) -> list[Candidate]:
     return [replace(c, quote=q) for c, q in zip(combo, book.quotes)]
 
 
+def experts_map(db: Session, candidates: list[Candidate], settings: Settings) -> dict[tuple, dict[str, Any]]:
+    """Мнения экспертов (сайты прогнозов, ролики, вывод ИИ) об исходе каждого кандидата, с учётом линий."""
+    from app.services.experts import stances_for
+
+    picks = {ckey(c): (c.match.id, {"market": c.quote.market, "period": c.quote.period, "side": c.quote.side,
+                                     "line": float(c.quote.line) if c.quote.line is not None else None})
+             for c in candidates}
+    return stances_for(db, picks, getattr(settings, "express_experts_min_opinions", 3))
+
+
+def expert_candidates(db: Session, matches: list[Match], quotes: dict[str, list[Quote]], settings: Settings,
+                      have: set[tuple]) -> list[Candidate]:
+    """Исходы, которые выбрали эксперты (вывод ИИ по мнениям, иначе вариант с большинством голосов), — как
+    дополнительные кандидаты матча, если проходят те же правила отбора."""
+    from app.services.experts import expert_picks
+
+    out = []
+    for m in matches:
+        for sel in expert_picks(db, m.id, getattr(settings, "express_experts_min_opinions", 3)):
+            c = candidate_for(m, quotes.get(m.id) or [], settings, sel)
+            if c is not None and ckey(c) not in have:
+                have.add(ckey(c))
+                out.append(c)
+    return out
+
+
+def experts_filter(candidates: list[Candidate], smap: dict[tuple, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Убирает из пула исходы, против которых большинство экспертов или вывод ИИ. Список изменяется на месте."""
+    rejected = []
+    keep = []
+    for c in candidates:
+        st = smap.get(ckey(c))
+        if st and st["stance"] == "against":
+            p = c.match.payload
+            rejected.append({"matchId": c.match.id, "participantA": p["participantA"], "participantB": p["participantB"],
+                             "outcomeText": outcome_text(c.quote.market, c.quote.period, c.quote.side, c.quote.line,
+                                                         p["participantA"], p["participantB"], c.match.sport),
+                             "odds": float(c.odds), "reasons": [f"Мнения экспертов против: {st['text']}."],
+                             "experts": st})
+        else:
+            keep.append(c)
+    candidates[:] = keep
+    return rejected
+
+
 def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int = 40,
-                     now: datetime | None = None) -> list[list[Candidate]]:
+                     now: datetime | None = None, smap: dict[tuple, dict[str, Any]] | None = None) -> list[list[Candidate]]:
     """До express_max_per_day непересекающихся комбинаций с максимальной совместной рыночной вероятностью,
     которые целиком есть хотя бы у одной конторы с общим кэфом ≥ минимума. События возвращаются с котировками
     конторы, у которой общий кэф комбинации наибольший."""
@@ -217,23 +294,27 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
     if build_min != settings.express_min_total_odds:
         settings = (settings.model_copy(update={"express_min_total_odds": build_min}) if hasattr(settings, "model_copy")
                     else SimpleNamespace(**{**vars(settings), "express_min_total_odds": build_min}))
+    # с учётом экспертов: сначала пары, где больше событий поддерживают эксперты, затем — по вероятности рынка
+    support = {ckey(c): 1 if (smap or {}).get(ckey(c), {}).get("stance") == "for" else 0 for c in pool}
     chosen: list[list[Candidate]] = []
     used: set[str] = set()
     for _ in range(settings.express_max_per_day):
-        best: tuple[float, int, list[Candidate]] | None = None
+        best: tuple[tuple, list[Candidate]] | None = None
         available = [c for c in pool if c.match.id not in used]
         for size in sizes:
             for combo in itertools.combinations(available, size):
+                if len({c.match.id for c in combo}) < size:  # два исхода одного матча — нельзя
+                    continue
                 book = best_book(combo_book_totals(list(combo), settings, now))
                 if book is None:
                     continue
                 joint = math.prod(c.probability for c in combo)
-                key = (joint, -size)
-                if best is None or key > (best[0], best[1]):
-                    best = (joint, -size, pin(list(combo), book))
+                key = (sum(support[ckey(c)] for c in combo), joint, -size)
+                if best is None or key > best[0]:
+                    best = (key, pin(list(combo), book))
         if best is None:
             break
-        legs = sorted(best[2], key=lambda c: c.match.start_time)
+        legs = sorted(best[1], key=lambda c: c.match.start_time)
         chosen.append(legs)
         used.update(c.match.id for c in legs)
     return chosen
@@ -511,7 +592,8 @@ def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], repo
 
 
 def precheck_candidates(db: Session, settings: Settings, candidates: list[Candidate], slots: int, now: datetime,
-                        client: Any = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+                        client: Any = None, smap: dict[tuple, dict[str, Any]] | None = None
+                        ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Проверяет события лучших комбинаций; снятое событие удаляется из пула, комбинации пересобираются.
     Список candidates изменяется на месте. Возвращает (проверки по matchId, снятые события)."""
     from app.services.pick_check import check_candidate, leg_precheck
@@ -522,7 +604,8 @@ def precheck_candidates(db: Session, settings: Settings, candidates: list[Candid
         return checks, rejected
     ai_left = settings.ai_precheck_max_per_build
     while True:
-        pending = [c for combo in choose_expresses(candidates, settings, now=now)[:slots] for c in combo if c.match.id not in checks]
+        pending = [c for combo in choose_expresses(candidates, settings, now=now, smap=smap)[:slots]
+                   for c in combo if ckey(c) not in checks]
         if not pending:
             return checks, rejected
         for c in pending:
@@ -533,13 +616,25 @@ def precheck_candidates(db: Session, settings: Settings, candidates: list[Candid
                                   use_ai=ai_left > 0, client=client, now=now)
             if row.input_tokens:
                 ai_left -= 1
-            checks[c.match.id] = row
+            checks[ckey(c)] = row
             if row.verdict == "veto":
                 # из пула убирается матч (у события в комбинации — котировка выбранной конторы)
                 candidates[:] = [x for x in candidates if x.match.id != c.match.id]
                 rejected.append({"matchId": c.match.id, "participantA": p["participantA"], "participantB": p["participantB"],
                                  "outcomeText": outcome, "odds": float(c.odds), "reasons": row.reasons,
                                  "precheck": leg_precheck(row)})
+
+
+def _use_experts(settings: Settings) -> bool:
+    return bool(getattr(settings, "express_experts_enabled", False))
+
+
+def experts_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
+    with_opinions = sum(1 for leg in legs if leg.get("experts"))
+    supported = sum(1 for leg in legs if (leg.get("experts") or {}).get("stance") == "for")
+    note = (f"Мнения экспертов (сайты прогнозов, видеопрогнозы, вывод ИИ) есть у {with_opinions} из {len(legs)} событий, "
+            f"поддерживают — {supported}; снято из-за мнений против: {len(rejected)}.")
+    return {"id": "st-experts", "title": "Мнения экспертов", "completedAt": _iso(now), "status": "completed", "note": note}
 
 
 def precheck_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
@@ -552,40 +647,68 @@ def precheck_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], n
 
 
 def build_expresses(db: Session, settings: Settings, local_date: str, now: datetime | None = None,
-                    client: Any = None, stats: dict[str, int] | None = None) -> list[ExpressReport]:
+                    client: Any = None, stats: dict[str, int] | None = None, replace: bool = False) -> list[ExpressReport]:
     """Собирает недостающие экспрессы на дату по уже загруженным коэффициентам. stats (если передан) получает
-    число подходящих матчей и кандидатов — для оповещения о дне без экспрессов."""
+    число подходящих матчей и кандидатов — для оповещения о дне без экспрессов.
+    replace=True — пересборка дня по текущим правилам: экспрессы бота получают новую версию с новыми событиями
+    (прежние версии сохраняются); правило «за 8 часов» считается от первой сборки, матч — не раньше чем через час."""
     now = now or utcnow()
     tz = ZoneInfo(settings.timezone_default)
-    existing = [r for r in db.scalars(select(ExpressReport).where(ExpressReport.date == local_date, ExpressReport.is_demo.is_(False)))
-                if not r.id.startswith("my-")]  # свои экспрессы пользователя не занимают места бота
-    slots = settings.express_max_per_day - len(existing)
+    existing = sorted((r for r in db.scalars(select(ExpressReport).where(ExpressReport.date == local_date,
+                                                                          ExpressReport.is_demo.is_(False)))
+                       if not r.id.startswith("my-")), key=lambda r: r.id)  # свои экспрессы не занимают места бота
+    if replace:
+        started = {leg["matchId"] for r in existing for leg in r.versions[-1].payload["legs"]
+                   if _utc(datetime.fromisoformat(leg["startTimeIso"].replace("Z", "+00:00"))) <= now}
+        targets = [r for r in existing if not any(leg["matchId"] in started for leg in r.versions[-1].payload["legs"])]
+        slots, used = settings.express_max_per_day - (len(existing) - len(targets)), {m for r in existing if r not in targets for v in r.versions for m in
+                                     (i.match_id for i in v.items)}
+        first = min((_utc(r.versions[0].generated_at) for r in existing if r.versions), default=now)
+        earliest = max(first + timedelta(hours=settings.express_min_lead_hours), now + timedelta(hours=1))
+    else:
+        targets = []
+        slots = settings.express_max_per_day - len(existing)
+        used = {item.match_id for r in existing for v in r.versions for item in v.items}
+        earliest = now + timedelta(hours=settings.express_min_lead_hours)
     if slots <= 0:
         return []
-    used = {item.match_id for r in existing for v in r.versions for item in v.items}
 
-    earliest = now + timedelta(hours=settings.express_min_lead_hours)
     matches = [
         m for m in db.scalars(select(Match).where(Match.date == local_date, Match.is_demo.is_(False), Match.status == "upcoming"))
         if _utc(m.start_time) >= earliest and m.id not in used
     ]
-    candidates = [c for m in matches if (c := best_candidate(m, latest_quotes(db, m.id), settings))]
+    quotes = {m.id: latest_quotes(db, m.id) for m in matches}
+    candidates = [c for m in matches if (c := best_candidate(m, quotes[m.id], settings))]
+    if _use_experts(settings):
+        candidates += expert_candidates(db, matches, quotes, settings, {ckey(c) for c in candidates})
     if stats is not None:
         stats.update(matches=len(matches), candidates=len(candidates))
-    checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client)
-    combos = choose_expresses(candidates, settings, now=now)[:slots]
+    use_experts = _use_experts(settings)
+    smap = experts_map(db, candidates, settings) if use_experts else {}
+    experts_rejected = experts_filter(candidates, smap) if use_experts else []
+    checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client, smap=smap)
+    combos = choose_expresses(candidates, settings, now=now, smap=smap)[:slots]
+    if use_experts and getattr(settings, "express_second_requires_support", False):
+        # один экспресс бот даёт всегда; второй и дальше — только надёжный: каждое событие поддерживают эксперты
+        before = 0 if replace else len(existing)
+        combos = [combo for n, combo in enumerate(combos)
+                  if before + n == 0 or all(smap.get(ckey(c), {}).get("stance") == "for" for c in combo)]
+        if stats is not None:
+            stats["unsupported"] = slots - len(combos)
     try:
         model_preds = model_v1.predictions_for(db, [c.match for combo in combos for c in combo])
     except Exception:  # noqa: BLE001 — модель в режиме наблюдения не должна мешать сборке
         model_preds = {}
 
     created = []
-    for index, combo in enumerate(combos, start=len(existing) + 1):
+    for n, combo in enumerate(combos):
         comps = {c.id: c for c in db.scalars(select(Competition).where(Competition.id.in_([x.match.competition_id for x in combo])))}
         legs = [leg_payload(c, comps[c.match.competition_id], "preliminary") for c in combo]
         for c, leg in zip(combo, legs):
-            if c.match.id in checks:
-                leg["precheck"] = leg_precheck(checks[c.match.id])
+            if ckey(c) in checks:
+                leg["precheck"] = leg_precheck(checks[ckey(c)])
+            if ckey(c) in smap:
+                leg["experts"] = smap[ckey(c)]
             mc = model_v1.leg_check(model_preds.get(c.match.id), c.quote.market, c.quote.period, c.quote.side,
                                     c.quote.line, c.probability)
             if mc:  # режим наблюдения: вероятность модели показывается, на отбор не влияет
@@ -598,18 +721,34 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         # домашние города команд для перелётов: один запрос ИИ на экспресс, только недостающие (своя сессия БД)
         travel.ensure_places_isolated(settings, travel.needed_teams(db, legs))
         rationale.attach(db, legs)  # «почему этот исход» — после проверки новостей, чтобы учесть её факты
-        report_id = f"exp-{local_date}-{index}"
-        report = ExpressReport(id=report_id, date=local_date, title=f"Экспресс №{index}", is_demo=False)
-        db.add(report)
-        payload = express_payload(
-            report_id, report.title, local_date, legs, now, initial_stages(legs, now, settings.recheck_minutes),
-            [{"id": f"{report_id}-v1", "changedAt": _iso(now), "title": "Сформирован предварительный экспресс",
-              "reason": METHOD_NOTE, "newValue": f"Общий кэф {float(total_odds(combo)):.2f} у {book_key(combo[0].quote.bookmaker)} · Предварительный"}],
-        )
+        new_value = f"Общий кэф {float(total_odds(combo)):.2f} у {book_key(combo[0].quote.bookmaker)} · Предварительный"
+        if n < len(targets):
+            report = targets[n]
+            prev = report.versions[-1].payload
+            history = list(prev.get("changeHistory") or []) + [{
+                "id": f"{report.id}-v{len(report.versions) + 1}", "changedAt": _iso(now),
+                "title": "Экспресс пересобран по новым правилам",
+                "reason": "Учтены мнения экспертов: сайты прогнозов, видеопрогнозы и вывод ИИ по ним. " + METHOD_NOTE,
+                "previousValue": " · ".join(f"{l['participantA']} — {l['participantB']}: {l['outcomeText']}"
+                                            for l in prev["legs"]) + f" (общий кэф {prev['totalOdds']:.2f})",
+                "newValue": new_value}]
+            reason = "Пересборка по новым правилам (мнения экспертов)"
+        else:
+            index = len(existing) + 1 + (n - len(targets))
+            report = ExpressReport(id=f"exp-{local_date}-{index}", date=local_date, title=f"Экспресс №{index}", is_demo=False)
+            db.add(report)
+            history = [{"id": f"{report.id}-v1", "changedAt": _iso(now), "title": "Сформирован предварительный экспресс",
+                        "reason": METHOD_NOTE, "newValue": new_value}]
+            reason = None
+        payload = express_payload(report.id, report.title, local_date, legs, now,
+                                  initial_stages(legs, now, settings.recheck_minutes), history)
         if checks:
             payload["verificationStages"].insert(1, precheck_stage(legs, rejected, now))
-            payload["rejectedCandidates"] = rejected
-        save_version(db, report, payload, now, None)
+        if use_experts:
+            payload["verificationStages"].insert(2 if checks else 1, experts_stage(legs, experts_rejected, now))
+        if checks or experts_rejected:
+            payload["rejectedCandidates"] = experts_rejected + rejected
+        save_version(db, report, payload, now, reason)
         for c, leg in zip(combo, legs):
             update_match_prediction(db, c.match, leg, "preliminary", now)
         created.append(report)

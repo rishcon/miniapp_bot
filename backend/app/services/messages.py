@@ -71,7 +71,10 @@ def total_line(payload: dict[str, Any], old_total: Any = None) -> str:
 
 
 def built(report: Any, payload: dict[str, Any], tz: str, recheck_at: str | None) -> str:
-    lines = [f"🆕 <b>{e(report.title)}</b> на {day(report.date)}", total_line(payload), ""]
+    head = (f"🔁 <b>{e(report.title)}</b> на {day(report.date)} — пересобран по новым правилам "
+            "(учтены мнения экспертов). Прежний вариант больше не действует.") if len(getattr(report, "versions", None) or []) > 1 \
+        else f"🆕 <b>{e(report.title)}</b> на {day(report.date)}"
+    lines = [head, total_line(payload), ""]
     for n, leg in enumerate(payload.get("legs") or [], start=1):
         lines += leg_block(n, leg, tz) + [""]
     if recheck_at:

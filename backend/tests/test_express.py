@@ -354,3 +354,90 @@ def test_worker_build_skips_odds_when_day_is_full(day) -> None:
         assert runs and all(r.status == "skipped" for r in runs)
         db.execute(delete(SyncRun).where(SyncRun.kind == "build"))
         db.commit()
+
+
+def _experts(db, mid: str, sel: dict, n: int) -> None:
+    from app.models import ExpertTip
+
+    m = db.get(Match, mid)
+    for i in range(n):
+        db.add(ExpertTip(site="stavka", external_id=f"{mid}-{sel['side']}-{i}", sport="football", home="H", away="A",
+                         start_time=m.start_time, pick_raw="x", author=f"a{i}", author_stats={}, selection=sel, match_id=mid))
+    db.commit()
+
+
+HOME = {"market": "win", "period": "regular_time", "side": "home", "line": None}
+AWAY = {"market": "win", "period": "regular_time", "side": "away", "line": None}
+OVER35 = {"market": "total", "period": "regular_time", "side": "over", "line": "3.5"}
+
+
+def test_express_experts_filter_second_needs_support_and_replace(day) -> None:
+    """Эксперты против — событие снимается; второй экспресс — только если все его события поддержаны;
+    пересборка дня — новая версия тех же экспрессов, прежняя сохраняется."""
+    _api, _client, ids = day
+    s = Settings(**{**settings_for_test().model_dump(), "express_experts_enabled": True, "ai_precheck_enabled": False})
+    with SessionLocal() as db:
+        _experts(db, ids[2], AWAY, 4)  # кандидат — победа хозяев, а эксперты за гостей
+        built = build_expresses(db, s, DAY, NOW)
+        assert len(built) == 1  # мнений «за» нет — второй экспресс не собирается
+        legs = built[0].versions[-1].payload["legs"]
+        assert ids[2] not in {l["matchId"] for l in legs}
+        assert built[0].versions[-1].payload["rejectedCandidates"][0]["matchId"] == ids[2]
+        first_version = built[0].versions[-1].id
+        for mid in ids[3:]:
+            _experts(db, mid, HOME, 3)
+        for mid in ids[:2]:  # у этих матчей кандидат — тотал больше 2.5: «больше 3.5» эксперта его поддерживает
+            _experts(db, mid, OVER35, 3)
+        rebuilt = build_expresses(db, s, DAY, NOW + timedelta(minutes=30), replace=True)
+        assert [r.id for r in rebuilt][:1] == [built[0].id] and len(rebuilt) == 2
+        report = db.get(ExpressReport, built[0].id)
+        assert len(report.versions) == 2 and report.versions[0].id == first_version
+        p = report.versions[-1].payload
+        assert all(l["experts"]["stance"] == "for" for l in p["legs"])
+        assert p["changeHistory"][-1]["title"] == "Экспресс пересобран по новым правилам"
+        assert any(st["id"] == "st-experts" for st in p["verificationStages"])
+        from app.models import ExpertTip
+
+        db.query(ExpertTip).filter(ExpertTip.match_id.like("t-fb-%")).delete(synchronize_session=False)
+        db.commit()
+
+
+def test_expert_relation_uses_lines() -> None:
+    from app.services.experts import relation
+
+    def sel(market, side, line=None):
+        return {"market": market, "period": "regular_time", "side": side, "line": line}
+
+    assert relation(sel("total", "over", "2.5"), sel("total", "under", "4.5")) == "neutral"  # 3–4 гола — обе проходят
+    assert relation(sel("total", "over", "4.5"), sel("total", "under", "4.5")) == "against"
+    assert relation(sel("total", "under", "3.5"), sel("total", "under", "4.5")) == "for"
+    assert relation(sel("win", "home"), sel("handicap", "away", "3.5")) == "neutral"  # Бавария в 1–3 мяча — обе
+    assert relation(sel("handicap", "home", "-4.5"), sel("handicap", "away", "3.5")) == "against"
+    assert relation(sel("handicap", "home", "-1.5"), sel("win", "home")) == "for"
+    assert relation(sel("win", "away"), sel("win", "home")) == "against"
+    assert relation(sel("double", "home_draw"), sel("win", "away")) == "against"
+    assert relation(sel("total", "over", "2.5"), sel("win", "home")) is None  # про разное
+
+
+def test_expert_pick_becomes_extra_candidate(day) -> None:
+    """У матча рыночный кандидат — победа хозяев, а эксперты (3 голоса) за тотал больше 2.5: он добавляется
+    кандидатом и считается поддержанным; в одной комбинации два исхода одного матча не встречаются."""
+    from app.models import ExpertTip
+    from app.services.express import best_candidate, ckey, expert_candidates, experts_map
+    from app.services.odds import latest_quotes
+
+    _api, _client, ids = day
+    s = settings_for_test()
+    with SessionLocal() as db:
+        _experts(db, ids[2], {"market": "total", "period": "regular_time", "side": "over", "line": "2.5"}, 3)
+        m = db.get(Match, ids[2])
+        quotes = {m.id: latest_quotes(db, m.id)}
+        market = best_candidate(m, quotes[m.id], s)
+        extra = expert_candidates(db, [m], quotes, s, {ckey(market)})
+        assert market.quote.market == "win" and len(extra) == 1 and extra[0].quote.market == "total"
+        smap = experts_map(db, [market, extra[0]], s)
+        assert smap[ckey(extra[0])]["stance"] == "for" and ckey(market) not in smap  # о победе мнений нет
+        assert all(len({c.match.id for c in combo}) == len(combo)
+                   for combo in choose_expresses([market, extra[0]], s, smap=smap))
+        db.query(ExpertTip).filter(ExpertTip.match_id.like("t-fb-%")).delete(synchronize_session=False)
+        db.commit()

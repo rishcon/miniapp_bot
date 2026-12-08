@@ -692,7 +692,8 @@ def notify_built(db: Session, settings: Settings, reports: list[ExpressReport]) 
         p = report.versions[-1].payload
         first = min((_start(leg) for leg in p["legs"]), default=None)
         recheck_at = _iso(first - timedelta(minutes=settings.recheck_minutes)) if first else None
-        _notify(db, settings, f"prelim:{report.id}", "preliminaryReady",
+        key = f"prelim:{report.id}" + (f":v{report.versions[-1].version}" if len(report.versions) > 1 else "")
+        _notify(db, settings, key, "preliminaryReady",
                 messages.built(report, p, settings.timezone_default, recheck_at))
 
 

@@ -318,6 +318,10 @@ class _OpenRouterResponses:
             kw["tools"] = tools
         kw.pop("include", None)
         kw.pop("store", None)
+        # DeepSeek через OpenRouter при effort=low тратит весь лимит ответа на рассуждение и обрывает JSON
+        # (проверено 08.12.2026 на выводе по мнениям и проверке новостей) — «low» здесь означает «без рассуждения»
+        if (kw.get("reasoning") or {}).get("effort") in ("low", "minimal"):
+            kw["reasoning"] = {"enabled": False}
         body = dict(kw.pop("extra_body", None) or {})
         body.setdefault("provider", {"require_parameters": True, "sort": "price"})
         kw["extra_body"] = body
@@ -352,9 +356,7 @@ class _OpenRouterResponses:
         second["input"] = (str(kw.get("input") or "") + "\n\nНайдено поиском (используй только это, ничего не добавляй):\n"
                            + text + "\n\nОткрытые страницы:\n" + "\n".join(urls))
         second["text_format"] = text_format
-        second["reasoning"] = {"effort": "low"} if kw.get("reasoning") else None
-        if second["reasoning"] is None:
-            second.pop("reasoning")
+        second["reasoning"] = {"enabled": False}  # раскладка по схеме без рассуждения (иначе JSON обрывается)
         shaped = self._inner.responses.parse(**self._adapt(second))
         u1, u2 = getattr(found, "usage", None), getattr(shaped, "usage", None)
         usage = SimpleNamespace(input_tokens=(getattr(u1, "input_tokens", 0) or 0) + (getattr(u2, "input_tokens", 0) or 0),
@@ -524,6 +526,8 @@ def _explain_version(db: Session, version: ExpressReportVersion, settings: Setti
             row.problems = [f"Нет связи с {settings.ai_name}: {type(exc).__name__}"]
         except openai.APIStatusError as exc:
             row.problems = [f"Ошибка {settings.ai_name} {exc.status_code}: {exc.message}"[:300]]
+        except ValueError as exc:  # обрезанный или не по схеме ответ (pydantic)
+            row.problems = [f"Ответ не по схеме: {str(exc)[:200]}"]
         else:
             usage = getattr(response, "usage", None)
             row.model = getattr(response, "model", None) or settings.ai_model

@@ -70,13 +70,13 @@ class Settings(BaseSettings):
     # С 08.12.2026 (решение пользователя): 2 события, общий кэф от 2.20, кэф события 1.30–1.80 — бэктест 01.08–03.12:
     # проходит ~43–47% (при 2.60 — ~33–34%), итог на ставку тот же. Было: 07.12 — от 2.50/2.60, до 07.12 — 2–3 от 3.00.
     # Проверка перед матчем предупреждает, если общий кэф опустился ниже express_min_total_odds (запас на просадку).
-    express_min_total_odds: float = 2.1
-    express_build_min_total_odds: float = 2.2
+    express_min_total_odds: float = 2.9
+    express_build_min_total_odds: float = 3.0
     # Сколько событий в экспрессе бота (через запятую: «2» или «2,3»)
-    express_leg_counts: Annotated[list[int], NoDecode] = Field(default_factory=lambda: [2])
+    express_leg_counts: Annotated[list[int], NoDecode] = Field(default_factory=lambda: [2, 3])
     express_max_per_day: int = 2
     express_leg_min_odds: float = 1.30
-    express_leg_max_odds: float = 1.80
+    express_leg_max_odds: float = 2.10
     # Минимум букмекеров, котирующих исход, для рыночной оценки
     express_min_bookmakers: int = 3
     # Свой минимум контор: «вид спорта или ID турнира:число» через запятую
@@ -212,6 +212,11 @@ class Settings(BaseSettings):
     experts_verdict_min_opinions: int = 3
     experts_verdict_refresh_hours: int = 3
     # YouTube-каналы с прогнозами: новые ролики, субтитры (yt-dlp + куки вошедшего аккаунта)
+    # мнения экспертов при отборе событий бота: «против» — событие снимается, «за» — пара с поддержкой предпочтительнее
+    express_experts_enabled: bool = True
+    express_experts_min_opinions: int = 3
+    # второй экспресс за день — только если каждое его событие поддерживают эксперты (решение заказчика 08.12)
+    express_second_requires_support: bool = True
     youtube_enabled: bool = True
     youtube_cookies_file: str = ""
     youtube_channels: str = ("@kapper_top,@Overbetting-TV,@BookmakersratingRu,@tennis_bolshoi,@senvik1,@hockey24,"
