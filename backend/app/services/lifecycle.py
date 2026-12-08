@@ -620,6 +620,13 @@ def settle(db: Session, settings: Settings) -> int:
                 else:
                     row.status, row.payload = status, data
                 updated += 1
+        # события, которых в последней версии нет (экспресс пересобран), — убрать из истории, пока не рассчитаны
+        current = {f"he-{report.id}-{leg['matchId']}" for leg in last["legs"]}
+        for stale in db.scalars(select(HistoryEvent).where(HistoryEvent.id.like(f"he-{report.id}-%"),
+                                                           HistoryEvent.status == "pending")):
+            if stale.id not in current:
+                db.delete(stale)
+                updated += 1
         overall = express_result(statuses)
         hid = f"hx-{report.id}"
         row = db.get(HistoryExpress, hid)
