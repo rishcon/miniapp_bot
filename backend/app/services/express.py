@@ -295,7 +295,9 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
         settings = (settings.model_copy(update={"express_min_total_odds": build_min}) if hasattr(settings, "model_copy")
                     else SimpleNamespace(**{**vars(settings), "express_min_total_odds": build_min}))
     # с учётом экспертов: сначала пары, где больше событий поддерживают эксперты, затем — по вероятности рынка
-    support = {ckey(c): 1 if (smap or {}).get(ckey(c), {}).get("stance") == "for" else 0 for c in pool}
+    support = {ckey(c): 1 if (smap or {}).get(ckey(c), {}).get("stance") == "for" else 0 for c in candidates}
+    # исходы с поддержкой экспертов — в пуле всегда (их кэфы ~1.8–2.1, по вероятности они в конце списка)
+    pool += [c for c in candidates if support[ckey(c)] and c not in pool]
     chosen: list[list[Candidate]] = []
     used: set[str] = set()
     for _ in range(settings.express_max_per_day):
@@ -309,7 +311,8 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
                 if book is None:
                     continue
                 joint = math.prod(c.probability for c in combo)
-                key = (sum(support[ckey(c)] for c in combo), joint, -size)
+                backed = sum(support[ckey(c)] for c in combo)
+                key = (backed == size, backed / size, joint, -size)  # сначала все события с поддержкой, затем доля
                 if best is None or key > best[0]:
                     best = (key, pin(list(combo), book))
         if best is None:
@@ -722,6 +725,9 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         travel.ensure_places_isolated(settings, travel.needed_teams(db, legs))
         rationale.attach(db, legs)  # «почему этот исход» — после проверки новостей, чтобы учесть её факты
         new_value = f"Общий кэф {float(total_odds(combo)):.2f} у {book_key(combo[0].quote.bookmaker)} · Предварительный"
+        if n < len(targets) and sorted((l["matchId"], l["outcomeText"]) for l in targets[n].versions[-1].payload["legs"]) \
+                == sorted((l["matchId"], l["outcomeText"]) for l in legs):
+            continue  # тот же состав — экспресс не переписывается, без нового уведомления
         if n < len(targets):
             report = targets[n]
             prev = report.versions[-1].payload

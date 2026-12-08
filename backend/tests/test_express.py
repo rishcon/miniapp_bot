@@ -384,12 +384,18 @@ def test_express_experts_filter_second_needs_support_and_replace(day) -> None:
         assert ids[2] not in {l["matchId"] for l in legs}
         assert built[0].versions[-1].payload["rejectedCandidates"][0]["matchId"] == ids[2]
         first_version = built[0].versions[-1].id
-        for mid in ids[3:]:
-            _experts(db, mid, HOME, 3)
-        for mid in ids[:2]:  # у этих матчей кандидат — тотал больше 2.5: «больше 3.5» эксперта его поддерживает
-            _experts(db, mid, OVER35, 3)
+        first_legs = {l["matchId"] for l in legs}
+        unchanged = build_expresses(db, s, DAY, NOW + timedelta(minutes=10), replace=True)
+        assert unchanged == [] and len(db.get(ExpressReport, built[0].id).versions) == 1  # тот же состав — без новой версии
+        under = {"market": "total", "period": "regular_time", "side": "under", "line": "2.5"}
+        for mid in ids[:2] + ids[3:]:
+            # против событий первого экспресса — эксперты; остальные исходы поддержаны
+            if mid in first_legs:
+                _experts(db, mid, under if mid in ids[:2] else AWAY, 4)
+            else:
+                _experts(db, mid, OVER35 if mid in ids[:2] else HOME, 3)
         rebuilt = build_expresses(db, s, DAY, NOW + timedelta(minutes=30), replace=True)
-        assert [r.id for r in rebuilt][:1] == [built[0].id] and len(rebuilt) == 2
+        assert [r.id for r in rebuilt][:1] == [built[0].id]
         report = db.get(ExpressReport, built[0].id)
         assert len(report.versions) == 2 and report.versions[0].id == first_version
         p = report.versions[-1].payload
@@ -441,3 +447,24 @@ def test_expert_pick_becomes_extra_candidate(day) -> None:
                    for combo in choose_expresses([market, extra[0]], s, smap=smap))
         db.query(ExpertTip).filter(ExpertTip.match_id.like("t-fb-%")).delete(synchronize_session=False)
         db.commit()
+
+
+def test_backed_candidates_join_pool_and_full_support_wins() -> None:
+    """Поддержанные экспертами исходы участвуют в отборе, даже если по вероятности они за пределами пула;
+    пара, где поддержаны все события, важнее пары с большей вероятностью рынка."""
+    from types import SimpleNamespace as NS
+
+    from app.services.express import Candidate, ckey
+    from app.services.odds import MarketView, Quote
+
+    def cand(i, odd, p):
+        q = Quote("1xBet", "win", "regular_time", "home", None, Decimal(odd), True, NOW, None, "Home")
+        return Candidate(NS(id=f"p{i}", start_time=NOW + timedelta(hours=i)), q, MarketView("win", "regular_time", "home", None, [p, p, p]),
+                         (q,))
+
+    likely = [cand(i, "1.75", .6) for i in range(4)]  # самые вероятные, без мнений
+    backed = [cand(10 + i, "2.00", .5) for i in range(2)]  # победы по 2.0 — их выбрали эксперты
+    s = settings_for_test()
+    smap = {ckey(c): {"stance": "for"} for c in backed}
+    combos = choose_expresses(likely + backed, s, top_k=4, smap=smap)
+    assert {c.match.id for c in combos[0]} == {"p10", "p11"}
