@@ -292,10 +292,58 @@ def calls_today(db: Session) -> int:
     return explanations + news + aliases + checks + places
 
 
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+
+
+class _OpenRouterResponses:
+    """Responses API OpenRouter совместим с OpenAI; отличия переводятся здесь, вызовы в коде не меняются:
+    поиск — сервер-инструмент openrouter:web_search (источники приходят как url_citation, как у OpenAI),
+    без include/store, маршрут — только к провайдерам, которые поддерживают все параметры (строгая схема
+    ответа), из них самый дешёвый."""
+
+    def __init__(self, inner: Any, settings: Settings) -> None:
+        self._inner, self._s = inner, settings
+
+    def _adapt(self, kw: dict[str, Any]) -> dict[str, Any]:
+        s = self._s
+        tools = []
+        for t in kw.pop("tools", None) or []:
+            if isinstance(t, dict) and t.get("type") == "web_search":
+                tools.append({"type": "openrouter:web_search", "parameters": {
+                    "engine": s.openrouter_search_engine, "max_results": s.openrouter_search_max_results,
+                    "max_uses": s.openrouter_search_max_uses}})
+            else:
+                tools.append(t)
+        if tools:
+            kw["tools"] = tools
+        kw.pop("include", None)
+        kw.pop("store", None)
+        body = dict(kw.pop("extra_body", None) or {})
+        body.setdefault("provider", {"require_parameters": True, "sort": "price"})
+        kw["extra_body"] = body
+        return kw
+
+    def parse(self, **kw: Any) -> Any:
+        return self._inner.responses.parse(**self._adapt(kw))
+
+    def create(self, **kw: Any) -> Any:
+        return self._inner.responses.create(**self._adapt(kw))
+
+
+class _OpenRouterClient:
+    def __init__(self, inner: Any, settings: Settings) -> None:
+        self._inner = inner
+        self.responses = _OpenRouterResponses(inner, settings)
+        self.models = inner.models
+
+
 def make_client(settings: Settings):  # noqa: ANN201
     import openai
 
-    return openai.OpenAI(api_key=settings.openai_api_key, timeout=180.0, max_retries=2)
+    if settings.ai_provider == "openrouter":
+        inner = openai.OpenAI(api_key=settings.ai_key, base_url=OPENROUTER_URL, timeout=180.0, max_retries=2)
+        return _OpenRouterClient(inner, settings)
+    return openai.OpenAI(api_key=settings.ai_key, timeout=180.0, max_retries=2)
 
 
 def _refusal_text(response: Any) -> str | None:
@@ -351,10 +399,10 @@ def _iso_now() -> str:
 
 
 def _explain_version(db: Session, version: ExpressReportVersion, settings: Settings, client: Any = None) -> AiExplanation | None:
-    if not settings.openai_api_key and client is None:
+    if not settings.ai_key and client is None:
         return None
     facts = build_facts(version.payload, settings.timezone_default, match_cards(db, version.payload))
-    digest = input_hash(facts, settings.openai_model)
+    digest = input_hash(facts, settings.ai_model)
     cached = db.scalar(select(AiExplanation).where(AiExplanation.input_hash == digest, AiExplanation.status.in_(("ok", "rejected", "refused")))
                        .order_by(AiExplanation.id.desc()))
     if cached is not None and cached.status == "rejected" and cached.output:
@@ -385,10 +433,10 @@ def _explain_version(db: Session, version: ExpressReportVersion, settings: Setti
     import openai
 
     client = client or make_client(settings)
-    row = AiExplanation(report_version_id=version.id, input_hash=digest, provider=PROVIDER, model=settings.openai_model,
+    row = AiExplanation(report_version_id=version.id, input_hash=digest, provider=PROVIDER, model=settings.ai_model,
                         prompt_version=PROMPT_VERSION, status="error", facts=facts, output=None, problems=[])
     kwargs: dict[str, Any] = {
-        "model": settings.openai_model,
+        "model": settings.ai_model,
         "instructions": INSTRUCTIONS,
         "input": "Данные отчёта (JSON):\n" + json.dumps(facts, ensure_ascii=False, indent=1),
         "text_format": ExpressExplanation,
@@ -403,22 +451,22 @@ def _explain_version(db: Session, version: ExpressReportVersion, settings: Setti
         try:
             response = client.responses.parse(**kwargs)
         except openai.AuthenticationError:
-            row.problems = ["Неверный OPENAI_API_KEY"]
+            row.problems = [f"Неверный ключ {settings.ai_name}"]
         except openai.PermissionDeniedError as exc:
             row.problems = [f"Нет доступа к модели: {exc.message}"]
         except openai.NotFoundError as exc:
-            row.problems = [f"Модель {settings.openai_model} не найдена: {exc.message}"]
+            row.problems = [f"Модель {settings.ai_model} не найдена: {exc.message}"]
         except openai.BadRequestError as exc:
             row.problems = [f"Некорректный запрос: {exc.message}"]
         except openai.RateLimitError as exc:
-            row.problems = [f"Лимит OpenAI: {exc.message}"]
+            row.problems = [f"Лимит {settings.ai_name}: {exc.message}"]
         except (openai.APIConnectionError, openai.APITimeoutError) as exc:
-            row.problems = [f"Нет связи с OpenAI: {type(exc).__name__}"]
+            row.problems = [f"Нет связи с {settings.ai_name}: {type(exc).__name__}"]
         except openai.APIStatusError as exc:
-            row.problems = [f"Ошибка OpenAI {exc.status_code}"]
+            row.problems = [f"Ошибка {settings.ai_name} {exc.status_code}: {exc.message}"[:300]]
         else:
             usage = getattr(response, "usage", None)
-            row.model = getattr(response, "model", None) or settings.openai_model
+            row.model = getattr(response, "model", None) or settings.ai_model
             row.input_tokens = (getattr(usage, "input_tokens", None) or 0) + spent[0] or None
             row.output_tokens = (getattr(usage, "output_tokens", None) or 0) + spent[1] or None
             parsed = getattr(response, "output_parsed", None)
@@ -481,7 +529,7 @@ def last_error(db: Session, within: timedelta = ERROR_PAUSE) -> AiExplanation | 
 
 def explain_pending(db: Session, settings: Settings, client: Any = None, days_back: int = 1) -> int:
     """Объясняет последние версии актуальных экспрессов, у которых ещё нет объяснения."""
-    if not settings.openai_api_key and client is None:
+    if not settings.ai_key and client is None:
         return 0
     if last_error(db) is not None:
         return 0  # недавний сбой ИИ — пауза ERROR_PAUSE
@@ -496,7 +544,7 @@ def explain_pending(db: Session, settings: Settings, client: Any = None, days_ba
                          .order_by(AiExplanation.id.desc()).limit(1))
         if last is not None:
             facts = build_facts(latest.payload, settings.timezone_default, match_cards(db, latest.payload))
-            if last.input_hash == input_hash(facts, settings.openai_model):
+            if last.input_hash == input_hash(facts, settings.ai_model):
                 continue  # факты не изменились
             created = last.created_at if last.created_at.tzinfo else last.created_at.replace(tzinfo=timezone.utc)
             if utcnow() - created < REFRESH_AFTER:

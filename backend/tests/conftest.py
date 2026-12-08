@@ -24,6 +24,8 @@ os.environ.update(
         "FOOTBALL_SERPAPI_ENABLED": "false",
         # никаких реальных платных вызовов из тестов: ключи из backend/.env не используются
         "OPENAI_API_KEY": "",
+        "OPENROUTER_API_KEY": "",
+        "AI_PROVIDER": "openai",
         "SERPAPI_KEY": "",
         "TENNIS_API_KEY": "",
         "API_SPORTS_KEY": "",

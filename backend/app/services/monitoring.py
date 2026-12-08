@@ -198,7 +198,9 @@ def check_results(db: Session, settings: Settings, now: datetime | None = None) 
     return alerted
 
 
-AI_FAILURE_MARKS = ("Лимит OpenAI", "Неверный OPENAI_API_KEY", "Нет доступа к модели", "Нет связи с OpenAI", "Ошибка OpenAI")
+AI_FAILURE_MARKS = ("Лимит ", "Неверный ключ", "Неверный OPENAI_API_KEY", "Нет доступа к модели", "Нет связи с ", "Ошибка ")
+# признаки пустого счёта: OpenAI — 429 insufficient_quota, OpenRouter — 402
+NO_MONEY = ("credits", "quota", " 402", "insufficient", "balance")
 
 
 def check_ai(db: Session, settings: Settings, now: datetime | None = None) -> bool:
@@ -208,7 +210,7 @@ def check_ai(db: Session, settings: Settings, now: datetime | None = None) -> bo
     from app.models import AiExplanation
 
     now = now or utcnow()
-    if not settings.openai_api_key:
+    if not settings.ai_key:
         return False
     last = db.scalar(select(AiExplanation).where(func.coalesce(AiExplanation.input_tokens, 1) > 0)
                      .order_by(AiExplanation.id.desc()).limit(1))
@@ -222,8 +224,8 @@ def check_ai(db: Session, settings: Settings, now: datetime | None = None) -> bo
         db.add(SyncRun(provider="monitor", sport="all", kind="source_alert", status="down",
                        params={"source": "openai"}, finished_at=now, error=problem[:500]))
         db.commit()
-        hint = "Похоже, на счёте OpenAI закончились средства — пополните баланс." if "credits" in problem or \
-            "quota" in problem else "Проверьте ключ и доступ OpenAI."
+        hint = (f"Похоже, на счёте {settings.ai_name} закончились средства — пополните баланс."
+                if any(m in problem.lower() for m in NO_MONEY) else f"Проверьте ключ и доступ {settings.ai_name}.")
         _send(db, settings, f"source-down:openai:{now.strftime('%Y%m%d%H%M')}",
               f"⚠️ SPORTIQ: ИИ не отвечает — нет описаний прогнозов и проверки новостей.\n{hint}\n"
               "Экспрессы собираются и рассчитываются как обычно.")

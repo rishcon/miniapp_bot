@@ -82,7 +82,7 @@ def ensure_places(db: Session, settings: Settings, teams: list[dict[str, Any]], 
         created = row.created_at if row.created_at.tzinfo else row.created_at.replace(tzinfo=now.tzinfo)
         if row.status != "ok" and now - created > RETRY_NOT_FOUND:
             missing.append(t)
-    if not missing or (not settings.openai_api_key and ai_client is None):
+    if not missing or (not settings.ai_key and ai_client is None):
         return 0
     if calls_today(db) >= settings.ai_daily_call_limit:
         return 0

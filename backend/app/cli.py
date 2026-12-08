@@ -313,13 +313,13 @@ def main() -> None:
         elif args.command == "ai-check":
             from app.ai.explainer import make_client
 
-            if not settings.openai_api_key:
-                raise SystemExit("OPENAI_API_KEY не задан в backend/.env")
+            if not settings.ai_key:
+                raise SystemExit(f"Ключ {settings.ai_name} не задан в backend/.env (OPENAI_API_KEY или OPENROUTER_API_KEY)")
             client = make_client(settings)
             ids = sorted(m.id for m in client.models.list())
             print(f"Ключ принят. Доступно моделей: {len(ids)}")
-            print(f"Модель из настроек {settings.openai_model}: {'доступна' if settings.openai_model in ids else 'НЕ найдена'}")
-            print("Похожие:", ", ".join(i for i in ids if i.startswith(("gpt-5", "gpt-4.1", "o4", "o3")))[:600])
+            print(f"Модель из настроек {settings.ai_model}: {'доступна' if settings.ai_model in ids else 'НЕ найдена'}")
+            print("Похожие:", ", ".join(i for i in ids if i.startswith(("gpt-5", "gpt-4.1", "o4", "o3", "openai/", "deepseek/")))[:600])
 
 
         elif args.command == "backfill":

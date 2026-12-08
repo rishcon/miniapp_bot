@@ -244,7 +244,7 @@ def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, o
     problems: list[str] = []
     if not use_ai:
         problems.append("ИИ-проверка не выполнялась: исчерпан лимит проверок на сборку")
-    elif not (settings.openai_api_key or client):
+    elif not (settings.ai_key or client):
         problems.append("ИИ-проверка не выполнялась: нет ключа OpenAI")
     elif calls_today(db) >= settings.ai_daily_call_limit:
         problems.append(f"ИИ-проверка не выполнялась: суточный лимит {settings.ai_daily_call_limit} вызовов исчерпан")

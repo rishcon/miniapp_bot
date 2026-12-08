@@ -98,18 +98,18 @@ def get_aliases(db: Session, sport: str, team: str, settings: Settings, client: 
         return row.aliases
     aliases = rule_aliases(team)
     source = "rules"
-    if (settings.openai_api_key or client) and calls_today(db) < settings.ai_daily_call_limit:
+    if (settings.ai_key or client) and calls_today(db) < settings.ai_daily_call_limit:
         client = client or make_client(settings)
         try:
             resp = client.responses.parse(
-                model=settings.openai_model, instructions=ALIAS_INSTRUCTIONS,
+                model=settings.ai_model, instructions=ALIAS_INSTRUCTIONS,
                 input=f"Вид спорта: {sport}. Команда: {team}", text_format=AliasList,
                 max_output_tokens=2000, store=False,
                 **({"reasoning": {"effort": "low"}} if settings.openai_reasoning_effort else {}),
             )
             extra = split_aliases(resp.output_parsed.aliases if resp.output_parsed else [])[:8]
             aliases = sorted(set(aliases) | set(extra))
-            source = f"openai:{getattr(resp, 'model', settings.openai_model)}"
+            source = f"openai:{getattr(resp, 'model', settings.ai_model)}"
         except Exception as exc:  # noqa: BLE001 — без ИИ остаются правила
             logger.warning("Псевдонимы %s: %s", team, exc)
     db.add(TeamAlias(sport=sport, team_name=team, aliases=aliases, source=source))
@@ -170,7 +170,7 @@ def extract_match_news(db: Session, match: Match, settings: Settings, client: An
     away = get_aliases(db, match.sport, p["participantB"], settings, client)
     pubs = candidates(db, match, home, away)
     pub_ids = sorted(x.id for x in pubs)
-    digest = hashlib.sha256(json.dumps({"m": match.id, "p": pub_ids, "v": PROMPT_VERSION, "model": settings.openai_model}).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps({"m": match.id, "p": pub_ids, "v": PROMPT_VERSION, "model": settings.ai_model}).encode()).hexdigest()
     last = db.scalar(select(NewsExtraction).where(NewsExtraction.match_id == match.id).order_by(NewsExtraction.id.desc()).limit(1))
     if last is not None and last.input_hash == digest:
         return last  # набор публикаций не изменился — токены не тратим
@@ -179,7 +179,7 @@ def extract_match_news(db: Session, match: Match, settings: Settings, client: An
         db.add(row)
         _apply(db, match, row, {})
         return row
-    if not (settings.openai_api_key or client) or calls_today(db) >= settings.ai_daily_call_limit:
+    if not (settings.ai_key or client) or calls_today(db) >= settings.ai_daily_call_limit:
         return None
 
     import openai
@@ -191,12 +191,12 @@ def extract_match_news(db: Session, match: Match, settings: Settings, client: An
         "publications": [{"id": k, "source": v.source_id, "published": v.published_at.isoformat() if v.published_at else None,
                           "title": v.title, "summary": v.summary} for k, v in keyed.items()],
     }
-    row = NewsExtraction(match_id=match.id, input_hash=digest, model=settings.openai_model, status="error",
+    row = NewsExtraction(match_id=match.id, input_hash=digest, model=settings.ai_model, status="error",
                          publication_ids=pub_ids, output=None, problems=[])
     client = client or make_client(settings)
     try:
         resp = client.responses.parse(
-            model=settings.openai_model, instructions=EXTRACT_INSTRUCTIONS,
+            model=settings.ai_model, instructions=EXTRACT_INSTRUCTIONS,
             input="Данные (JSON):\n" + json.dumps(data, ensure_ascii=False, indent=1), text_format=NewsResult,
             max_output_tokens=settings.ai_max_output_tokens, store=False,
             **({"reasoning": {"effort": settings.openai_reasoning_effort}} if settings.openai_reasoning_effort else {}),
@@ -205,7 +205,7 @@ def extract_match_news(db: Session, match: Match, settings: Settings, client: An
         row.problems = [f"OpenAI: {type(exc).__name__}: {getattr(exc, 'message', exc)}"[:300]]
     else:
         usage = getattr(resp, "usage", None)
-        row.model = getattr(resp, "model", None) or settings.openai_model
+        row.model = getattr(resp, "model", None) or settings.ai_model
         row.input_tokens, row.output_tokens = getattr(usage, "input_tokens", None), getattr(usage, "output_tokens", None)
         parsed = getattr(resp, "output_parsed", None)
         if parsed is None:

@@ -45,7 +45,7 @@ def find_home_cities(settings: Settings, teams: list[dict[str, Any]], client: An
     lines = [f"{i}. {t['name']} — {t['sport']}" + (f", страна турнира: {t['country']}" if t.get("country") else "")
              for i, t in enumerate(teams, start=1)]
     kwargs: dict[str, Any] = {
-        "model": settings.openai_model, "instructions": INSTRUCTIONS, "input": "Команды:\n" + "\n".join(lines),
+        "model": settings.ai_model, "instructions": INSTRUCTIONS, "input": "Команды:\n" + "\n".join(lines),
         "text_format": TeamCities, "tools": [{"type": "web_search", "search_context_size": "low"}],
         "max_output_tokens": max(settings.ai_max_output_tokens, 4000), "store": False,
     }

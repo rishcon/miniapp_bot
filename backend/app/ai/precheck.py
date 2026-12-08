@@ -146,9 +146,9 @@ def research(settings: Settings, match_info: dict[str, Any], client: Any = None)
         text += "Уже известно из нашего источника (проверь актуальность, не повторяй без новой ссылки):\n" + \
                 "\n".join(f"- {k}" for k in match_info["known"]) + "\n"
     out: dict[str, Any] = {"status": "error", "findings": [], "dropped": [], "sources": [], "summary": "",
-                           "model": settings.openai_model, "inputTokens": None, "outputTokens": None, "problems": []}
+                           "model": settings.ai_model, "inputTokens": None, "outputTokens": None, "problems": []}
     kwargs: dict[str, Any] = {
-        "model": settings.openai_model, "instructions": INSTRUCTIONS, "input": text, "text_format": PrecheckResult,
+        "model": settings.ai_model, "instructions": INSTRUCTIONS, "input": text, "text_format": PrecheckResult,
         "tools": [{"type": "web_search", "search_context_size": settings.ai_precheck_search_context}],
         "include": ["web_search_call.action.sources"],
         "max_output_tokens": max(settings.ai_max_output_tokens, 6000), "store": False,
@@ -161,7 +161,7 @@ def research(settings: Settings, match_info: dict[str, Any], client: Any = None)
         out["problems"] = [f"OpenAI: {type(exc).__name__}: {getattr(exc, 'message', exc)}"[:300]]
         return out
     usage = getattr(response, "usage", None)
-    out["model"] = getattr(response, "model", None) or settings.openai_model
+    out["model"] = getattr(response, "model", None) or settings.ai_model
     out["inputTokens"], out["outputTokens"] = getattr(usage, "input_tokens", None), getattr(usage, "output_tokens", None)
     parsed = getattr(response, "output_parsed", None)
     out["sources"] = collect_sources(response)

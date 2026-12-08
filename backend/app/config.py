@@ -96,10 +96,19 @@ class Settings(BaseSettings):
     # Интервал синхронизации расписания и счёта, минуты
     games_sync_interval_min: int = 240
 
-    # ИИ-объяснения (OpenAI). Модель пишет текст только по переданным фактам;
+    # ИИ (описания, проверка новостей, города команд). Модель пишет текст только по переданным фактам;
     # коэффициенты, составы и вероятности она не определяет (раздел 9 ТЗ).
+    # Поставщик: openai (напрямую) или openrouter (тот же Responses API, любые модели; с 08.12.2026).
+    ai_provider: str = "openai"
     openai_api_key: str = ""
     openai_model: str = "gpt-5-mini"
+    openrouter_api_key: str = ""
+    # DeepSeek V4.1 Flash — 08.12.2026 у самого дешёвого провайдера $0.05 / $0.48 за 1 млн токенов (вход / выход)
+    openrouter_model: str = "deepseek/deepseek-v4.1-flash"
+    # поиск в интернете (сервер-инструмент openrouter:web_search): exa — $0.007 за поиск (08.12.2026)
+    openrouter_search_engine: str = "exa"
+    openrouter_search_max_results: int = 5
+    openrouter_search_max_uses: int = 3
     # Пусто — параметр reasoning не отправляется (для моделей без рассуждений)
     openai_reasoning_effort: str = "low"
     ai_max_output_tokens: int = 4000
@@ -248,6 +257,18 @@ class Settings(BaseSettings):
                 geo, sub = part.strip().split(":", 1)
                 out.append((geo.strip(), sub.strip()))
         return tuple(out)
+
+    @property
+    def ai_key(self) -> str:
+        return self.openrouter_api_key if self.ai_provider == "openrouter" else self.openai_api_key
+
+    @property
+    def ai_model(self) -> str:
+        return self.openrouter_model if self.ai_provider == "openrouter" else self.openai_model
+
+    @property
+    def ai_name(self) -> str:
+        return "OpenRouter" if self.ai_provider == "openrouter" else "OpenAI"
 
     @field_validator("odds_bookmakers", "odds_allowed_bookmakers", "odds_excluded_bookmakers", "build_local_times",
                      mode="before")

@@ -346,3 +346,21 @@ def test_ai_failure_pauses_retries_and_is_not_counted(version) -> None:
         db.commit()
         fake = FakeOpenAI(good_output())
         assert explain_pending(db, ai_settings(), client=fake, days_back=400) == 1  # пауза прошла — снова работает
+
+
+def test_openrouter_adapter_translates_search_and_routing() -> None:
+    """OpenRouter: тот же Responses API; поиск — openrouter:web_search, без include/store, только провайдеры
+    со строгой схемой ответа, самый дешёвый."""
+    from app.ai.explainer import _OpenRouterResponses
+
+    seen = {}
+    inner = SimpleNamespace(responses=SimpleNamespace(parse=lambda **kw: seen.update(kw) or "ok"), models=None)
+    s = ai_settings(ai_provider="openrouter", openrouter_api_key="or-test", openrouter_model="deepseek/x")
+    assert s.ai_key == "or-test" and s.ai_model == "deepseek/x" and s.ai_name == "OpenRouter"
+    r = _OpenRouterResponses(inner, s)
+    assert r.parse(model=s.ai_model, input="x", tools=[{"type": "web_search", "search_context_size": "low"}],
+                   include=["web_search_call.action.sources"], store=False) == "ok"
+    assert seen["tools"] == [{"type": "openrouter:web_search", "parameters": {"engine": "exa", "max_results": 5, "max_uses": 3}}]
+    assert "include" not in seen and "store" not in seen
+    assert seen["extra_body"]["provider"] == {"require_parameters": True, "sort": "price"}
+    assert seen["model"] == "deepseek/x"
