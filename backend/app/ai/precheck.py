@@ -80,19 +80,12 @@ def _norm(url: str) -> str:
 
 
 def collect_sources(response: Any) -> list[dict[str, str]]:
-    """Страницы, которые модель открыла при поиске, и страницы из цитат ответа."""
+    """Страницы, которые модель открыла при поиске (OpenAI и OpenRouter), и страницы из цитат ответа."""
+    from app.ai.explainer import _found_sources
+
     out: dict[str, dict[str, str]] = {}
-    for item in getattr(response, "output", None) or []:
-        if getattr(item, "type", None) == "web_search_call":
-            for src in getattr(getattr(item, "action", None), "sources", None) or []:
-                url = getattr(src, "url", None)
-                if url:
-                    out.setdefault(_norm(url), {"url": url, "title": getattr(src, "title", None) or ""})
-        if getattr(item, "type", None) == "message":
-            for content in getattr(item, "content", None) or []:
-                for a in getattr(content, "annotations", None) or []:
-                    if getattr(a, "type", "") == "url_citation" and getattr(a, "url", None):
-                        out.setdefault(_norm(a.url), {"url": a.url, "title": getattr(a, "title", "") or ""})
+    for src in _found_sources(response):
+        out.setdefault(_norm(src["url"]), src)
     return list(out.values())
 
 

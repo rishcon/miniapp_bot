@@ -324,10 +324,70 @@ class _OpenRouterResponses:
         return kw
 
     def parse(self, **kw: Any) -> Any:
+        searching = any(isinstance(t, dict) and t.get("type") == "web_search" for t in kw.get("tools") or [])
+        if searching and kw.get("text_format") is not None:
+            return self._search_then_structure(kw)
         return self._inner.responses.parse(**self._adapt(kw))
+
+    def _search_then_structure(self, kw: dict[str, Any]) -> Any:
+        """Проверено 08.12.2026 (DeepSeek V4.1 Flash): после раундов поиска модель отвечает markdown, а не JSON по
+        схеме. Поэтому два шага: 1) поиск, ответ текстом со ссылками; 2) без инструментов — разложить найденное
+        по схеме (без инструментов строгая схема соблюдается). Источники для проверки ссылок берутся из шага 1."""
+        from types import SimpleNamespace
+
+        text_format = kw.pop("text_format")
+        first = dict(kw)
+        first["instructions"] = (kw.get("instructions") or "") + (
+            "\n\nОтветь обычным текстом (не JSON): каждый найденный факт — отдельным пунктом со всеми полями, "
+            "которые перечислены выше, и с точной ссылкой на страницу.")
+        found = self._inner.responses.create(**self._adapt(first))
+        text = "\n".join(c.text for item in (found.output or []) if getattr(item, "type", None) == "message"
+                         for c in (getattr(item, "content", None) or []) if getattr(c, "text", None))
+        urls = [u["url"] for u in _found_sources(found)]
+        second = {k: v for k, v in kw.items() if k not in ("tools", "include")}
+        second["instructions"] = (kw.get("instructions") or "") + (
+            "\n\nСейчас поиск уже выполнен: разложи найденное ниже строго по схеме, ничего не добавляя. Поле команды: "
+            "home — хозяева (первая команда в описании матча), away — гости (вторая), both — только если факт касается "
+            "обеих команд сразу. Ссылки бери только из списка открытых страниц.")
+        second["input"] = (str(kw.get("input") or "") + "\n\nНайдено поиском (используй только это, ничего не добавляй):\n"
+                           + text + "\n\nОткрытые страницы:\n" + "\n".join(urls))
+        second["text_format"] = text_format
+        second["reasoning"] = {"effort": "low"} if kw.get("reasoning") else None
+        if second["reasoning"] is None:
+            second.pop("reasoning")
+        shaped = self._inner.responses.parse(**self._adapt(second))
+        u1, u2 = getattr(found, "usage", None), getattr(shaped, "usage", None)
+        usage = SimpleNamespace(input_tokens=(getattr(u1, "input_tokens", 0) or 0) + (getattr(u2, "input_tokens", 0) or 0),
+                                output_tokens=(getattr(u1, "output_tokens", 0) or 0) + (getattr(u2, "output_tokens", 0) or 0))
+        return SimpleNamespace(output=list(found.output or []) + list(shaped.output or []),
+                               output_parsed=getattr(shaped, "output_parsed", None), usage=usage,
+                               model=getattr(shaped, "model", None), status=getattr(shaped, "status", None),
+                               incomplete_details=getattr(shaped, "incomplete_details", None))
 
     def create(self, **kw: Any) -> Any:
         return self._inner.responses.create(**self._adapt(kw))
+
+
+def _attr(obj: Any, name: str) -> Any:
+    return obj.get(name) if isinstance(obj, dict) else getattr(obj, name, None)
+
+
+def _found_sources(response: Any) -> list[dict[str, str]]:
+    """Страницы из поиска (web_search_call у OpenAI, openrouter:web_search у OpenRouter) и цитат ответа."""
+    out: dict[str, dict[str, str]] = {}
+    for item in _attr(response, "output") or []:
+        kind = _attr(item, "type")
+        if kind in ("web_search_call", "openrouter:web_search"):
+            for src in _attr(_attr(item, "action") or {}, "sources") or []:
+                url = _attr(src, "url")
+                if url:
+                    out.setdefault(url, {"url": url, "title": _attr(src, "title") or ""})
+        if kind == "message":
+            for content in _attr(item, "content") or []:
+                for a in _attr(content, "annotations") or []:
+                    if _attr(a, "type") == "url_citation" and _attr(a, "url"):
+                        out.setdefault(_attr(a, "url"), {"url": _attr(a, "url"), "title": _attr(a, "title") or ""})
+    return list(out.values())
 
 
 class _OpenRouterClient:
@@ -515,7 +575,6 @@ def match_cards(db: Session, payload: dict[str, Any]) -> dict[str, dict[str, Any
     return cards
 
 
-REFRESH_AFTER = timedelta(hours=3)
 ERROR_PAUSE = timedelta(minutes=30)
 
 
@@ -547,8 +606,8 @@ def explain_pending(db: Session, settings: Settings, client: Any = None, days_ba
             if last.input_hash == input_hash(facts, settings.ai_model):
                 continue  # факты не изменились
             created = last.created_at if last.created_at.tzinfo else last.created_at.replace(tzinfo=timezone.utc)
-            if utcnow() - created < REFRESH_AFTER:
-                continue  # факты изменились (погода, новости), но обновляем не чаще раза в 3 часа
+            if utcnow() - created < timedelta(hours=settings.ai_explain_refresh_hours):
+                continue  # факты изменились (погода, новости), но обновляем не чаще раза в ai_explain_refresh_hours
         row = explain_version(db, latest, settings, client)
         if row is not None and row.status == "error":
             break  # сбой ИИ — остальные версии после паузы

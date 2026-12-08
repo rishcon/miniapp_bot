@@ -108,7 +108,10 @@ class Settings(BaseSettings):
     # поиск в интернете (сервер-инструмент openrouter:web_search): exa — $0.007 за поиск (08.12.2026)
     openrouter_search_engine: str = "exa"
     openrouter_search_max_results: int = 5
-    openrouter_search_max_uses: int = 3
+    openrouter_search_max_uses: int = 2
+    # Описание экспресса переписывается при смене фактов (погода, новости) не чаще раза в N часов; новая версия
+    # отчёта (смена кэфов, событий) получает описание сразу. Было 3 ч — до 30 описаний в день.
+    ai_explain_refresh_hours: int = 12
     # Пусто — параметр reasoning не отправляется (для моделей без рассуждений)
     openai_reasoning_effort: str = "low"
     ai_max_output_tokens: int = 4000

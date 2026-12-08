@@ -360,7 +360,7 @@ def test_openrouter_adapter_translates_search_and_routing() -> None:
     r = _OpenRouterResponses(inner, s)
     assert r.parse(model=s.ai_model, input="x", tools=[{"type": "web_search", "search_context_size": "low"}],
                    include=["web_search_call.action.sources"], store=False) == "ok"
-    assert seen["tools"] == [{"type": "openrouter:web_search", "parameters": {"engine": "exa", "max_results": 5, "max_uses": 3}}]
+    assert seen["tools"] == [{"type": "openrouter:web_search", "parameters": {"engine": "exa", "max_results": 5, "max_uses": 2}}]
     assert "include" not in seen and "store" not in seen
     assert seen["extra_body"]["provider"] == {"require_parameters": True, "sort": "price"}
     assert seen["model"] == "deepseek/x"
