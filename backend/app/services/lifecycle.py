@@ -160,7 +160,7 @@ def rebalance_bookmaker(legs: list[dict[str, Any]], settings: Settings, now: dat
     current = book_key((active[0].get("selection") or active[0]["oddsQuote"])["bookmaker"])
     totals = bookmaker_totals(legs, settings.odds_bookmakers, now)
     cur = next((t for t in totals if book_key(t["bookmaker"]) == current and t["available"]), None)
-    top = best_total(totals)
+    top = best_total(totals, current)
     started = any(_start(leg) <= now for leg in legs)
     if top and not started and book_key(top["bookmaker"]) != current and (cur is None or top["total"] > cur["total"]):
         target = book_key(top["bookmaker"])

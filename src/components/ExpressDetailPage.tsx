@@ -184,7 +184,7 @@ export function ExpressDetailPage({
             </div>
             <OddsValue odds={express.totalOdds} size="lg" className="text-[28px] shrink-0" />
           </div>
-          <BookTotals rows={express.bookmakerTotals} now={new Date()} started={expressStarted(express, new Date())} />
+          <BookTotals rows={express.bookmakerTotals} bookmaker={express.bookmaker} now={new Date()} started={expressStarted(express, new Date())} />
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <ResultBadge status={result} wonLabel="Прошёл" lostLabel="Не прошёл" />
             {result === 'pending' || result === 'live' ? (

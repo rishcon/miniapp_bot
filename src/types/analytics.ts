@@ -603,6 +603,8 @@ export interface BookmakerTotal {
   bookmaker: string;
   available: boolean;
   total: number | null;
+  /** Кэфы событий у этой конторы — для точного сравнения (общий кэф округлён до 0.01). */
+  legOdds?: number[];
   missing?: string[];
   /** Самое раннее обновление котировок среди событий. */
   fetchedAt: string | null;

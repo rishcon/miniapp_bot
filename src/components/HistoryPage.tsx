@@ -423,7 +423,7 @@ export function HistoryPage({
               </span>
             </div>
 
-            <BookTotals rows={selectedDetail.item.bookmakerTotals} now={new Date()} started />
+            <BookTotals rows={selectedDetail.item.bookmakerTotals} bookmaker={selectedDetail.item.bookmaker} now={new Date()} started />
 
             {selectedDetail.item.note && (
               <p className="text-[13px] text-[#3A3A3C] dark:text-[#AEAEB2]">

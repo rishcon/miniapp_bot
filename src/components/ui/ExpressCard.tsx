@@ -160,7 +160,7 @@ export function ExpressCard({
         </span>
       </button>
 
-      <BookTotals rows={express.bookmakerTotals} now={now} started={expressStarted(express, now)} className="px-4 pb-3" />
+      <BookTotals rows={express.bookmakerTotals} bookmaker={express.bookmaker} now={now} started={expressStarted(express, now)} className="px-4 pb-3" />
       </div>
 
       <div className={`${CARD_DIVIDE} border-y ${LINE}`}>

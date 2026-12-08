@@ -275,3 +275,14 @@ def test_pool_reaches_beyond_most_probable_low_odds() -> None:
     pricier = [cand("p1", {"1xBet": "1.80"}, 0.55), cand("p2", {"1xBet": "1.85"}, 0.54)]
     [chosen] = choose_expresses(favs + pricier, s)
     assert totals_by_book(chosen, s)[BOOKS[0]].total >= Decimal("2.6")
+
+
+def test_best_total_exact_product_and_tie_prefers_express_bookmaker():
+    from app.services.express import best_total
+
+    rows = [{"bookmaker": "1xBet", "available": True, "total": 3.06, "legOdds": [1.50, 2.04], "stale": False},
+            {"bookmaker": "Olimpbet", "available": True, "total": 3.06, "legOdds": [1.54, 1.99], "stale": False}]
+    assert best_total(rows)["bookmaker"] == "Olimpbet"  # 3.0646 > 3.06
+    rows[1]["legOdds"] = [1.53, 2.0]  # ровно 3.06
+    assert best_total(rows, "Olimpbet")["bookmaker"] == "Olimpbet"
+    assert best_total(rows, "1xBet")["bookmaker"] == "1xBet"

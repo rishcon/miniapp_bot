@@ -10,11 +10,19 @@ export function isTotalStale(row: BookmakerTotal, now: Date, started: boolean): 
 }
 
 /** Наибольший общий кэф среди контор, у которых есть вся комбинация; свежие котировки важнее устаревших. */
-export function bestTotal(rows: BookmakerTotal[], now: Date, started: boolean): BookmakerTotal | null {
+export function bestTotal(rows: BookmakerTotal[], now: Date, started: boolean, prefer?: string | null): BookmakerTotal | null {
   const available = rows.filter((r) => r.available && r.total != null);
   const fresh = available.filter((r) => !isTotalStale(r, now, started));
   const pool = fresh.length ? fresh : available;
-  return pool.reduce<BookmakerTotal | null>((a, b) => (a && (a.total ?? 0) >= (b.total ?? 0) ? a : b), null);
+  // точное произведение кэфов (общий кэф округлён до 0.01); при равенстве — контора экспресса
+  const exact = (r: BookmakerTotal) =>
+    Math.round((r.legOdds?.length ? r.legOdds.reduce((a, b) => a * b, 1) : r.total ?? 0) * 1e6);
+  const score = (r: BookmakerTotal) => exact(r) * 2 + (prefer && bookmakerKey(r.bookmaker) === bookmakerKey(prefer) ? 1 : 0);
+  return pool.reduce<BookmakerTotal | null>((a, b) => (a && score(a) >= score(b) ? a : b), null);
+}
+
+function bookmakerKey(name: string): string {
+  return name.toLowerCase().replace(/\.(kz|ru)$/, '');
 }
 
 /**
@@ -25,15 +33,18 @@ export function BookTotals({
   rows,
   now,
   started,
+  bookmaker,
   className = '',
 }: {
   rows?: BookmakerTotal[] | null;
   now: Date;
   started: boolean;
+  /** Контора, у которой оформлен экспресс: при равном общем кэфе выделяется она. */
+  bookmaker?: string | null;
   className?: string;
 }) {
   if (!rows || rows.length < 2) return null;
-  const best = bestTotal(rows, now, started);
+  const best = bestTotal(rows, now, started, bookmaker);
   return (
     <div className={`flex items-center gap-4 tabular-nums ${className}`} aria-label="Общий кэф у контор">
       {rows.map((r) => {

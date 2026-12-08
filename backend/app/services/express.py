@@ -362,8 +362,15 @@ def bookmaker_totals(legs: list[dict[str, Any]], bookmakers: list[str], now: dat
     return rows
 
 
-def best_total(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
-    return max((r for r in rows if r["available"]), key=lambda r: (not r["stale"], r["total"]), default=None)
+def best_total(rows: list[dict[str, Any]], prefer: str | None = None) -> dict[str, Any] | None:
+    """Наибольший общий кэф: по точному произведению (как при выборе конторы, без округления до 0.01);
+    при равенстве — контора самого экспресса (prefer)."""
+    def exact(r: dict[str, Any]) -> float:
+        return math.prod(float(x) for x in r["legOdds"]) if r.get("legOdds") else float(r["total"] or 0)
+
+    return max((r for r in rows if r["available"]),
+               key=lambda r: (not r["stale"], round(exact(r), 6), bool(prefer) and book_key(r["bookmaker"]) == book_key(prefer)),
+               default=None)
 
 
 # --- payload ---------------------------------------------------------------
@@ -457,7 +464,7 @@ def express_payload(
     active = [leg for leg in legs if leg.get("status") != "cancelled"] or legs
     bookmaker = book_key(active[0]["oddsQuote"]["bookmaker"]) if active else None
     totals = bookmaker_totals(legs, get_settings().odds_bookmakers, generated_at)
-    top = best_total(totals)
+    top = best_total(totals, bookmaker)
     starts = sorted(leg["startTimeIso"] for leg in legs)
     recheck = min(
         datetime.fromisoformat(s.replace("Z", "+00:00")) for s in starts
