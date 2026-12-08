@@ -262,8 +262,10 @@ def _with_results(db: Session, report_id: str, payload: JsonObject) -> JsonObjec
         status = he.status if he is not None else "pending"
         score = (he.payload or {}).get("actualScore") if he is not None else None
         clock = None
+        match = db.get(Match, leg.get("matchId")) if leg.get("matchId") else None
+        if match is not None and (match.payload or {}).get("experts"):
+            leg["expertsCard"] = match.payload["experts"]  # мнения экспертов и вывод ИИ — в карточке события
         if status == "pending":
-            match = db.get(Match, leg.get("matchId")) if leg.get("matchId") else None
             start = match.start_time if match is not None else None
             if start is not None and start.tzinfo is None:
                 start = start.replace(tzinfo=timezone.utc)

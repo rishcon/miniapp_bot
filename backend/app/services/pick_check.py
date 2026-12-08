@@ -135,6 +135,52 @@ def known_facts(match: Match) -> list[str]:
     return out
 
 
+def _norm(word: str) -> str:
+    w = word.lower().replace("ё", "е").replace("й", "и").replace("щ", "ш").replace("ч", "ш")
+    return "".join(ch for ch in w if ch.isalpha() and ch not in "ьъ")
+
+
+def _surnames(name: str) -> set[str]:
+    """Слова имени длиннее 3 букв (без инициалов): «Ренч Д.» → {ренш}, «Девин Ренш» → {девин, ренш}."""
+    return {n for part in name.replace(",", " ").split() if len(n := _norm(part)) > 3}
+
+
+def mark_known(findings: list[dict[str, Any]], match: Match) -> int:
+    """Потери, которые уже есть в списке отсутствующих (Flashscore), известны рынку заранее — ИИ часто ставит им
+    дату свежей статьи, и они выглядели свежими. Такие факты помечаются known (показываются, решение не меняют).
+    Игрок, найденный только в списке соперника, переносится к сопернику (ИИ путал команды).
+    Факт о нескольких игроках известен, если известна хотя бы половина. Возвращает число помеченных."""
+    p = match.payload or {}
+    inj = p.get("injuries") or {}
+    sides = {"home": [_surnames(x.get("name") or "") for x in inj.get("sideA") or []],
+             "away": [_surnames(x.get("name") or "") for x in inj.get("sideB") or []]}
+    if not any(sides.values()):
+        return 0
+    marked = 0
+    for f in findings:
+        status = f.get("status")
+        if not f.get("player") or status == "available" or f.get("kind") not in ("injury", "suspension", "lineup", "rotation"):
+            continue
+        players = [n for n in (f["player"] or "").replace(" и ", ",").split(",") if n.strip()]
+        hits = {"home": 0, "away": 0}
+        for name in players:
+            last = _norm(name.split()[-1]) if name.split() else ""  # фамилия — последнее слово у ИИ
+            words = {last} if len(last) > 3 else set()
+            for side, lst in sides.items():
+                if words and any(words & known for known in lst):
+                    hits[side] += 1
+        team = f.get("team")
+        if team in hits and not hits[team] and hits["away" if team == "home" else "home"]:
+            f.setdefault("team_ai", team)
+            f["team"] = team = "away" if team == "home" else "home"
+        found = hits.get(team, 0) if team in hits else max(hits.values())
+        if players and found * 2 >= len(players) and not f.get("known"):
+            f["known"] = True
+            f["stale"] = True
+            marked += 1
+    return marked
+
+
 # --- решение ----------------------------------------------------------------------------------
 
 
@@ -147,6 +193,8 @@ def weight(f: dict[str, Any], now: datetime) -> str | None:
     Давно известное (старше 72 ч) рынок уже учёл — только показывается. Слухи не учитываются.
     «Другое» не бывает важным; факт без даты публикации — не выше medium (свежесть не доказана)."""
     if f["impact"] not in ("against", "for") or f["certainty"] == "speculation" or f["severity"] == "low":
+        return None
+    if f.get("known"):  # уже в списке отсутствующих до статьи — рынок учёл
         return None
     published = f.get("first_reported") or f.get("published")  # свежесть — по первому сообщению, не по дате сводки
     if published:
@@ -170,6 +218,8 @@ def weight(f: dict[str, Any], now: datetime) -> str | None:
 def is_stale(f: dict[str, Any], now: datetime) -> bool:
     """Давно известно (по первому сообщению) — показывается как старое. Контекст и «другое» на решение не влияют,
     но устаревшими из-за вида не считаются."""
+    if f.get("known"):
+        return True
     published = f.get("first_reported") or f.get("published")
     if f["impact"] not in ("against", "for") or f["certainty"] == "speculation" or f["severity"] == "low" or not published:
         return False
@@ -232,7 +282,8 @@ def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, o
         # Факты те же, но правила решения могли измениться — пересчитываем без нового запроса к ИИ
         for f in cached.findings:
             f["stale"] = is_stale(f, now)
-        fixed = orient(cached.findings, quote.market, quote.side)
+        fixed = mark_known(cached.findings, match)
+        fixed += orient(cached.findings, quote.market, quote.side)
         verdict, reasons = decide(cached.findings, cached.flags, now)
         if fixed or (verdict, reasons) != (cached.verdict, cached.reasons):
             cached.verdict, cached.reasons = verdict, reasons
@@ -259,6 +310,7 @@ def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, o
     findings = ai["findings"] if ai and ai["status"] == "ok" else []
     for f in findings:
         f["stale"] = is_stale(f, now)  # давно известно — показывается, на решение не влияет
+    mark_known(findings, match)
     orient(findings, quote.market, quote.side)
     verdict, reasons = decide(findings, flags, now)
     row = PickCheck(match_id=match.id, selection_key=key, status="ok" if ai and ai["status"] == "ok" else "partial",
@@ -296,7 +348,7 @@ def leg_precheck(row: PickCheck) -> dict[str, Any]:
                       "impact": f["impact"], "impactReason": f.get("impact_reason"), "severity": f["severity"],
                       "certainty": f["certainty"], "url": f["source_url"], "sourceName": f["source_name"],
                       "published": f.get("published"), "firstReported": f.get("first_reported"),
-                      "stale": bool(f.get("stale"))} for f in row.findings],
+                      "stale": bool(f.get("stale")), "known": bool(f.get("known"))} for f in row.findings],
         "flags": row.flags,
         "droppedCount": len(row.dropped or []),
         "sourcesOpened": len(row.sources or []),

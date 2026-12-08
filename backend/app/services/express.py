@@ -594,6 +594,13 @@ def update_match_prediction(db: Session, match: Match, leg: dict[str, Any], repo
     match.payload = payload
 
 
+def _line(value: Any) -> str | None:
+    try:
+        return f"{float(value):.2f}" if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def precheck_candidates(db: Session, settings: Settings, candidates: list[Candidate], slots: int, now: datetime,
                         client: Any = None, smap: dict[tuple, dict[str, Any]] | None = None
                         ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -703,6 +710,19 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     except Exception:  # noqa: BLE001 — модель в режиме наблюдения не должна мешать сборке
         model_preds = {}
 
+    def sig_combo(combo: list[Candidate]) -> list[tuple]:
+        return sorted((c.match.id, c.quote.market, c.quote.period, c.quote.side, _line(c.quote.line)) for c in combo)
+
+    def sig_report(report: ExpressReport) -> list[tuple]:
+        return sorted((l["matchId"], (l.get("selection") or {}).get("market"), (l.get("selection") or {}).get("period"),
+                       (l.get("selection") or {}).get("side"), _line((l.get("selection") or {}).get("line")))
+                      for l in report.versions[-1].payload["legs"])
+
+    # Пересборка: экспресс с тем же составом остаётся на своём номере (заказчик мог уже поставить его),
+    # остальные комбинации занимают оставшиеся места по порядку
+    kept = {i: t for i, t in enumerate(targets) for combo in combos if sig_report(t) == sig_combo(combo)}
+    combos = [c for c in combos if not any(sig_combo(c) == sig_report(t) for t in kept.values())]
+    targets = [t for i, t in enumerate(targets) if i not in kept]
     created = []
     for n, combo in enumerate(combos):
         comps = {c.id: c for c in db.scalars(select(Competition).where(Competition.id.in_([x.match.competition_id for x in combo])))}
@@ -725,9 +745,6 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         travel.ensure_places_isolated(settings, travel.needed_teams(db, legs))
         rationale.attach(db, legs)  # «почему этот исход» — после проверки новостей, чтобы учесть её факты
         new_value = f"Общий кэф {float(total_odds(combo)):.2f} у {book_key(combo[0].quote.bookmaker)} · Предварительный"
-        if n < len(targets) and sorted((l["matchId"], l["outcomeText"]) for l in targets[n].versions[-1].payload["legs"]) \
-                == sorted((l["matchId"], l["outcomeText"]) for l in legs):
-            continue  # тот же состав — экспресс не переписывается, без нового уведомления
         if n < len(targets):
             report = targets[n]
             prev = report.versions[-1].payload
@@ -741,6 +758,8 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
             reason = "Пересборка по новым правилам (мнения экспертов)"
         else:
             index = len(existing) + 1 + (n - len(targets))
+            while db.get(ExpressReport, f"exp-{local_date}-{index}") is not None:
+                index += 1
             report = ExpressReport(id=f"exp-{local_date}-{index}", date=local_date, title=f"Экспресс №{index}", is_demo=False)
             db.add(report)
             history = [{"id": f"{report.id}-v1", "changedAt": _iso(now), "title": "Сформирован предварительный экспресс",

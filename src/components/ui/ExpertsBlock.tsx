@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExpertsSummary, ExpertTipItem } from '../../types/analytics';
+import { ExpertsSummary, ExpertTipItem, ExpressLeg } from '../../types/analytics';
 import { CARD, CARD_DIVIDE } from './ExpressCard';
 
 const RESULT: Record<string, string> = { won: 'прошёл', lost: 'не прошёл', refund: 'возврат' };
@@ -109,8 +109,39 @@ export function ExpertsBlock({ experts }: { experts?: ExpertsSummary | null }) {
         )}
       </div>
       <p className="px-1 text-[13px] text-[#8E8E93] leading-snug">
-        На выбор исхода не влияют: точность авторов проверяется по итогам матчей.
+        Учитываются при отборе: исход, против которого большинство экспертов, в экспресс не берётся.
       </p>
     </section>
+  );
+}
+
+/** Мнения экспертов в событии экспресса: сколько за наш исход, вывод ИИ и сами прогнозы по нажатию. */
+export function LegExperts({ leg }: { leg: ExpressLeg }) {
+  const [open, setOpen] = useState(false);
+  const card = leg.expertsCard;
+  const st = leg.experts;
+  if (!st && !card?.count) return null;
+  const line = st && st.total > 0
+    ? `Эксперты: ${st.support} из ${st.total} ${pluralTips(st.total)} за этот исход${st.against ? `, против — ${st.against}` : ''}`
+    : card?.count ? `Мнения экспертов: ${card.count} ${pluralTips(card.count)}` : null;
+  return (
+    <div className="pt-1 space-y-1">
+      {line && <p className="text-[14px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{line}</p>}
+      {card?.ai?.pick && <AiVerdict ai={card.ai} />}
+      {card && card.tips.length > 0 && (
+        <>
+          {open && (
+            <div className={CARD_DIVIDE}>
+              {card.tips.slice(0, 5).map((t, i) => (
+                <Tip key={`${t.author}-${i}`} tip={t} />
+              ))}
+            </div>
+          )}
+          <button type="button" onClick={() => setOpen((v) => !v)} className="text-[14px] text-[#007AFF] dark:text-[#0A84FF]">
+            {open ? 'Скрыть прогнозы' : 'Прогнозы экспертов'}
+          </button>
+        </>
+      )}
+    </div>
   );
 }

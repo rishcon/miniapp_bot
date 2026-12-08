@@ -562,6 +562,10 @@ export interface ExpressLeg {
   isChanged?: boolean;
   /** Проверка новостей, составов, отдыха и погоды перед сборкой. */
   precheck?: PickPrecheck;
+  /** Мнения экспертов о нашем исходе (с учётом линий) — учитываются при отборе. */
+  experts?: { stance: 'for' | 'against' | 'neutral'; support: number; against: number; total: number; ai?: string | null; aiStance?: string | null };
+  /** Сводка мнений по матчу (как в карточке матча). */
+  expertsCard?: ExpertsSummary | null;
   /** Итог события (сервер): ждёт окончания, идёт или рассчитан. */
   result?: { status: LegResultStatus; actualScore?: string | null; /** Время идущего матча: «68′», «2-й период». */ clock?: string | null };
 }

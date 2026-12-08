@@ -14,6 +14,7 @@ import { PrecheckDetails, precheckSummaryLine } from './PrecheckBlock';
 import { BookTotals } from './ui/BookTotals';
 import { ShareSheet } from './ShareSheet';
 import { WhyDetails } from './ui/WhyList';
+import { LegExperts } from './ui/ExpertsBlock';
 import { CARD, CARD_DIVIDE, expressResultStatus, expressStarted, LegRow } from './ui/ExpressCard';
 import { triggerHaptic } from '../services/telegram';
 import { ExpressPrediction, UserSettings } from '../types/analytics';
@@ -203,7 +204,7 @@ export function ExpressDetailPage({
         </section>
 
         {/* Почему эти события: доводы с числами по каждому событию + краткий текст ИИ по тем же фактам */}
-        {express.legs.some((l) => (l.rationale ?? []).length > 0 || express.aiExplanation) && (
+        {express.legs.some((l) => (l.rationale ?? []).length > 0 || l.experts || l.expertsCard?.count || express.aiExplanation) && (
           <section aria-label="Почему эти события" className="space-y-3">
             <h2 className="px-1 text-[20px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">Прогноз</h2>
             {express.aiExplanation?.summary && (
@@ -212,7 +213,7 @@ export function ExpressDetailPage({
             <div className={`${CARD} ${CARD_DIVIDE}`}>
               {express.legs.map((leg) => {
                 const ai = express.aiExplanation?.legs.find((x) => x.matchId === leg.matchId);
-                if (!ai && !(leg.rationale ?? []).length) return null;
+                if (!ai && !(leg.rationale ?? []).length && !leg.experts && !leg.expertsCard?.count) return null;
                 return (
                   <div key={leg.id} className="px-4 py-3.5 space-y-2">
                     <p className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
@@ -224,6 +225,7 @@ export function ExpressDetailPage({
                     {ai?.explanation && (
                       <p className="text-[16px] leading-relaxed text-[#111111] dark:text-[#F5F5F7]">{ai.explanation}</p>
                     )}
+                    <LegExperts leg={leg} />
                     <WhyDetails points={leg.rationale} defaultOpen={!ai?.explanation} />
                   </div>
                 );
@@ -231,7 +233,7 @@ export function ExpressDetailPage({
             </div>
             {express.aiExplanation && (
               <p className="px-1 text-[12px] text-[#8E8E93]">
-                Описание составлено ИИ только по фактам из «На чём основано». Исходы выбирает рынок букмекеров, а не ИИ.
+                Описание составлено ИИ только по фактам из «На чём основано». Исходы выбирает рынок букмекеров с учётом мнений экспертов и проверки новостей.
               </p>
             )}
           </section>

@@ -165,3 +165,24 @@ def test_openrouter_low_reasoning_means_no_reasoning() -> None:
     assert adapted["reasoning"] == {"enabled": False}
     kept = _OpenRouterResponses(None, get_settings())._adapt({"model": "m", "reasoning": {"effort": "medium"}})
     assert kept["reasoning"] == {"effort": "medium"}
+
+
+def test_known_absences_do_not_veto_and_team_is_fixed():
+    """Потеря уже в списке отсутствующих Flashscore — рынок её учёл: показывается, но событие не снимает.
+    Игрок из списка соперника переносится к сопернику."""
+    from types import SimpleNamespace
+
+    from app.services.pick_check import decide, mark_known
+
+    match = SimpleNamespace(payload={"injuries": {"sideA": [{"name": "Ренч Д."}, {"name": "Ламин Ямаль"}],
+                                                  "sideB": [{"name": "Осимхен В."}]}})
+    base = {"kind": "injury", "status": "out", "impact": "against", "severity": "high", "certainty": "confirmed",
+            "published": "2026-12-08", "statement": "не сыграет"}
+    findings = [dict(base, team="home", player="Девин Ренш"), dict(base, team="home", player="Ламин Ямаль"),
+                dict(base, team="home", player="Виктор Осимхен")]
+    assert mark_known(findings, match) == 3
+    assert findings[2]["team"] == "away" and findings[2]["team_ai"] == "home"
+    assert decide(findings, [], datetime(2026, 12, 8, 12, tzinfo=timezone.utc))[0] == "keep"
+    fresh = [dict(base, team="home", player="Новый Игрок")]
+    assert mark_known(fresh, match) == 0
+    assert decide(fresh, [], datetime(2026, 12, 8, 12, tzinfo=timezone.utc))[0] == "veto"
