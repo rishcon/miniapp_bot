@@ -67,15 +67,16 @@ class Settings(BaseSettings):
     odds_allowed_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet", "Winline", "Olimpbet"])
     # Точные названия, которые не используются никогда: Winline.ru из Flashscore заморожен (04.12.2026)
     odds_excluded_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["Winline.ru"])
-    # С 07.12.2026 (решение заказчика): 2 события, общий кэф от 2.50 (было 2–3 события от 3.00)
-    express_min_total_odds: float = 2.5
-    # При сборке — с запасом: к матчу кэфы обычно проседают (04–06.12: с 3.0x до 2.64–2.94)
-    express_build_min_total_odds: float = 2.6
+    # С 08.12.2026 (решение пользователя): 2 события, общий кэф от 2.20, кэф события 1.30–1.80 — бэктест 01.08–03.12:
+    # проходит ~43–47% (при 2.60 — ~33–34%), итог на ставку тот же. Было: 07.12 — от 2.50/2.60, до 07.12 — 2–3 от 3.00.
+    # Проверка перед матчем предупреждает, если общий кэф опустился ниже express_min_total_odds (запас на просадку).
+    express_min_total_odds: float = 2.1
+    express_build_min_total_odds: float = 2.2
     # Сколько событий в экспрессе бота (через запятую: «2» или «2,3»)
     express_leg_counts: Annotated[list[int], NoDecode] = Field(default_factory=lambda: [2])
     express_max_per_day: int = 2
-    express_leg_min_odds: float = 1.40
-    express_leg_max_odds: float = 2.10
+    express_leg_min_odds: float = 1.30
+    express_leg_max_odds: float = 1.80
     # Минимум букмекеров, котирующих исход, для рыночной оценки
     express_min_bookmakers: int = 3
     # Свой минимум контор: «вид спорта или ID турнира:число» через запятую

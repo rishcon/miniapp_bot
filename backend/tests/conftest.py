@@ -31,6 +31,11 @@ os.environ.update(
         "OLIMPBET_ENABLED": "false",
         "WINLINE_ENABLED": "false",
         "MODEL_HISTORY_SINCE": "",
+        # правила отбора в тестах закреплены (тестовые кэфы под них): смена формата экспресса бота их не трогает
+        "EXPRESS_LEG_MIN_ODDS": "1.40",
+        "EXPRESS_LEG_MAX_ODDS": "2.10",
+        "EXPRESS_MIN_TOTAL_ODDS": "2.5",
+        "EXPRESS_BUILD_MIN_TOTAL_ODDS": "2.6",
         "ODDS_ALLOWED_BOOKMAKERS": "*",  # тестовые данные — с разными конторами  # никаких сетевых запросов к Olimpbet из тестов
     }
 )

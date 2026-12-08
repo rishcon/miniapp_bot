@@ -7,7 +7,7 @@ import { Segmented } from './ui/Segmented';
 
 const RISKS: ReadonlyArray<{ id: CustomRisk; label: string; hint: string }> = [
   { id: 'safe', label: 'Надёжнее', hint: 'Кэф события 1.25–1.70: фавориты, ниже общий кэф' },
-  { id: 'balance', label: 'Баланс', hint: 'Кэф события 1.40–2.10 — как у экспрессов бота' },
+  { id: 'balance', label: 'Баланс', hint: 'Кэф события 1.40–2.10' },
   { id: 'bold', label: 'Выше кэф', hint: 'Кэф события 1.80–2.60: выше выигрыш, ниже проходимость' },
 ];
 const MARKETS: ReadonlyArray<{ id: CustomMarket; label: string }> = [
