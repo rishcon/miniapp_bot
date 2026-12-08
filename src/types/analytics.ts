@@ -859,5 +859,17 @@ export interface ExpertsSummary {
   sites: number;
   groups: Array<{ key: string; label: string; count: number }>;
   tips: ExpertTipItem[];
+  /** Вывод ИИ по всем мнениям: вариант с наибольшей поддержкой и почему. На выбор исхода не влияет. */
+  ai?: {
+    pick: string;
+    direction?: 'home' | 'away' | 'draw' | 'over' | 'under' | null;
+    summary?: string;
+    confidence?: 'low' | 'medium' | 'high';
+    for?: string[];
+    against?: string[];
+    votes?: number;
+    result?: 'pending' | 'won' | 'lost' | 'refund' | 'void';
+    updatedAt?: string;
+  } | null;
   updatedAt?: string;
 }

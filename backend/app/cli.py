@@ -119,7 +119,7 @@ def main() -> None:
     ml.add_argument("--test-start", required=True, help="начало тестовой выборки, YYYY-MM-DD")
     ml.add_argument("--until", default=None)
     ml.add_argument("--out", default=None)
-    sub.add_parser("experts-sync", help="прогнозы экспертов с сайтов: сбор, привязка, итоги, сводки в карточках")
+    sub.add_parser("experts-sync", help="мнения экспертов: сайты, YouTube, ставки из роликов, выводы ИИ, итоги, сводки")
     es = sub.add_parser("experts-stats", help="точность прогнозов экспертов по сайтам и авторам")
     es.add_argument("--since", required=True, help="YYYY-MM-DD")
     es.add_argument("--min-tips", type=int, default=5)
@@ -403,13 +403,10 @@ def main() -> None:
                 Path(args.out).write_text(_json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
 
         elif args.command == "experts-sync":
-            from app.services.experts import collect
+            from app.services.expert_ai import run_cycle
 
-            run = collect(db, settings)
-            print(f"{run.status}: запросов {run.requests_made}, получено {run.items_received}, сохранено {run.items_saved}")
-            for site, info in ((run.details or {}).get("sites") or {}).items():
-                print(f"  {site}: {info}")
-            print({k: v for k, v in (run.details or {}).items() if k != "sites"})
+            for k, v in run_cycle(db, settings).items():
+                print(f"{k}: {v}")
 
         elif args.command == "experts-stats":
             from datetime import datetime as _dt, timezone as _tz

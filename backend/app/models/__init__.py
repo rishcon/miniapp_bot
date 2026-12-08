@@ -392,8 +392,31 @@ class ExpertTip(Base):
     match_id: Mapped[str | None] = mapped_column(ForeignKey("matches.id", ondelete="SET NULL"), index=True)
     result: Mapped[str] = mapped_column(String(16), default="pending")  # pending | won | lost | refund | void
     settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    extra: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # вывод ИИ: доводы, уверенность, хеш входа
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class YoutubeVideo(Base):
+    """Ролик канала с прогнозами: субтитры и ставки, извлечённые ИИ (становятся ExpertTip site=youtube).
+    status: skipped (не прогноз/старый) | new (есть текст, ждёт ИИ) | no_subs | done | no_picks | error."""
+
+    __tablename__ = "youtube_videos"
+
+    id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    channel: Mapped[str] = mapped_column(String(200), default="")
+    channel_handle: Mapped[str] = mapped_column(String(120), index=True)
+    title: Mapped[str] = mapped_column(String(300), default="")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    duration: Mapped[int | None] = mapped_column(Integer)
+    lang: Mapped[str | None] = mapped_column(String(16))
+    transcript: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    picks: Mapped[list[Any] | None] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class GeoCache(Base):

@@ -21,6 +21,7 @@ x-common: &common
     DATABASE_URL: sqlite:////data/sportiq.db
     MEDIA_DIR: /data/media
     FLASHSCORE_HAR_DIR: /research/flashscore
+    YOUTUBE_COOKIES_FILE: /data/youtube_cookies.txt
   volumes:
     - ${SPORTIQ_DATA:-${HOME}/sportiq-data}:/data
     - ../research:/research:ro

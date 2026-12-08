@@ -205,6 +205,21 @@ class Settings(BaseSettings):
     experts_sites: str = "bookmaker-ratings,stavka,legalbet,prognozist,vprognoze"
     experts_pages: str = "bookmaker-ratings:3,stavka:2,legalbet:2,prognozist:4,vprognoze:5"
 
+    # ИИ по мнениям экспертов: извлечение ставок из субтитров и вывод по матчу — свой суточный лимит,
+    # чтобы не расходовать AI_DAILY_CALL_LIMIT (описания экспрессов, проверка новостей)
+    experts_ai_daily_limit: int = 150
+    experts_verdict_hours_ahead: int = 30
+    experts_verdict_min_opinions: int = 3
+    experts_verdict_refresh_hours: int = 3
+    # YouTube-каналы с прогнозами: новые ролики, субтитры (yt-dlp + куки вошедшего аккаунта)
+    youtube_enabled: bool = True
+    youtube_cookies_file: str = ""
+    youtube_channels: str = ("@kapper_top,@Overbetting-TV,@BookmakersratingRu,@tennis_bolshoi,@senvik1,@hockey24,"
+                             "@gotballplus,@GuyBostonSports,@powervolleyballofficial")
+    youtube_videos_per_channel: int = 8
+    youtube_max_age_hours: int = 72
+    youtube_request_interval_sec: float = 3.0
+
     @property
     def experts_site_pages(self) -> dict[str, int]:
         pages = {}

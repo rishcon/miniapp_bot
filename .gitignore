@@ -28,3 +28,6 @@ research/flashscore/
 
 # Локальные медиа (эмблемы клубов)
 backend/media/
+
+# куки браузера (YouTube и др.) — секрет
+*cookies*.txt

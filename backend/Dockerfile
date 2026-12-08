@@ -23,6 +23,10 @@ WORKDIR /app
 COPY backend/requirements.lock ./
 RUN pip install -r requirements.lock
 
+# node — движок JavaScript для yt-dlp (без него YouTube не отдаёт сведения о ролике и субтитры)
+COPY --from=frontend /usr/local/bin/node /usr/local/bin/node
+RUN node --version
+
 COPY backend/alembic.ini ./
 COPY backend/migrations ./migrations
 COPY backend/app ./app

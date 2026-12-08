@@ -445,15 +445,31 @@ def winline_step(settings: Settings, now: datetime) -> None:
             logger.info("Winline: коэффициенты %s, %s", run.status, (run.details or {}).get("counts"))
 
 
-def experts_step(settings: Settings, now: datetime) -> None:
-    """Прогнозы экспертов с открытых сайтов — раз в час (≈15 запросов): привязка к матчам, итоги, сводки в карточках."""
-    if not settings.experts_enabled or not _due("experts_cycle", settings.experts_interval_min, now):
-        return
-    from app.services.experts import collect
+_experts_thread: threading.Thread | None = None
 
-    with SessionLocal() as db:
-        run = collect(db, settings, now)
-    logger.info("Эксперты: %s, запросов %s, %s", run.status, run.requests_made, run.details)
+
+def experts_step(settings: Settings, now: datetime) -> None:
+    """Мнения экспертов раз в час: сайты (≈16 запросов), YouTube-ролики с субтитрами, ставки из роликов и выводы ИИ
+    по матчам, итоги и сводки в карточках. В отдельном потоке — ИИ и YouTube занимают минуты."""
+    global _experts_thread
+    if not (settings.experts_enabled or settings.youtube_enabled):
+        return
+    if _experts_thread is not None and _experts_thread.is_alive():
+        return
+    if not _due("experts_cycle", settings.experts_interval_min, now):
+        return
+    from app.services.expert_ai import run_cycle
+
+    def run() -> None:
+        try:
+            with SessionLocal() as db:
+                report = run_cycle(db, settings, now)
+            logger.info("Эксперты: %s", report)
+        except Exception:  # noqa: BLE001
+            logger.exception("Цикл экспертов завершился ошибкой")
+
+    _experts_thread = threading.Thread(target=run, name="experts", daemon=True)
+    _experts_thread.start()
 
 
 def live_step(settings: Settings, now: datetime) -> None:

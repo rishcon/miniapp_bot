@@ -289,7 +289,9 @@ def _rank(tip: ExpertTip) -> tuple:
 
 
 def summary(db: Session, match: Match) -> dict[str, Any] | None:
-    tips = db.scalars(select(ExpertTip).where(ExpertTip.match_id == match.id)).all()
+    rows = db.scalars(select(ExpertTip).where(ExpertTip.match_id == match.id)).all()
+    ai = next((t for t in rows if t.site == "ai"), None)
+    tips = [t for t in rows if t.site != "ai"]
     if not tips:
         return None
     p = match.payload or {}
@@ -303,8 +305,15 @@ def summary(db: Session, match: Match) -> dict[str, Any] | None:
             "odds": float(t.odds) if t.odds is not None else None, "direction": direction(t.selection),
             "text": snippet(t.text, 600), "url": t.url, "result": t.result,
             "publishedAt": _utc(t.published_at).isoformat() if t.published_at else None} for t in ordered[:CARD_TIPS]]
-    return {"count": len(tips), "sites": len({t.site for t in tips}), "groups": groups, "tips": out,
-            "updatedAt": utcnow().isoformat()}
+    block: dict[str, Any] = {"count": len(tips), "sites": len({t.site for t in tips}), "groups": groups, "tips": out,
+                             "updatedAt": utcnow().isoformat()}
+    if ai is not None:
+        ex = ai.extra or {}
+        block["ai"] = {"pick": pick_text(ai.selection, ai.pick_raw, home, away, match.sport), "direction": direction(ai.selection),
+                       "summary": ai.text, "confidence": ex.get("confidence"), "for": ex.get("for") or [],
+                       "against": ex.get("against") or [], "votes": ex.get("votes"), "result": ai.result,
+                       "updatedAt": _utc(ai.updated_at).isoformat() if ai.updated_at else None}
+    return block
 
 
 def refresh_cards(db: Session, now: datetime | None = None) -> int:
@@ -319,7 +328,12 @@ def refresh_cards(db: Session, now: datetime | None = None) -> int:
             continue
         block = summary(db, m)
         old = (m.payload or {}).get("experts") or {}
-        if block and {k: v for k, v in old.items() if k != "updatedAt"} != {k: v for k, v in block.items() if k != "updatedAt"}:
+
+        def bare(x: dict[str, Any]) -> dict[str, Any]:
+            return {k: ({kk: vv for kk, vv in v.items() if kk != "updatedAt"} if isinstance(v, dict) else v)
+                    for k, v in x.items() if k != "updatedAt"}
+
+        if block and bare(old) != bare(block):
             m.payload = {**(m.payload or {}), "experts": block}
             n += 1
     db.commit()
@@ -341,11 +355,19 @@ def leg_points(card: dict[str, Any], leg: dict[str, Any]) -> list[dict[str, str]
     total = sum(counts.get(k, 0) for k in family)
     points: list[dict[str, str]] = []
     if total >= 2:
-        label = next((g["label"] for g in block["groups"] if g["key"] == mine), "")
+        fallback = {"home": f"за {card.get('participantA') or 'хозяев'}", "away": f"за {card.get('participantB') or 'гостей'}",
+                    "draw": "ничья", "over": "тотал больше", "under": "тотал меньше"}[mine]
+        label = next((g["label"] for g in block["groups"] if g["key"] == mine), "") or fallback
         stance = "for" if support * 2 > total else ("against" if support * 2 < total else "neutral")
         points.append({"kind": "experts", "stance": stance,
                        "text": f"Эксперты: {support} из {total} прогнозов "
                                f"{'на тотал' if mine in ('over', 'under') else 'на исход матча'} — {label[0].lower() + label[1:]}."})
+    ai = block.get("ai") or {}
+    if ai.get("pick") and ai.get("direction"):
+        d = ai["direction"]
+        stance = "for" if d == mine else ("against" if d in family else "neutral")
+        points.append({"kind": "experts_ai", "stance": stance,
+                       "text": f"Вывод ИИ по мнениям экспертов: {ai['pick']}. {snippet(ai.get('summary') or '', 260)}".strip()})
     for want, stance in ((lambda d: d == mine, "for"), (lambda d: d in family and d != mine, "against")):
         tip = next((t for t in block.get("tips") or [] if t.get("direction") and want(t["direction"])
                     and len(t.get("text") or "") >= 80), None)

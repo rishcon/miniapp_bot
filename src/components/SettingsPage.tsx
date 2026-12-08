@@ -110,6 +110,7 @@ const DATA_LABELS: Record<string, { title: string; detail: string }> = {
   'src-tennis-api': { title: 'Теннис', detail: 'Расписание, результаты и рейтинги ATP и WTA' },
   winline: { title: 'Коэффициенты Winline', detail: 'Исход, тотал и фора по ближайшим матчам' },
   experts: { title: 'Мнения экспертов', detail: 'Прогнозы с сайтов прогнозов; на выбор исхода не влияют' },
+  youtube: { title: 'Видеопрогнозы', detail: 'Прогнозы из видео аналитиков; на выбор исхода не влияют' },
 };
 
 export function SettingsPage({
