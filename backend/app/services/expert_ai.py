@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import logging
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -76,9 +77,12 @@ def collect_videos(db: Session, settings: Settings, now: datetime | None = None,
                    client: YouTubeClient | None = None) -> dict[str, Any]:
     """Новые ролики каналов → youtube_videos (субтитры только у роликов с прогнозом в названии)."""
     now = now or utcnow()
-    client = client or YouTubeClient(settings.youtube_cookies_file or None, settings.youtube_request_interval_sec)
+    client = client or YouTubeClient(settings.youtube_cookies_file or None, settings.youtube_request_interval_sec,
+                                    max_requests=settings.youtube_max_requests)
     counts = {"listed": 0, "new": 0, "with_text": 0, "skipped": 0, "no_subs": 0, "errors": 0}
     auth_error = None
+    # 1) списки всех каналов (по запросу на канал) — чтобы лимит цикла не съели первые каналы
+    queues: list[list[tuple[str, dict[str, Any]]]] = []
     for handle in channels(settings):
         try:
             vids = client.channel_videos(handle, settings.youtube_videos_per_channel)
@@ -90,45 +94,52 @@ def collect_videos(db: Session, settings: Settings, now: datetime | None = None,
             counts["errors"] += 1
             continue
         counts["listed"] += len(vids)
+        queue = []
         for v in vids:
             if db.get(YoutubeVideo, v["id"]) is not None:
                 continue
             counts["new"] += 1
-            row = YoutubeVideo(id=v["id"], channel=(v.get("channel") or "")[:200], channel_handle=handle[:120],
-                               title=(v["title"] or "")[:300], duration=v.get("duration"), status="skipped", created_at=now)
-            db.add(row)
             if not is_prediction_title(v["title"]):
+                db.add(YoutubeVideo(id=v["id"], channel=(v.get("channel") or "")[:200], channel_handle=handle[:120],
+                                    title=(v["title"] or "")[:300], duration=v.get("duration"), status="skipped",
+                                    created_at=now))
                 counts["skipped"] += 1
-                db.commit()
-                continue
-            try:
-                info = client.video(v["id"])
-            except YouTubeAuthError as exc:
-                db.rollback()
-                auth_error = str(exc)
-                break
-            except YouTubeError as exc:
-                db.rollback()  # не записываем — попробуем в следующем цикле
-                log.warning("YouTube %s: %s", v["id"], exc)
-                counts["errors"] += 1
-                continue
-            row.channel = (info["channel"] or row.channel)[:200]
-            row.published_at = info["published"]
-            row.duration = info["duration"]
-            if info["published"] and now - info["published"] > timedelta(hours=settings.youtube_max_age_hours):
-                row.status = "skipped"
-                counts["skipped"] += 1
-            elif not info["transcript"]:
-                row.status = "no_subs"
-                counts["no_subs"] += 1
             else:
-                row.status, row.lang = "new", info["lang"]
-                head = f"{info['title']}\n{info['description']}\n\n" if info.get("description") else f"{info['title']}\n\n"
-                row.transcript = head + info["transcript"]
-                counts["with_text"] += 1
-            db.commit()
+                queue.append((handle, v))
+        db.commit()
+        if queue:
+            queues.append(queue)
+    # 2) ролики с прогнозом — по очереди из каждого канала, новые первыми
+    order = [q[i] for i in range(max((len(q) for q in queues), default=0)) for q in queues if i < len(q)]
+    for handle, v in order:
         if auth_error:
             break
+        try:
+            info = client.video(v["id"])
+        except YouTubeAuthError as exc:
+            auth_error = str(exc)
+            break
+        except YouTubeError as exc:  # не записываем — попробуем в следующем цикле
+            log.warning("YouTube %s: %s", v["id"], exc)
+            counts["errors"] += 1
+            if "лимит" in str(exc):
+                break
+            continue
+        row = YoutubeVideo(id=v["id"], channel=(info["channel"] or v.get("channel") or "")[:200],
+                           channel_handle=handle[:120], title=(v["title"] or "")[:300], duration=info["duration"],
+                           published_at=info["published"], status="skipped", created_at=now)
+        if info["published"] and now - info["published"] > timedelta(hours=settings.youtube_max_age_hours):
+            counts["skipped"] += 1
+        elif not info["transcript"]:
+            row.status = "no_subs"
+            counts["no_subs"] += 1
+        else:
+            row.status, row.lang = "new", info["lang"]
+            head = f"{info['title']}\n{info['description']}\n\n" if info.get("description") else f"{info['title']}\n\n"
+            row.transcript = head + info["transcript"]
+            counts["with_text"] += 1
+        db.add(row)
+        db.commit()
     counts["requests"] = client.requests
     if auth_error:
         counts["authError"] = auth_error[:200]
@@ -219,7 +230,7 @@ def extract_video(db: Session, settings: Settings, video: YoutubeVideo, client: 
     video.attempts += 1
     try:
         resp = client.responses.parse(model=settings.ai_model, instructions=EXTRACT_PROMPT, input=inp,
-                                      text_format=VideoPicks, max_output_tokens=8000)
+                                      text_format=VideoPicks, max_output_tokens=8000, reasoning={"effort": "low"})
     except Exception as exc:  # noqa: BLE001 — сеть/лимит: повтор в следующем цикле (до 3 попыток)
         _log_call(db, "youtube_extract", video.id, "error", error=str(exc))
         video.status = "error" if video.attempts >= 3 else "new"
@@ -293,7 +304,23 @@ VERDICT_PROMPT = (
     "Ты анализируешь мнения экспертов и капперов о матче (сайты прогнозов и ролики YouTube). Выбери из списка "
     "вариантов исход, который по совокупности доводов выглядит самым проходимым: учитывай не только число "
     "голосов, но и качество доводов (конкретные факты, состав, форма, мотивация) и статистику авторов, если указана. "
-    "Пиши только то, что есть в мнениях, ничего не добавляй. Не обещай результат.")
+    "Пиши только то, что есть в мнениях, ничего не добавляй. Не обещай результат. Пиши только по-русски, даже если "
+    "мнения на английском. В тексте не упоминай номера вариантов и мнений ([3], «вариант 1», «№2») — называй исход "
+    "словами, авторов — по имени или «эксперты», «авторы роликов».")
+
+_REF = re.compile(r"\s*\[\d+(?:\s*[,–-]\s*\d+)*\]|\s*\((?:вариант|№)\s*\d+\)|(?:вариант(?:а|у|ом)?|исход)\s+(?:№\s*)?\d+\b\s*[:—–-]?\s*|№\s*\d+\s*[—–-]?\s*", re.I)
+
+
+def clean_text(text: str) -> str:
+    """Без внутренних номеров вариантов и мнений: «[3]», «вариант 1 —», «№2»."""
+    out = _REF.sub(" ", text or "")
+    out = re.sub(r"\s+([,.;:!?»)])", r"\1", re.sub(r"\s{2,}", " ", out)).strip()
+    return out[:1].upper() + out[1:] if out else out
+
+
+def is_russian(text: str) -> bool:
+    letters = [c for c in text if c.isalpha()]
+    return not letters or sum("а" <= c.lower() <= "я" or c.lower() == "ё" for c in letters) >= 0.6 * len(letters)
 
 
 def _key(sel: dict[str, Any]) -> tuple:
@@ -349,15 +376,17 @@ def make_verdict(db: Session, settings: Settings, match: Match, client: Any = No
     client = client or make_client(settings)
     try:
         resp = client.responses.parse(model=settings.ai_model, instructions=VERDICT_PROMPT, input=text,
-                                      text_format=Verdict, max_output_tokens=6000)
+                                      text_format=Verdict, max_output_tokens=6000, reasoning={"effort": "low"})
     except Exception as exc:  # noqa: BLE001
         _log_call(db, "expert_verdict", match.id, "error", error=str(exc))
         db.commit()
         return "error"
     v: Verdict | None = getattr(resp, "output_parsed", None)
     ok = v is not None and 1 <= v.choice <= len(opts)
-    _log_call(db, "expert_verdict", match.id, "ok" if ok else "error", getattr(resp, "usage", None),
-              None if ok else "ответ без выбора из списка")
+    error = None if ok else "ответ без выбора из списка"
+    if ok and not is_russian(" ".join([v.summary, *v.arguments_for, *v.arguments_against])):
+        ok, error = False, "ответ не по-русски"
+    _log_call(db, "expert_verdict", match.id, "ok" if ok else "error", getattr(resp, "usage", None), error)
     if not ok:
         db.commit()
         return "error"
@@ -371,8 +400,9 @@ def make_verdict(db: Session, settings: Settings, match: Match, client: Any = No
     row.sport, row.home, row.away = match.sport, (p.get("participantA") or "")[:200], (p.get("participantB") or "")[:200]
     row.start_time, row.match_id, row.published_at, row.updated_at = match.start_time, match.id, now, now
     row.author, row.author_role = "ИИ по мнениям экспертов", "ai"
-    row.pick_raw, row.selection, row.text = chosen["label"][:300], chosen["selection"], v.summary[:4000]
-    row.extra = {"hash": digest, "confidence": v.confidence, "for": v.arguments_for[:4], "against": v.arguments_against[:3],
+    row.pick_raw, row.selection, row.text = chosen["label"][:300], chosen["selection"], clean_text(v.summary)[:4000]
+    row.extra = {"hash": digest, "confidence": v.confidence,
+                 "for": [clean_text(x) for x in v.arguments_for[:4]], "against": [clean_text(x) for x in v.arguments_against[:3]],
                  "votes": chosen["votes"], "opinions": len(tips)}
     db.commit()
     return "ok"

@@ -145,3 +145,43 @@ def test_ai_budget_is_separate() -> None:
                        requests_made=1, started_at=now, finished_at=now))
         db.commit()
         assert not ea._ai_budget(db, s)
+
+
+def test_request_limit_does_not_starve_later_channels() -> None:
+    """Сначала списки всех каналов, затем ролики по очереди из каждого: лимит не съедается первым каналом."""
+    from app.providers.youtube import YouTubeError
+
+    now = datetime.now(timezone.utc)
+
+    class Limited:
+        def __init__(self) -> None:
+            self.requests, self.fetched = 0, []
+
+        def channel_videos(self, handle: str, limit: int = 8) -> list[dict]:
+            self.requests += 1
+            return [{"id": f"rr{handle[1]}{i}", "title": f"Матч {i} | Прогноз", "channel": handle} for i in range(4)]
+
+        def video(self, vid: str) -> dict:
+            if self.requests >= 5:
+                raise YouTubeError("лимит запросов цикла")
+            self.requests += 1
+            self.fetched.append(vid)
+            return {"id": vid, "title": "t", "channel": "К", "published": now, "duration": 1, "description": "",
+                    "lang": "ru", "auto": False, "transcript": "Ставлю П1"}
+
+    yt = Limited()
+    s = settings(youtube_enabled=True, youtube_channels="@a,@b,@c")
+    with SessionLocal() as db:
+        ea.collect_videos(db, s, now, client=yt)
+        assert yt.fetched == ["rra0", "rrb0"]  # 3 списка + по ролику из двух каналов
+        assert db.get(YoutubeVideo, "rra1") is None  # не обработан — возьмём в следующем цикле
+        db.query(YoutubeVideo).filter(YoutubeVideo.id.like("rr%")).delete(synchronize_session=False)
+        db.commit()
+
+
+def test_verdict_text_cleanup_and_language() -> None:
+    assert ea.clean_text("Самый проходимый — №1 Фора Галатасарай (0). В пользу него [5] не проиграет.") == \
+        "Самый проходимый — Фора Галатасарай (0). В пользу него не проиграет."
+    assert ea.clean_text("самый убедительный — вариант 3: Тотал больше (5.5).") == "Самый убедительный — Тотал больше (5.5)."
+    assert not ea.is_russian("Most voices point to Viking scoring at least twice")
+    assert ea.is_russian("Большинство за победу «Барселоны»: серия побед, домашний «Камп Ноу» (Camp Nou).")

@@ -461,11 +461,12 @@ def experts_step(settings: Settings, now: datetime) -> None:
     from app.services.expert_ai import run_cycle
 
     def run() -> None:
+        logger.info("Эксперты: цикл начат")
         try:
             with SessionLocal() as db:
                 report = run_cycle(db, settings, now)
             logger.info("Эксперты: %s", report)
-        except Exception:  # noqa: BLE001
+        except BaseException:  # noqa: BLE001 — SystemExit из сторонней библиотеки иначе молча завершает поток
             logger.exception("Цикл экспертов завершился ошибкой")
 
     _experts_thread = threading.Thread(target=run, name="experts", daemon=True)

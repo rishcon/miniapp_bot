@@ -219,6 +219,7 @@ class Settings(BaseSettings):
     youtube_videos_per_channel: int = 8
     youtube_max_age_hours: int = 72
     youtube_request_interval_sec: float = 3.0
+    youtube_max_requests: int = 80  # за цикл: список канала — 1, ролик — 2 (страница и субтитры)
 
     @property
     def experts_site_pages(self) -> dict[str, int]:
