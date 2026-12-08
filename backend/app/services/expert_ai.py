@@ -230,7 +230,7 @@ def extract_video(db: Session, settings: Settings, video: YoutubeVideo, client: 
     video.attempts += 1
     try:
         resp = client.responses.parse(model=settings.ai_model, instructions=EXTRACT_PROMPT, input=inp,
-                                      text_format=VideoPicks, max_output_tokens=8000, reasoning={"effort": "low"})
+                                      text_format=VideoPicks, max_output_tokens=8000, reasoning=_reasoning(settings))
     except Exception as exc:  # noqa: BLE001 — сеть/лимит: повтор в следующем цикле (до 3 попыток)
         _log_call(db, "youtube_extract", video.id, "error", error=str(exc))
         video.status = "error" if video.attempts >= 3 else "new"
@@ -323,6 +323,12 @@ def is_russian(text: str) -> bool:
     return not letters or sum("а" <= c.lower() <= "я" or c.lower() == "ё" for c in letters) >= 0.6 * len(letters)
 
 
+def _reasoning(settings: Settings) -> dict[str, Any]:
+    """Без рассуждения: DeepSeek через OpenRouter и при effort=low тратит весь лимит ответа на рассуждение
+    (проверено 08.12.2026: 6000 из 6000 токенов, ответа нет; без рассуждения — ~1000 токенов, ответ верный)."""
+    return {"enabled": False} if settings.ai_provider == "openrouter" else {"effort": "low"}
+
+
 def _key(sel: dict[str, Any]) -> tuple:
     return sel["market"], sel["period"], sel["side"], sel.get("line")
 
@@ -376,7 +382,7 @@ def make_verdict(db: Session, settings: Settings, match: Match, client: Any = No
     client = client or make_client(settings)
     try:
         resp = client.responses.parse(model=settings.ai_model, instructions=VERDICT_PROMPT, input=text,
-                                      text_format=Verdict, max_output_tokens=6000, reasoning={"effort": "low"})
+                                      text_format=Verdict, max_output_tokens=6000, reasoning=_reasoning(settings))
     except Exception as exc:  # noqa: BLE001
         _log_call(db, "expert_verdict", match.id, "error", error=str(exc))
         db.commit()
