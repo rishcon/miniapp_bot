@@ -699,7 +699,8 @@ def notify_built(db: Session, settings: Settings, reports: list[ExpressReport]) 
         p = report.versions[-1].payload
         first = min((_start(leg) for leg in p["legs"]), default=None)
         recheck_at = _iso(first - timedelta(minutes=settings.recheck_minutes)) if first else None
-        key = f"prelim:{report.id}" + (f":v{report.versions[-1].version}" if len(report.versions) > 1 else "")
+        # номер версии в базе уникален: экспресс, собранный на месте удалённого (тот же id), тоже оповещается
+        key = f"prelim:{report.id}:r{report.versions[-1].id}"
         _notify(db, settings, key, "preliminaryReady",
                 messages.built(report, p, settings.timezone_default, recheck_at))
 

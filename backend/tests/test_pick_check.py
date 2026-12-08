@@ -183,6 +183,9 @@ def test_known_absences_do_not_veto_and_team_is_fixed():
     assert mark_known(findings, match) == 3
     assert findings[2]["team"] == "away" and findings[2]["team_ai"] == "home"
     assert decide(findings, [], datetime(2026, 12, 8, 12, tzinfo=timezone.utc))[0] == "keep"
+    short = [dict(base, team="away", player="Дезире Дуэ")]  # фамилия из 3 букв
+    match.payload["injuries"]["sideB"].append({"name": "Дуэ Д."})
+    assert mark_known(short, match) == 1
     fresh = [dict(base, team="home", player="Новый Игрок")]
     assert mark_known(fresh, match) == 0
     assert decide(fresh, [], datetime(2026, 12, 8, 12, tzinfo=timezone.utc))[0] == "veto"

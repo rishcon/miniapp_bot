@@ -141,8 +141,8 @@ def _norm(word: str) -> str:
 
 
 def _surnames(name: str) -> set[str]:
-    """Слова имени длиннее 3 букв (без инициалов): «Ренч Д.» → {ренш}, «Девин Ренш» → {девин, ренш}."""
-    return {n for part in name.replace(",", " ").split() if len(n := _norm(part)) > 3}
+    """Слова имени от 3 букв (без инициалов): «Ренч Д.» → {ренш}, «Девин Ренш» → {девин, ренш}."""
+    return {n for part in name.replace(",", " ").split() if len(n := _norm(part)) >= 3}
 
 
 def mark_known(findings: list[dict[str, Any]], match: Match) -> int:
@@ -165,7 +165,7 @@ def mark_known(findings: list[dict[str, Any]], match: Match) -> int:
         hits = {"home": 0, "away": 0}
         for name in players:
             last = _norm(name.split()[-1]) if name.split() else ""  # фамилия — последнее слово у ИИ
-            words = {last} if len(last) > 3 else set()
+            words = {last} if len(last) >= 3 else set()
             for side, lst in sides.items():
                 if words and any(words & known for known in lst):
                     hits[side] += 1
