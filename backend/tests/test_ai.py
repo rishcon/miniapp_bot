@@ -312,3 +312,37 @@ def test_previous_explanation_shown_while_outcomes_same(version) -> None:
         db.commit()
         assert latest_ok(db, same.id)["legs"][0]["matchId"] == "ai-m1"
         assert latest_ok(db, changed.id) is None
+
+
+class NoCreditsOpenAI:
+    """OpenAI без средств на счёте: каждый вызов — 429 insufficient_quota."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.responses = SimpleNamespace(parse=self._parse)
+
+    def _parse(self, **kwargs):  # noqa: ANN003, ANN202
+        import httpx
+        import openai
+
+        self.calls += 1
+        raise openai.RateLimitError("Error code: 429 - You have no credits remaining.",
+                                    response=httpx.Response(429, request=httpx.Request("POST", "https://api.openai.com")),
+                                    body=None)
+
+
+def test_ai_failure_pauses_retries_and_is_not_counted(version) -> None:
+    """07–08.12.2026: пустой счёт OpenAI → повтор каждую минуту, ошибки съели суточный лимит за час."""
+    from app.ai.explainer import calls_today
+
+    broke = NoCreditsOpenAI()
+    with SessionLocal() as db:
+        assert explain_pending(db, ai_settings(), client=broke, days_back=400) == 0
+        assert broke.calls == 1
+        assert explain_pending(db, ai_settings(), client=broke, days_back=400) == 0  # пауза после сбоя
+        assert broke.calls == 1
+        assert calls_today(db) == 0  # неоплаченная ошибка лимит не расходует
+        db.query(AiExplanation).update({AiExplanation.created_at: datetime(2020, 1, 1)})
+        db.commit()
+        fake = FakeOpenAI(good_output())
+        assert explain_pending(db, ai_settings(), client=fake, days_back=400) == 1  # пауза прошла — снова работает

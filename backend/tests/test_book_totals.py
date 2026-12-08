@@ -263,3 +263,15 @@ def test_custom_express_warning_uses_its_own_minimum() -> None:
     legs = [{"odds": 1.45, "status": "pending"}, {"odds": 1.45, "status": "pending"}]  # 2.10
     assert _total_odds_warning(legs, s)  # для экспресса бота — ниже 2.50
     assert _total_odds_warning(legs, s, {"custom": {"params": {"minTotal": 2.0}}}) == []  # свой — от 2.0
+
+
+def test_pool_reaches_beyond_most_probable_low_odds() -> None:
+    """08.12.2026: 12 самых вероятных исходов — все по 1.41–1.65, пара из них не даёт 2.60, и экспресса не было,
+    хотя пары с более высокими кэфами были."""
+    s = settings(odds_bookmakers=BOOKS, express_min_total_odds=2.5, express_build_min_total_odds=2.6,
+                 express_leg_counts=[2], express_max_per_day=1)
+    favs = [cand(f"f{i}", {"1xBet": "1.45"}, 0.68 - i / 1000) for i in range(10)] + \
+        [cand(f"g{i}", {"1xBet": "1.50"}, 0.66 - i / 1000) for i in range(4)]
+    pricier = [cand("p1", {"1xBet": "1.80"}, 0.55), cand("p2", {"1xBet": "1.85"}, 0.54)]
+    [chosen] = choose_expresses(favs + pricier, s)
+    assert totals_by_book(chosen, s)[BOOKS[0]].total >= Decimal("2.6")

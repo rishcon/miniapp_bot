@@ -159,3 +159,38 @@ def test_stuck_result_alert_once_per_match() -> None:
         db.execute(delete(NotificationOutbox).where(NotificationOutbox.idempotency_key.like("result-stuck:%")))
         db.execute(delete(Match).where(Match.id.like("stuck-m%")))
         db.commit()
+
+
+def test_ai_down_alert_once_and_recovery() -> None:
+    from app.models import AiExplanation, ExpressReport, ExpressReportVersion
+    from decimal import Decimal
+
+    s = _settings(openai_api_key="sk-test")
+    with SessionLocal() as db:
+        db.query(NotificationOutbox).filter(NotificationOutbox.idempotency_key.like("source-%")).delete()
+        rep = db.get(ExpressReport, "exp-mon-ai") or ExpressReport(id="exp-mon-ai", date="2038-05-01", title="x", is_demo=False)
+        db.add(rep)
+        v = ExpressReportVersion(report=rep, version=1, generated_at=NOW, status="preliminary", is_changed=False,
+                                 total_odds=Decimal("2.6"), analysis_version="market-v1", payload={})
+        db.add(v)
+        db.flush()
+
+        def expl(status: str, problems: list[str], at: datetime) -> None:
+            db.add(AiExplanation(report_version_id=v.id, input_hash="h", provider="openai", model="m", prompt_version="p",
+                                 status=status, facts={}, problems=problems, created_at=at,
+                                 input_tokens=None if status == "error" else 100))
+            db.commit()
+
+        expl("error", ["Лимит OpenAI: Error code: 429 - You have no credits remaining."], NOW + timedelta(seconds=1))
+        assert monitoring.check_ai(db, s, NOW + timedelta(minutes=1)) is True
+        assert monitoring.check_ai(db, s, NOW + timedelta(minutes=11)) is True
+        alerts = _alerts(db)
+        assert len(alerts) == 1 and "пополните" in alerts[0]
+        expl("ok", [], NOW + timedelta(hours=1))
+        assert monitoring.check_ai(db, s, NOW + timedelta(hours=1, minutes=1)) is False
+        alerts = _alerts(db)
+        assert len(alerts) == 2 and "снова работает" in alerts[1]
+        db.query(AiExplanation).filter(AiExplanation.report_version_id == v.id).delete()
+        db.delete(v)
+        db.delete(rep)
+        db.commit()

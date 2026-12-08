@@ -30,7 +30,7 @@ from app.ai.explainer import explain_pending
 from app.services.express import build_expresses
 from app.services.gameday import game_day, game_day_iso
 from app.services.lifecycle import notify_built, notify_lineups, notify_match_events, run_rechecks, settle
-from app.services.monitoring import check_results, check_sources
+from app.services.monitoring import alert_no_express, check_ai, check_results, check_sources
 from app.services.match_context import odds_history
 from app.services.odds import fetch_match_odds, is_fresh, last_fetch_time
 from app.services.seed import seed_catalog
@@ -228,7 +228,8 @@ def build_if_due(clients: dict[str, ApiSportsClient], settings: Settings, now: d
             db.add(run)
             existing = db.scalar(
                 select(func.count()).select_from(ExpressReport)
-                .where(ExpressReport.date == local_date, ExpressReport.is_demo.is_(False))
+                .where(ExpressReport.date == local_date, ExpressReport.is_demo.is_(False),
+                       ExpressReport.id.not_like("my-%"))  # свои экспрессы пользователя мест бота не занимают
             ) or 0
             if existing >= settings.express_max_per_day:
                 # Места заняты — квоту на коэффициенты не тратим
@@ -238,8 +239,14 @@ def build_if_due(clients: dict[str, ApiSportsClient], settings: Settings, now: d
             db.commit()
         fetched = fetch_candidate_odds(clients, settings, local_date, now)
         with SessionLocal() as db:
-            reports = build_expresses(db, settings, local_date, now)
+            stats: dict[str, int] = {}
+            reports = build_expresses(db, settings, local_date, now, stats=stats)
             notify_built(db, settings, reports)
+            bot_reports = db.scalar(select(func.count()).select_from(ExpressReport).where(
+                ExpressReport.date == local_date, ExpressReport.is_demo.is_(False),
+                ExpressReport.id.not_like("my-%"))) or 0
+            if bot_reports == 0 and slot == settings.build_local_times[-1]:
+                alert_no_express(db, settings, local_date, stats.get("matches", 0), stats.get("candidates", 0))
             run = db.get(SyncRun, run.id)
             run.status, run.finished_at = "ok", utcnow()
             run.items_received, run.items_saved = fetched, len(reports)
@@ -541,6 +548,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                 if _due("source_monitor", 10, now):
                     check_sources(db, settings, now)  # оповещение о длительной недоступности источника
                     check_results(db, settings, now)  # событие экспресса без итога спустя 3 ч после окончания
+                    check_ai(db, settings, now)  # ИИ не отвечает (нет средств на счёте OpenAI и т. п.)
             except Exception:  # noqa: BLE001
                 logger.exception("Шаг source_monitor завершился ошибкой")
                 db.rollback()

@@ -203,11 +203,12 @@ def pin(combo: list[Candidate], book: BookTotal) -> list[Candidate]:
     return [replace(c, quote=q) for c, q in zip(combo, book.quotes)]
 
 
-def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int = 12,
+def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int = 40,
                      now: datetime | None = None) -> list[list[Candidate]]:
     """До express_max_per_day непересекающихся комбинаций с максимальной совместной рыночной вероятностью,
     которые целиком есть хотя бы у одной конторы с общим кэфом ≥ минимума. События возвращаются с котировками
     конторы, у которой общий кэф комбинации наибольший."""
+    # пул шире «самых вероятных»: у них кэфы ~1.40–1.60, и пара из них не набирает общий кэф (08.12: 12 → 0 экспрессов)
     pool = sorted(candidates, key=lambda c: (c.probability, c.expected_value), reverse=True)[:top_k]
     # при сборке — общий кэф с запасом (к матчу кэфы обычно проседают); проверка и пересчёт — по основному минимуму
     build_min = max(settings.express_min_total_odds, getattr(settings, "express_build_min_total_odds", 0.0))
@@ -550,8 +551,9 @@ def precheck_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], n
 
 
 def build_expresses(db: Session, settings: Settings, local_date: str, now: datetime | None = None,
-                    client: Any = None) -> list[ExpressReport]:
-    """Собирает недостающие экспрессы на дату по уже загруженным коэффициентам."""
+                    client: Any = None, stats: dict[str, int] | None = None) -> list[ExpressReport]:
+    """Собирает недостающие экспрессы на дату по уже загруженным коэффициентам. stats (если передан) получает
+    число подходящих матчей и кандидатов — для оповещения о дне без экспрессов."""
     now = now or utcnow()
     tz = ZoneInfo(settings.timezone_default)
     existing = [r for r in db.scalars(select(ExpressReport).where(ExpressReport.date == local_date, ExpressReport.is_demo.is_(False)))
@@ -567,6 +569,8 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         if _utc(m.start_time) >= earliest and m.id not in used
     ]
     candidates = [c for m in matches if (c := best_candidate(m, latest_quotes(db, m.id), settings))]
+    if stats is not None:
+        stats.update(matches=len(matches), candidates=len(candidates))
     checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client)
     combos = choose_expresses(candidates, settings, now=now)[:slots]
     try:

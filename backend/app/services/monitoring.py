@@ -196,3 +196,50 @@ def check_results(db: Session, settings: Settings, now: datetime | None = None) 
     if alerted:
         db.commit()
     return alerted
+
+
+AI_FAILURE_MARKS = ("Лимит OpenAI", "Неверный OPENAI_API_KEY", "Нет доступа к модели", "Нет связи с OpenAI", "Ошибка OpenAI")
+
+
+def check_ai(db: Session, settings: Settings, now: datetime | None = None) -> bool:
+    """ИИ не отвечает (на счёте OpenAI нет средств, ключ неверен, нет связи): одно сообщение администраторам
+    и одно — при восстановлении. Без ИИ нет описаний прогнозов и проверки новостей; экспрессы собираются.
+    Возвращает True, если ИИ сейчас недоступен."""
+    from app.models import AiExplanation
+
+    now = now or utcnow()
+    if not settings.openai_api_key:
+        return False
+    last = db.scalar(select(AiExplanation).where(func.coalesce(AiExplanation.input_tokens, 1) > 0)
+                     .order_by(AiExplanation.id.desc()).limit(1))
+    if last is None:
+        return False
+    problem = next((p for p in (last.problems or []) if any(p.startswith(m) for m in AI_FAILURE_MARKS)), None)
+    down = last.status == "error" and problem is not None and now - _utc(last.created_at) <= timedelta(hours=6)
+    state = _state(db, "openai")
+    was_down = state is not None and state.status == "down"
+    if down and not was_down:
+        db.add(SyncRun(provider="monitor", sport="all", kind="source_alert", status="down",
+                       params={"source": "openai"}, finished_at=now, error=problem[:500]))
+        db.commit()
+        hint = "Похоже, на счёте OpenAI закончились средства — пополните баланс." if "credits" in problem or \
+            "quota" in problem else "Проверьте ключ и доступ OpenAI."
+        _send(db, settings, f"source-down:openai:{now.strftime('%Y%m%d%H%M')}",
+              f"⚠️ SPORTIQ: ИИ не отвечает — нет описаний прогнозов и проверки новостей.\n{hint}\n"
+              "Экспрессы собираются и рассчитываются как обычно.")
+    elif not down and was_down and last.status != "error":
+        db.add(SyncRun(provider="monitor", sport="all", kind="source_alert", status="up",
+                       params={"source": "openai"}, finished_at=now))
+        db.commit()
+        _send(db, settings, f"source-up:openai:{now.strftime('%Y%m%d%H%M')}", "✅ SPORTIQ: ИИ снова работает.")
+    return down
+
+
+def alert_no_express(db: Session, settings: Settings, local_date: str, matches: int, candidates: int) -> None:
+    """Последняя сборка дня не дала ни одного экспресса бота — сообщить администраторам (один раз на день),
+    чтобы отсутствие экспрессов не обнаруживалось только пользователем."""
+    _send(db, settings, f"no-express:{local_date}",
+          f"SPORTIQ: на {local_date} экспрессы бота не собраны — подходящих комбинаций нет "
+          f"(матчей с коэффициентами {matches}, исходов в диапазоне кэфов {candidates}). "
+          "Это допустимо по правилам, но если так повторяется — нужна проверка.")
+    db.commit()

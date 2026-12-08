@@ -23,7 +23,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -265,6 +265,8 @@ def calls_today(db: Session) -> int:
     explanations = db.scalar(
         select(func.count()).select_from(AiExplanation)
         .where(AiExplanation.provider == PROVIDER, AiExplanation.created_at >= start,
+               # ошибка без токенов (нет средств, нет связи) не оплачена; обрезанный ответ с токенами — оплачен
+               or_(AiExplanation.status != "error", func.coalesce(AiExplanation.input_tokens, 0) > 0),
                func.coalesce(AiExplanation.input_tokens, 1) > 0)
     ) or 0
     news = db.scalar(
@@ -466,12 +468,23 @@ def match_cards(db: Session, payload: dict[str, Any]) -> dict[str, dict[str, Any
 
 
 REFRESH_AFTER = timedelta(hours=3)
+ERROR_PAUSE = timedelta(minutes=30)
+
+
+def last_error(db: Session, within: timedelta = ERROR_PAUSE) -> AiExplanation | None:
+    """Последний неудачный вызов ИИ (нет средств, лимит, нет связи) за окно — после него объяснения на паузе,
+    чтобы не повторять запрос каждую минуту (07–08.12: 330 повторов за сутки при пустом счёте OpenAI)."""
+    return db.scalar(select(AiExplanation).where(AiExplanation.status == "error",
+                                                 AiExplanation.created_at >= utcnow() - within)
+                     .order_by(AiExplanation.id.desc()).limit(1))
 
 
 def explain_pending(db: Session, settings: Settings, client: Any = None, days_back: int = 1) -> int:
     """Объясняет последние версии актуальных экспрессов, у которых ещё нет объяснения."""
     if not settings.openai_api_key and client is None:
         return 0
+    if last_error(db) is not None:
+        return 0  # недавний сбой ИИ — пауза ERROR_PAUSE
     since = (utcnow() - timedelta(days=days_back)).astimezone(timezone.utc).date().isoformat()
     done = 0
     for report in db.scalars(select(ExpressReport).where(ExpressReport.is_demo.is_(False), ExpressReport.date >= since)):
@@ -488,7 +501,10 @@ def explain_pending(db: Session, settings: Settings, client: Any = None, days_ba
             created = last.created_at if last.created_at.tzinfo else last.created_at.replace(tzinfo=timezone.utc)
             if utcnow() - created < REFRESH_AFTER:
                 continue  # факты изменились (погода, новости), но обновляем не чаще раза в 3 часа
-        if explain_version(db, latest, settings, client) is not None:
+        row = explain_version(db, latest, settings, client)
+        if row is not None and row.status == "error":
+            break  # сбой ИИ — остальные версии после паузы
+        if row is not None:
             done += 1
     return done
 
