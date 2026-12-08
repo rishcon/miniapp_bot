@@ -296,6 +296,11 @@ def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, 
     if fat.get("summary") and not sched:
         points.append(_point(f"Отдых: {fat['summary'].rstrip('.')}.", NEUTRAL, "rest"))
 
+    # 7a. Мнения экспертов с сайтов прогнозов (сколько за/против, по цитате с каждой стороны)
+    from app.services.experts import leg_points
+
+    points.extend(leg_points(card, leg))
+
     # 8. Новости из проверки ИИ (только со ссылкой на открытую страницу)
     findings = [f for f in ((leg.get("precheck") or {}).get("findings") or []) if not f.get("stale")]
     news = [f for f in findings if f.get("kind") != "context" and f.get("impact") in ("for", "against")]

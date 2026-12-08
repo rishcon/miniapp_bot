@@ -197,6 +197,23 @@ class Settings(BaseSettings):
     winline_odds_window_hours: int = 72
     winline_link_interval_min: int = 60
     winline_odds_interval_min: int = 10
+    # Прогнозы экспертов с открытых сайтов (этап 2 ТЗ): сбор раз в час, на отбор не влияют
+    experts_enabled: bool = True
+    experts_interval_min: int = 60
+    experts_request_interval_sec: float = 2.0
+    experts_daily_request_limit: int = 600
+    experts_sites: str = "bookmaker-ratings,stavka,legalbet,prognozist,vprognoze"
+    experts_pages: str = "bookmaker-ratings:3,stavka:2,legalbet:2,prognozist:4,vprognoze:5"
+
+    @property
+    def experts_site_pages(self) -> dict[str, int]:
+        pages = {}
+        for part in self.experts_pages.split(","):
+            name, _, n = part.strip().partition(":")
+            if name and n.isdigit():
+                pages[name] = int(n)
+        return {s.strip(): pages.get(s.strip(), 1) for s in self.experts_sites.split(",") if s.strip()}
+
     flashscore_media_per_cycle: int = 60
     # Локальное хранилище медиа (эмблемы клубов), раздаётся backend по /media/
     media_dir: str = "media"

@@ -428,6 +428,8 @@ export interface MatchItem {
   prediction: MatchPredictionSummary;
   analyticsAvailable: boolean;
   standings: StandingRow[];
+  /** Прогнозы экспертов с сайтов прогнозов (на выбор исхода не влияют). */
+  experts?: ExpertsSummary | null;
   /** Места команд матча, когда полной таблицы нет. */
   standingsPositions?: Array<{ participant: string; position: number; side: 'home' | 'away' }>;
   standingsSource?: string;
@@ -836,4 +838,26 @@ export interface FootballDetails {
     recentMatches: number;
   }>>;
   limitations?: string[];
+}
+
+/** Мнения экспертов по матчу: сколько за какую сторону и сами прогнозы. */
+export interface ExpertTipItem {
+  author: string;
+  role?: string;
+  stats?: string;
+  pick: string;
+  odds?: number | null;
+  direction?: 'home' | 'away' | 'draw' | 'over' | 'under' | null;
+  text?: string;
+  url?: string;
+  result?: 'pending' | 'won' | 'lost' | 'refund' | 'void';
+  publishedAt?: string | null;
+}
+
+export interface ExpertsSummary {
+  count: number;
+  sites: number;
+  groups: Array<{ key: string; label: string; count: number }>;
+  tips: ExpertTipItem[];
+  updatedAt?: string;
 }

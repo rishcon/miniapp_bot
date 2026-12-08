@@ -51,6 +51,7 @@ import {
   TeamLogo,
 } from './ui/SportPrimitives';
 import { WhyDetails, WhyList } from './ui/WhyList';
+import { ExpertsBlock } from './ui/ExpertsBlock';
 
 interface MatchDetailPageProps {
   match: MatchItem;
@@ -500,6 +501,8 @@ export function MatchDetailPage({
               </Disclosure>
               </div>
             )}
+
+            <ExpertsBlock experts={match.experts} />
 
             {/* Отчёты */}
             {(hasPrelim || hasRecheck) && (

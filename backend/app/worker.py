@@ -445,6 +445,17 @@ def winline_step(settings: Settings, now: datetime) -> None:
             logger.info("Winline: коэффициенты %s, %s", run.status, (run.details or {}).get("counts"))
 
 
+def experts_step(settings: Settings, now: datetime) -> None:
+    """Прогнозы экспертов с открытых сайтов — раз в час (≈15 запросов): привязка к матчам, итоги, сводки в карточках."""
+    if not settings.experts_enabled or not _due("experts_cycle", settings.experts_interval_min, now):
+        return
+    from app.services.experts import collect
+
+    with SessionLocal() as db:
+        run = collect(db, settings, now)
+    logger.info("Эксперты: %s, запросов %s, %s", run.status, run.requests_made, run.details)
+
+
 def live_step(settings: Settings, now: datetime) -> None:
     """Живой счёт идущих матчей (Olimpbet) — раз в 3 минуты, только когда есть идущие привязанные матчи."""
     if not settings.olimpbet_enabled or not _due("olimpbet_live", 3, now):
@@ -517,6 +528,7 @@ def tick(settings: Settings, now: datetime | None = None) -> None:
                          ("olimpbet", lambda: olimpbet_step(settings, now)),
                          ("olimpbet_live", lambda: live_step(settings, now)),
                          ("winline", lambda: winline_step(settings, now)),
+                         ("experts", lambda: experts_step(settings, now)),
                          ("model_v1", lambda: model_step(now)),
                          ("enrich", lambda: enrich_step(clients, now))):
             try:

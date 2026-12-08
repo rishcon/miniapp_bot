@@ -365,6 +365,37 @@ class TeamPlace(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class ExpertTip(Base):
+    """Прогноз эксперта/каппера с открытого сайта (этап 2 ТЗ): ставка в исходном виде и в рынках SPORTIQ,
+    привязка к матчу, итог после матча. На отбор исходов не влияет — сначала накапливается проверка точности."""
+
+    __tablename__ = "expert_tips"
+    __table_args__ = (UniqueConstraint("site", "external_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    site: Mapped[str] = mapped_column(String(30), index=True)
+    external_id: Mapped[str] = mapped_column(String(160))
+    sport: Mapped[str | None] = mapped_column(String(20))
+    home: Mapped[str] = mapped_column(String(200))
+    away: Mapped[str] = mapped_column(String(200))
+    tournament: Mapped[str] = mapped_column(String(200), default="")
+    start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    author: Mapped[str] = mapped_column(String(120), default="")
+    author_role: Mapped[str] = mapped_column(String(40), default="")
+    author_stats: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    pick_raw: Mapped[str] = mapped_column(String(300))
+    selection: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # {market, period, side, line}
+    odds: Mapped[Decimal | None] = mapped_column(Numeric(8, 3))
+    text: Mapped[str] = mapped_column(Text, default="")
+    url: Mapped[str] = mapped_column(String(500), default="")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    match_id: Mapped[str | None] = mapped_column(ForeignKey("matches.id", ondelete="SET NULL"), index=True)
+    result: Mapped[str] = mapped_column(String(16), default="pending")  # pending | won | lost | refund | void
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class GeoCache(Base):
     """Координаты города проведения матча (геокодинг Open-Meteo), чтобы не запрашивать повторно."""
 

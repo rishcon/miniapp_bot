@@ -32,6 +32,7 @@ os.environ.update(
         "MEDIA_DIR": (_TMP / "media").as_posix(),
         "OLIMPBET_ENABLED": "false",
         "WINLINE_ENABLED": "false",
+        "EXPERTS_ENABLED": "false",
         "MODEL_HISTORY_SINCE": "",
         # правила отбора в тестах закреплены (тестовые кэфы под них): смена формата экспресса бота их не трогает
         "EXPRESS_LEG_MIN_ODDS": "1.40",

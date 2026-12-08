@@ -119,6 +119,10 @@ def main() -> None:
     ml.add_argument("--test-start", required=True, help="начало тестовой выборки, YYYY-MM-DD")
     ml.add_argument("--until", default=None)
     ml.add_argument("--out", default=None)
+    sub.add_parser("experts-sync", help="прогнозы экспертов с сайтов: сбор, привязка, итоги, сводки в карточках")
+    es = sub.add_parser("experts-stats", help="точность прогнозов экспертов по сайтам и авторам")
+    es.add_argument("--since", required=True, help="YYYY-MM-DD")
+    es.add_argument("--min-tips", type=int, default=5)
     pa = sub.add_parser("precheck-audit", help="учёт ИИ-проверки кандидатов: итоги и сдвиг коэффициентов")
     pa.add_argument("--out", default=None, help="JSON-файл с подробностями")
     sub.add_parser("tennis-rankings")
@@ -397,6 +401,34 @@ def main() -> None:
                                          for k, m in v["same"]["metrics"].items()}, ensure_ascii=False))
             if args.out:
                 Path(args.out).write_text(_json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+
+        elif args.command == "experts-sync":
+            from app.services.experts import collect
+
+            run = collect(db, settings)
+            print(f"{run.status}: запросов {run.requests_made}, получено {run.items_received}, сохранено {run.items_saved}")
+            for site, info in ((run.details or {}).get("sites") or {}).items():
+                print(f"  {site}: {info}")
+            print({k: v for k, v in (run.details or {}).items() if k != "sites"})
+
+        elif args.command == "experts-stats":
+            from datetime import datetime as _dt, timezone as _tz
+
+            from app.services.experts import stats
+
+            res = stats(db, _dt.fromisoformat(args.since).replace(tzinfo=_tz.utc), args.min_tips)
+
+            def _fmt(v: dict) -> str:
+                hit = "—" if v["hitPct"] is None else f"{v['hitPct']:.0f}%"
+                roi = "—" if v["roiPct"] is None else f"{v['roiPct']:+.1f}%"
+                return f"{v['tips']} прогнозов, прошло {hit}, средний кэф {v['avgOdds'] or '—'}, итог на ставку {roi}"
+
+            print(f"Всего с {res['since']}: {_fmt(res['total'])}")
+            for site, v in res["sites"].items():
+                print(f"  {site}: {_fmt(v)}")
+            print("Авторы:")
+            for v in res["authors"][:30]:
+                print(f"  {v['site']} · {v['author']}: {_fmt(v)}")
 
         elif args.command == "precheck-audit":
             import json as _json
