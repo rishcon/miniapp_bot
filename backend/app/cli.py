@@ -100,6 +100,7 @@ def main() -> None:
     build.add_argument("--date", default=None, help="местная дата YYYY-MM-DD, по умолчанию сегодня")
     build.add_argument("--replace", action="store_true",
                        help="пересобрать экспрессы бота на дату по текущим правилам (новая версия, прежняя сохраняется)")
+    build.add_argument("--only", help="пересобрать только этот экспресс (например exp-2026-12-08-2)")
     sub.add_parser("recheck")
     sub.add_parser("settle")
     sub.add_parser("explain")
@@ -286,7 +287,8 @@ def main() -> None:
                 if args.command == "build":
                     local_date = args.date or game_day_iso(now, settings.timezone_default)
                     fetched = fetch_candidate_odds(clients, settings, local_date, now)
-                    reports = build_expresses(db, settings, local_date, now, replace=getattr(args, "replace", False))
+                    reports = build_expresses(db, settings, local_date, now, replace=getattr(args, "replace", False) or bool(getattr(args, "only", None)),
+                                              only=getattr(args, "only", None))
                     notify_built(db, settings, reports)
                     from app.ai.explainer import explain_pending
 

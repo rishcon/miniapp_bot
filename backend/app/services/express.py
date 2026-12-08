@@ -657,7 +657,8 @@ def precheck_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], n
 
 
 def build_expresses(db: Session, settings: Settings, local_date: str, now: datetime | None = None,
-                    client: Any = None, stats: dict[str, int] | None = None, replace: bool = False) -> list[ExpressReport]:
+                    client: Any = None, stats: dict[str, int] | None = None, replace: bool = False,
+                    only: str | None = None) -> list[ExpressReport]:
     """Собирает недостающие экспрессы на дату по уже загруженным коэффициентам. stats (если передан) получает
     число подходящих матчей и кандидатов — для оповещения о дне без экспрессов.
     replace=True — пересборка дня по текущим правилам: экспрессы бота получают новую версию с новыми событиями
@@ -671,6 +672,8 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         started = {leg["matchId"] for r in existing for leg in r.versions[-1].payload["legs"]
                    if _utc(datetime.fromisoformat(leg["startTimeIso"].replace("Z", "+00:00"))) <= now}
         targets = [r for r in existing if not any(leg["matchId"] in started for leg in r.versions[-1].payload["legs"])]
+        if only:  # пересобрать один экспресс; остальные остаются как есть и занимают свои матчи
+            targets = [r for r in targets if r.id == only]
         slots, used = settings.express_max_per_day - (len(existing) - len(targets)), {m for r in existing if r not in targets for v in r.versions for m in
                                      (i.match_id for i in v.items)}
         first = min((_utc(r.versions[0].generated_at) for r in existing if r.versions), default=now)
@@ -700,7 +703,7 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     combos = choose_expresses(candidates, settings, now=now, smap=smap)[:slots]
     if use_experts and getattr(settings, "express_second_requires_support", False):
         # один экспресс бот даёт всегда; второй и дальше — только надёжный: каждое событие поддерживают эксперты
-        before = 0 if replace else len(existing)
+        before = len(existing) - len(targets) if replace else len(existing)
         combos = [combo for n, combo in enumerate(combos)
                   if before + n == 0 or all(smap.get(ckey(c), {}).get("stance") == "for" for c in combo)]
         if stats is not None:
