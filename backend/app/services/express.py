@@ -631,7 +631,7 @@ def _line(value: Any) -> str | None:
 
 
 def precheck_candidates(db: Session, settings: Settings, candidates: list[Candidate], slots: int, now: datetime,
-                        client: Any = None, smap: dict[tuple, dict[str, Any]] | None = None
+                        client: Any = None, smap: dict[tuple, dict[str, Any]] | None = None, fresh: bool = False
                         ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Проверяет события лучших комбинаций; снятое событие удаляется из пула, комбинации пересобираются.
     Список candidates изменяется на месте. Возвращает (проверки по matchId, снятые события)."""
@@ -652,7 +652,7 @@ def precheck_candidates(db: Session, settings: Settings, candidates: list[Candid
             outcome = outcome_text(c.quote.market, c.quote.period, c.quote.side, c.quote.line,
                                    p["participantA"], p["participantB"], c.match.sport)
             row = check_candidate(db, settings, c.match, c.quote, f"{outcome} ({PERIOD_LABELS.get(c.quote.period, '')})",
-                                  use_ai=ai_left > 0, client=client, now=now)
+                                  use_ai=ai_left > 0, client=client, now=now, fresh=fresh)
             if row.input_tokens:
                 ai_left -= 1
             checks[ckey(c)] = row
@@ -687,7 +687,7 @@ def precheck_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], n
 
 def build_expresses(db: Session, settings: Settings, local_date: str, now: datetime | None = None,
                     client: Any = None, stats: dict[str, int] | None = None, replace: bool = False,
-                    only: str | None = None) -> list[ExpressReport]:
+                    only: str | None = None, fresh: bool = False) -> list[ExpressReport]:
     """Собирает недостающие экспрессы на дату по уже загруженным коэффициентам. stats (если передан) получает
     число подходящих матчей и кандидатов — для оповещения о дне без экспрессов.
     replace=True — пересборка дня по текущим правилам: экспрессы бота получают новую версию с новыми событиями
@@ -737,7 +737,8 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     use_experts = _use_experts(settings)
     smap = experts_map(db, candidates, settings) if use_experts else {}
     experts_rejected = experts_filter(candidates, smap) if use_experts else []
-    checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client, smap=smap)
+    checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client, smap=smap,
+                                          fresh=fresh)
     combos = choose_expresses(candidates, settings, now=now, smap=smap)[:slots]
     if use_experts and getattr(settings, "express_second_requires_support", False):
         # один экспресс бот даёт всегда; второй и дальше — только надёжный: каждое событие поддерживают эксперты
