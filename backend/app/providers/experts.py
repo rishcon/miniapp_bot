@@ -33,9 +33,9 @@ PROVIDER = "experts"
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 MSK = timezone(timedelta(hours=3))
 ALMATY = timezone(timedelta(hours=5))
-SITES = ("bookmaker-ratings", "stavka", "legalbet", "prognozist", "vprognoze")
+SITES = ("bookmaker-ratings", "stavka", "legalbet", "prognozist", "vprognoze", "betmatchpoint")
 SITE_NAMES = {"bookmaker-ratings": "Рейтинг Букмекеров", "stavka": "Ставка ТВ", "legalbet": "Legalbet",
-              "prognozist": "Прогнозист", "vprognoze": "Впрогнозе"}
+              "prognozist": "Прогнозист", "vprognoze": "Впрогнозе", "betmatchpoint": "BetMatchPoint"}
 MONTHS = {"янв": 1, "фев": 2, "мар": 3, "апр": 4, "мая": 5, "май": 5, "июн": 6, "июл": 7, "авг": 8, "сен": 9,
           "окт": 10, "ноя": 11, "дек": 12}
 
@@ -516,6 +516,118 @@ def parse_vprognoze(data: dict[str, Any], now: datetime) -> list[Tip]:
 # --- сеть -------------------------------------------------------------------------------------------------------
 
 
+# --- BetMatchPoint (модель на коэффициентах; данные приложения из Supabase, ключ — из их config.js) ---------------
+
+BMP_APP = "https://app.betmatchpoint.com"
+BMP_MIN_P = 0.5  # без value-ставки берём исход модели, только если он вероятнее 50%
+BMP_FOOTBALL_KEYS = {"1X2:1": ("win", "home", None), "1X2:X": ("win", "draw", None), "1X2:2": ("win", "away", None),
+                     "OU_2.5:over": ("total", "over", "2.5"), "OU_2.5:under": ("total", "under", "2.5"),
+                     "OU_3.5:over": ("total", "over", "3.5"), "OU_3.5:under": ("total", "under", "3.5"),
+                     "OU_4.5:under": ("total", "under", "4.5"), "OU_1.5:over": ("total", "over", "1.5")}
+BMP_SIDE = {"h": "home", "a": "away", "d": "draw"}
+BMP_SPORT = {"hockey": "hockey", "volley": "volleyball"}
+
+
+def bmp_config(js: str) -> tuple[str, str] | None:
+    """Адрес Supabase и публичный ключ из config.js приложения (в коде ключ не хранится)."""
+    url = re.search(r"https://[a-z0-9]+\.supabase\.co", js)
+    key = re.search(r"sb_publishable_[A-Za-z0-9_-]+", js) or re.search(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", js)
+    return (url.group(), key.group()) if url and key else None
+
+
+def _bmp_pick_text(market: str, side: str, line: str | None) -> str:
+    if market == "total":
+        return f"Тотал {'больше' if side == 'over' else 'меньше'} {line}"
+    return {"home": "П1", "draw": "Ничья", "away": "П2"}[side]
+
+
+def _bmp_note(notes: list[dict[str, Any]]) -> str:
+    out = []
+    for n in notes:
+        i18n = n.get("note_i18n")
+        if isinstance(i18n, str):
+            try:
+                i18n = json.loads(i18n)
+            except ValueError:
+                i18n = {}
+        text = (i18n or {}).get("ru") or (i18n or {}).get("en") or n.get("note") or ""
+        if text:
+            out.append(clean(text))
+    return " ".join(out)
+
+
+def parse_bmp_football(matches: list[dict[str, Any]], preds: list[dict[str, Any]],
+                       notes: list[dict[str, Any]]) -> list[Tip]:
+    """Один прогноз на матч: value-ставка модели (вероятнее, чем по лучшему кэфу), иначе самый вероятный исход 1X2 (>50%)."""
+    by_match: dict[int, list[dict[str, Any]]] = {}
+    for p in preds:
+        if p.get("market_key") in BMP_FOOTBALL_KEYS and p.get("probability") is not None:
+            by_match.setdefault(p["match_id"], []).append(p)
+    tips = []
+    for m in matches:
+        if m.get("status") not in (None, "scheduled", "not_started", "NS", "upcoming"):
+            continue
+        rows = by_match.get(m["id"]) or []
+        value = [p for p in rows if p.get("is_value")]
+        main = [p for p in rows if p["market_key"].startswith("1X2:") and p["probability"] > BMP_MIN_P]
+        pick = max(value, key=lambda p: p.get("edge") or 0) if value else (max(main, key=lambda p: p["probability"]) if main else None)
+        if pick is None:
+            continue
+        market, side, line = BMP_FOOTBALL_KEYS[pick["market_key"]]
+        home, away = (m.get("home") or {}).get("name"), (m.get("away") or {}).get("name")
+        if not home or not away:
+            continue
+        kind = "value-ставка" if pick.get("is_value") else "самый вероятный исход"
+        text = (f"Модель BetMatchPoint ({kind}): вероятность {pick['probability'] * 100:.0f}%, честный кэф "
+                f"{pick.get('fair_odds') or '—'}, лучший кэф {pick.get('best_price') or '—'}.")
+        extra = _bmp_note([n for n in notes if n.get("match_id") == m["id"]])
+        tips.append(Tip(site="betmatchpoint", external_id=f"fb-{m['id']}-{pick['market_key']}", sport="football",
+                        home=home, away=away, start=_iso(m.get("kickoff")),
+                        pick_raw=_bmp_pick_text(market, side, line), odds=_num(pick.get("best_price")),
+                        author="BetMatchPoint", author_role="model", tournament=(m.get("league") or {}).get("name") or "",
+                        text=(text + (" " + extra if extra else ""))[:4000], url=BMP_APP,
+                        selection=_sel("football", market, side, Decimal(line) if line else None)))
+    return tips
+
+
+def parse_bmp_events(rows: list[dict[str, Any]], sport: str) -> list[Tip]:
+    """Хоккей, волейбол, баскетбол: value-исход победителя, иначе фаворит модели (>50%)."""
+    tips = []
+    for ev in rows:
+        if ev.get("status") not in (None, "scheduled", "not_started", "NS", "upcoming"):
+            continue
+        mk = ev.get("markets")
+        if isinstance(mk, str):
+            try:
+                mk = json.loads(mk)
+            except ValueError:
+                continue
+        if not isinstance(mk, dict):
+            continue
+        win = mk.get("win") or {}
+        val = mk.get("val") or {}
+        if val.get("k") in BMP_SIDE:
+            k, p, price, kind = val["k"], val.get("p"), val.get("price"), "value-ставка"
+        elif win:
+            k, p = max(win.items(), key=lambda x: x[1] or 0)
+            price, kind = (mk.get("best") or {}).get(k), "самый вероятный исход"
+            if (p or 0) <= BMP_MIN_P:
+                continue
+        else:
+            continue
+        side = BMP_SIDE[k]
+        if side == "draw" and sport != "hockey":
+            continue
+        start = _iso(ev.get("start_at") or ev.get("tipoff"))
+        text = f"Модель BetMatchPoint ({kind}): вероятность {float(p or 0) * 100:.0f}%, лучший кэф {price or '—'}."
+        tips.append(Tip(site="betmatchpoint", external_id=f"{sport}-{ev['id']}-{side}", sport=sport,
+                        home=ev.get("home") or "", away=ev.get("away") or "", start=start,
+                        pick_raw=_bmp_pick_text("win", side, None), odds=_num(price), author="BetMatchPoint",
+                        author_role="model", tournament=ev.get("comp_name") or (ev.get("league") or "").upper(),
+                        text=text, url=BMP_APP, selection=_sel(sport, "win", side)))
+    return tips
+
+
 class ExpertsClient:
     """Обычные запросы без cookie, пауза между запросами, лимит на цикл, стоп по сайту после отказа доступа."""
 
@@ -599,6 +711,8 @@ class ExpertsClient:
                 last = int(data["last_post_date"]) if str(data.get("last_post_date") or "").isdigit() else prognozist_last_date(chunk)
                 if data.get("hide_show_btn") or not chunk:
                     break
+        elif site == "betmatchpoint":
+            yield from self._betmatchpoint(now)
         elif site == "vprognoze":
             for page in range(1, pages + 1):
                 data = self._get("GET", "https://vprognoze.kz/engine/ajax/controller.php",
@@ -606,6 +720,41 @@ class ExpertsClient:
                                          "page": page},
                                  headers={"Referer": "https://vprognoze.kz/forecast/"}).json()
                 yield from parse_vprognoze(data, now)
+
+
+    def _betmatchpoint(self, now: datetime) -> Iterator[Tip]:
+        cfg = bmp_config(self._get("GET", f"{BMP_APP}/config.js").text)
+        if cfg is None:
+            raise ValueError("BetMatchPoint: не найден адрес или ключ в config.js")
+        base, key = cfg
+        hdr = {"apikey": key, "Authorization": f"Bearer {key}", "Origin": BMP_APP, "Referer": BMP_APP + "/",
+               "Accept-Profile": "public"}
+        frm, to = (now - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"), (now + timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        def rest(table: str, params: list[tuple[str, str]]) -> list[dict[str, Any]]:
+            data = self._get("GET", f"{base}/rest/v1/{table}", params=params, headers=hdr).json()
+            return data if isinstance(data, list) else []
+
+        matches = rest("matches", [("select", "id,kickoff,status,league:leagues(code,name),"
+                                              "home:teams!matches_home_team_id_fkey(id,name),away:teams!matches_away_team_id_fkey(id,name)"),
+                                   ("kickoff", f"gte.{frm}"), ("kickoff", f"lt.{to}"), ("order", "kickoff.asc")])
+        ids = [m["id"] for m in matches]
+        preds: list[dict[str, Any]] = []
+        notes: list[dict[str, Any]] = []
+        for i in range(0, len(ids), 60):
+            chunk = ",".join(str(x) for x in ids[i:i + 60])
+            preds += rest("v_latest_predictions", [("select", "match_id,market_key,probability,fair_odds,best_price,edge,is_value"),
+                                                   ("match_id", f"in.({chunk})"),
+                                                   ("market_key", "in.(" + ",".join(BMP_FOOTBALL_KEYS) + ")")])
+            notes += rest("team_context", [("select", "match_id,team_id,note,note_i18n"), ("match_id", f"in.({chunk})"),
+                                           ("note", "not.is.null")])
+        yield from parse_bmp_football(matches, preds, notes)
+        for code, sport in BMP_SPORT.items():
+            rows = rest("sport_events", [("select", "*"), ("sport", f"eq.{code}"), ("start_at", f"gte.{frm}"),
+                                         ("start_at", f"lt.{to}"), ("order", "start_at.asc")])
+            yield from parse_bmp_events(rows, sport)
+        yield from parse_bmp_events(rest("basket_games", [("select", "*"), ("tipoff", f"gte.{frm}"), ("tipoff", f"lt.{to}"),
+                                                          ("order", "tipoff.asc")]), "basketball")
 
 
 class ExpertsBudget(RuntimeError):

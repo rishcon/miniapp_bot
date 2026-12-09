@@ -140,7 +140,7 @@ def _source_status(db: Session, run: SyncRun) -> None:
     sites = (run.details or {}).get("sites") or {}
     ok = [k for k, v in sites.items() if "error" not in v]
     src.status = "online" if run.status == "ok" and len(ok) == len(sites) else ("degraded" if ok else "offline")
-    src.scope = f"Прогнозы экспертов и капперов: сайтов {len(ok)} из {len(sites)}; на выбор исхода не влияют"
+    src.scope = f"Прогнозы экспертов и капперов: сайтов {len(ok)} из {len(sites)}; учитываются при отборе"
     if ok:
         src.last_sync = run.finished_at
 
@@ -169,12 +169,45 @@ def link(db: Session, now: datetime | None = None) -> int:
                         break
                 if found is not None:
                     break
+            if found is None and _LATIN.search(f"{tip.home}{tip.away}"):
+                found = _latin_match(db, tip.sport, start, tip.home, tip.away)
             cache[key] = None if found is None or found[1] else found[0].id  # обратный порядок команд — не берём
         if cache[key]:
             tip.match_id = cache[key]
             done += 1
     db.commit()
     return done
+
+
+_LATIN = re.compile(r"[A-Za-z]{3}")
+
+
+def _latin_match(db: Session, sport: str | None, start: datetime, home: str, away: str) -> tuple[Match, bool] | None:
+    """Английские названия (BetMatchPoint, англоязычные каналы): сравнение с латинскими адресами команд Flashscore
+    (`teams.slug`, «manchester-united»). Время ±3 ч, обе команды, только единственный кандидат."""
+    from app.models.football import FootballMatch, Team
+    from app.services.entity_matching import names_compatible
+
+    cands = db.scalars(select(Match).where(Match.is_demo.is_(False), Match.start_time >= start - timedelta(hours=3),
+                                           Match.start_time <= start + timedelta(hours=3),
+                                           *([Match.sport == sport] if sport else []))).all()
+    found = []
+    for m in cands:
+        ext = m.id.split("-", 2)[2] if m.id.startswith("fs-") and m.id.count("-") >= 2 else None
+        fm = db.scalar(select(FootballMatch).where(FootballMatch.external_id == ext)) if ext else None
+        if fm is None:
+            continue
+        names = []
+        for tid in (fm.home_team_id, fm.away_team_id):
+            t = db.get(Team, tid) if tid else None
+            names.append([x for x in ((t.slug or "").replace("-", " ") if t else "", t.name if t else "") if x])
+        def ok(x: str, opts: list[str]) -> bool:
+            return any(names_compatible(x, o) for o in opts)
+        if ok(home, names[0]) and ok(away, names[1]):
+            found.append((m, False))
+        elif ok(home, names[1]) and ok(away, names[0]):
+            found.append((m, True))
+    return found[0] if len(found) == 1 else None
 
 
 # --- расчёт --------------------------------------------------------------------------------------------------------

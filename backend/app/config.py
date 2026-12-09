@@ -202,8 +202,8 @@ class Settings(BaseSettings):
     experts_interval_min: int = 60
     experts_request_interval_sec: float = 2.0
     experts_daily_request_limit: int = 600
-    experts_sites: str = "bookmaker-ratings,stavka,legalbet,prognozist,vprognoze"
-    experts_pages: str = "bookmaker-ratings:3,stavka:2,legalbet:2,prognozist:4,vprognoze:5"
+    experts_sites: str = "bookmaker-ratings,stavka,legalbet,prognozist,vprognoze,betmatchpoint"
+    experts_pages: str = "bookmaker-ratings:3,stavka:2,legalbet:2,prognozist:4,vprognoze:5,betmatchpoint:1"
 
     # ИИ по мнениям экспертов: извлечение ставок из субтитров и вывод по матчу — свой суточный лимит,
     # чтобы не расходовать AI_DAILY_CALL_LIMIT (описания экспрессов, проверка новостей)

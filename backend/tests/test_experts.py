@@ -243,3 +243,28 @@ def test_tip_result_double_and_btts() -> None:
     assert svc.tip_result(m, sel("btts", "yes")) == "won"
     assert svc.tip_result(m, None) == "void"
 
+
+
+def test_betmatchpoint_parsers():
+    """BetMatchPoint: value-ставка важнее фаворита; без value — фаворит только >50%; ключ берётся из config.js."""
+    from app.providers.experts import bmp_config, parse_bmp_events, parse_bmp_football
+
+    assert bmp_config('const S={url:"https://abc123.supabase.co",key:"sb_publishable_XyZ-1"}') == \
+        ("https://abc123.supabase.co", "sb_publishable_XyZ-1")
+    assert bmp_config("nothing") is None
+    matches = [{"id": 1, "kickoff": "2026-12-09T20:00:00+00:00", "status": "scheduled", "league": {"name": "Serie A"},
+                "home": {"name": "Roma"}, "away": {"name": "Sporting"}},
+               {"id": 2, "kickoff": "2026-12-09T20:00:00+00:00", "status": "scheduled", "league": {"name": "Serie A"},
+                "home": {"name": "Lazio"}, "away": {"name": "Milan"}}]
+    preds = [{"match_id": 1, "market_key": "1X2:1", "probability": 0.62, "best_price": 1.6, "is_value": False},
+             {"match_id": 1, "market_key": "OU_2.5:under", "probability": 0.48, "best_price": 2.2, "edge": 0.05, "is_value": True},
+             {"match_id": 2, "market_key": "1X2:1", "probability": 0.41, "best_price": 2.4, "is_value": False}]
+    tips = parse_bmp_football(matches, preds, [{"match_id": 1, "note": "x", "note_i18n": '{"ru": "Дибала не сыграет."}'}])
+    assert len(tips) == 1 and tips[0].selection == {"market": "total", "period": "regular_time", "side": "under", "line": "2.5"}
+    assert "Дибала" in tips[0].text and tips[0].pick_raw == "Тотал меньше 2.5"
+    ev = [{"id": 5, "start_at": "2026-12-09T17:00:00+00:00", "status": "scheduled", "home": "HIFK", "away": "Sport",
+           "comp_name": "Liiga", "markets": '{"win": {"h": 0.53, "a": 0.25, "d": 0.22}, "best": {"h": 1.81}}'},
+          {"id": 6, "start_at": "2026-12-09T17:00:00+00:00", "status": "scheduled", "home": "A", "away": "B",
+           "markets": '{"win": {"h": 0.45, "a": 0.30, "d": 0.25}, "val": {"k": "a", "p": 0.30, "price": 3.6}}'}]
+    out = parse_bmp_events(ev, "hockey")
+    assert [(t.selection["side"], t.selection["period"]) for t in out] == [("home", "regular_time"), ("away", "regular_time")]
