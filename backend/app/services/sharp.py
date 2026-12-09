@@ -117,7 +117,11 @@ def ensure(db: Session, settings: Settings, matches: list[Match], now: datetime 
     month = day.replace(day=1)
     from app.services.experts import _latin_match
 
+    recent = {(r.params or {}).get("sportKey") for r in db.scalars(select(SyncRun).where(
+        SyncRun.provider == PROVIDER, SyncRun.started_at >= now - ttl))}
     for sk, ms in sorted(by_comp.items(), key=lambda x: -len(x[1])):
+        if sk in recent:  # турнир уже запрашивали (матчи без пары у Pinnacle) — не тратим кредиты повторно
+            continue
         cost = 3
         if credits_used(db, day) + cost > settings.oddsapi_daily_credits or \
                 credits_used(db, month) + cost > settings.oddsapi_monthly_credits - settings.oddsapi_reserve:
