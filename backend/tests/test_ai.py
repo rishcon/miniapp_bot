@@ -153,9 +153,9 @@ def test_explain_ok_is_cached_and_exposed_in_api(version, auth_headers) -> None:
         assert latest_ok(db, version)["legs"][0]["matchId"] == "ai-m1"
 
     res = TestClient(app).get(f"/api/v1/expresses?date={DAY}", headers=auth_headers)
-    body = res.json()
-    assert body[0]["aiExplanation"]["summary"].startswith("Экспресс из двух")
-    assert "проверен" in body[0]["aiExplanation"]["note"]
+    mine = next(x for x in res.json() if x["id"] == "exp-ai-1")  # в тот же день могут быть экспрессы других тестов
+    assert mine["aiExplanation"]["summary"].startswith("Экспресс из двух")
+    assert "проверен" in mine["aiExplanation"]["note"]
 
 
 def test_rejected_and_refused_are_not_shown(version) -> None:
