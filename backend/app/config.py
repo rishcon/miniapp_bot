@@ -125,6 +125,15 @@ class Settings(BaseSettings):
     ai_precheck_ttl_hours: int = 6
     ai_precheck_search_context: str = "low"  # low | medium | high — объём страниц для поиска (влияет на цену)
 
+    # The Odds API: цены Pinnacle и бирж — честная вероятность (ключ в .env: The_Odds_API). Бесплатно 500 кредитов/мес.
+    the_odds_api: str = ""
+    oddsapi_enabled: bool = True
+    oddsapi_daily_credits: int = 16
+    oddsapi_monthly_credits: int = 500
+    oddsapi_reserve: int = 20
+    oddsapi_ttl_hours: int = 6
+    sharp_max_loss: float = 0.03  # исход с кэфом ниже честного (по Pinnacle) больше чем на 3% не берётся
+
     # SerpApi (Google Sports API + Google Search API). Бесплатный тариф — 250 поисков в месяц.
     serpapi_key: str = ""
     serpapi_enabled: bool = False

@@ -204,7 +204,7 @@ export function ExpressDetailPage({
         </section>
 
         {/* Почему эти события: доводы с числами по каждому событию + краткий текст ИИ по тем же фактам */}
-        {express.legs.some((l) => (l.rationale ?? []).length > 0 || l.experts || l.expertsCard?.count || express.aiExplanation) && (
+        {express.legs.some((l) => (l.rationale ?? []).length > 0 || l.experts || l.expertsCard?.count || l.sharp || express.aiExplanation) && (
           <section aria-label="Почему эти события" className="space-y-3">
             <h2 className="px-1 text-[20px] font-bold tracking-tight text-[#111111] dark:text-[#F5F5F7]">Прогноз</h2>
             {express.aiExplanation?.summary && (
@@ -213,7 +213,7 @@ export function ExpressDetailPage({
             <div className={`${CARD} ${CARD_DIVIDE}`}>
               {express.legs.map((leg) => {
                 const ai = express.aiExplanation?.legs.find((x) => x.matchId === leg.matchId);
-                if (!ai && !(leg.rationale ?? []).length && !leg.experts && !leg.expertsCard?.count) return null;
+                if (!ai && !(leg.rationale ?? []).length && !leg.experts && !leg.expertsCard?.count && !leg.sharp) return null;
                 return (
                   <div key={leg.id} className="px-4 py-3.5 space-y-2">
                     <p className="text-[16px] font-semibold text-[#111111] dark:text-[#F5F5F7]">
@@ -224,6 +224,13 @@ export function ExpressDetailPage({
                     </p>
                     {ai?.explanation && (
                       <p className="text-[16px] leading-relaxed text-[#111111] dark:text-[#F5F5F7]">{ai.explanation}</p>
+                    )}
+                    {leg.sharp && (
+                      <p className="text-[14px] text-[#3C3C43] dark:text-[#D1D1D6]">
+                        Честный кэф по {leg.sharp.book}: <span className="tabular-nums">{leg.sharp.fairOdds.toFixed(2)}</span>
+                        {' '}({leg.sharp.probabilityPct.toFixed(0)}%) · наш {leg.odds.toFixed(2)} —{' '}
+                        {leg.sharp.edgePct >= 0 ? `выгоднее на ${leg.sharp.edgePct.toFixed(1)}%` : `ниже на ${Math.abs(leg.sharp.edgePct).toFixed(1)}%`}
+                      </p>
                     )}
                     <LegExperts leg={leg} />
                     <WhyDetails points={leg.rationale} defaultOpen={!ai?.explanation} />

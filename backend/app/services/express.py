@@ -21,6 +21,7 @@ market-v1 НЕ является прогнозной моделью. Он выб
 from __future__ import annotations
 
 import itertools
+import logging
 from types import SimpleNamespace
 import math
 from dataclasses import dataclass, replace
@@ -45,6 +46,8 @@ from app.providers.api_sports_odds import PERIOD_LABELS
 from app.services import model_v1
 from app.services.pick_check import leg_precheck
 from app.services.odds import MarketView, Quote, consensus, is_preferred, latest_quotes, source_label
+
+log = logging.getLogger(__name__)
 
 METHOD = "market-v1"
 METHOD_NOTE = (
@@ -109,6 +112,8 @@ class Candidate:
     quote: Quote  # лучшая котировка исхода среди предпочтительных контор (ODDS_BOOKMAKERS)
     view: MarketView  # рыночная картина исхода
     compare: tuple[Quote, ...] = ()  # котировки того же исхода у всех предпочтительных контор, по убыванию
+    sharp: float | None = None  # честная вероятность по Pinnacle/бирже (The Odds API), если есть
+    sharp_book: str | None = None
 
     def offer(self, bookmaker: str) -> Quote | None:
         """Котировка того же исхода (рынок, период, сторона, линия) у конкретной конторы."""
@@ -120,11 +125,24 @@ class Candidate:
 
     @property
     def probability(self) -> float:
-        return self.view.median
+        return self.sharp if self.sharp is not None else self.view.median
 
     @property
     def expected_value(self) -> float:
         return float(self.odds) * self.probability
+
+
+def with_sharp(cand: Candidate, settings: Settings) -> Candidate | None:
+    """Вероятность по Pinnacle/бирже, если есть цены (точнее медианы наших контор). Кэф ниже честного больше чем
+    на sharp_max_loss — исход не берётся; без цен Pinnacle — прежнее правило (кэф не хуже рынка на 5%)."""
+    from app.services.sharp import fair_prob
+
+    q = cand.quote
+    fp = fair_prob(cand.match, q.market, q.period, q.side, q.line) if getattr(cand.match, "payload", None) else None
+    if fp is not None:
+        cand = replace(cand, sharp=fp[0], sharp_book=fp[1])
+        return cand if float(cand.odds) * cand.sharp >= 1 - getattr(settings, "sharp_max_loss", 0.03) else None
+    return cand if cand.expected_value >= 0.95 else None
 
 
 def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Candidate | None:
@@ -148,8 +166,8 @@ def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Can
         if view is None or view.bookmakers < settings.min_bookmakers_for(getattr(match, "sport", None),
                                                                             getattr(match, "competition_id", None)):
             continue
-        cand = Candidate(match, q, view, tuple(qs))
-        if cand.expected_value < 0.95:  # даже лучший коэффициент заметно хуже рынка
+        cand = with_sharp(Candidate(match, q, view, tuple(qs)), settings)
+        if cand is None:  # коэффициент заметно хуже честной цены (Pinnacle) или рынка
             continue
         if best is None or (cand.probability, cand.expected_value) > (best.probability, best.expected_value):
             best = cand
@@ -183,8 +201,7 @@ def candidate_for(match: Match, quotes: list[Quote], settings: Settings, sel: di
         if view is None or view.bookmakers < settings.min_bookmakers_for(getattr(match, "sport", None),
                                                                             getattr(match, "competition_id", None)):
             return None
-        cand = Candidate(match, q, view, tuple(qs))
-        return cand if cand.expected_value >= 0.95 else None
+        return with_sharp(Candidate(match, q, view, tuple(qs)), settings)
     return None
 
 
@@ -410,10 +427,13 @@ def leg_payload(c: Candidate, competition: Competition, status: str, is_changed:
         },
         "market": {
             "bookmakers": c.view.bookmakers,
-            "probabilityPct": round(c.probability * 100, 1),
+            "probabilityPct": round(c.view.median * 100, 1),
             "minPct": round(min(c.view.probs) * 100, 1),
             "maxPct": round(max(c.view.probs) * 100, 1),
         },
+        **({"sharp": {"book": c.sharp_book, "probabilityPct": round(c.sharp * 100, 1),
+                      "fairOdds": round(1 / c.sharp, 2), "edgePct": round((float(c.odds) * c.sharp - 1) * 100, 1)}}
+           if c.sharp else {}),
     }
 
 
@@ -697,7 +717,16 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         m for m in db.scalars(select(Match).where(Match.date == local_date, Match.is_demo.is_(False), Match.status == "upcoming"))
         if _utc(m.start_time) >= earliest and m.id not in used
     ]
+    from app.services import sharp
+
     quotes = {m.id: latest_quotes(db, m.id) for m in matches}
+    try:  # цены Pinnacle/бирж для турниров, где есть кэфы наших контор (в пределах лимита кредитов)
+        sharp_info = sharp.ensure(db, settings, [m for m in matches if quotes[m.id]], now)
+    except Exception as exc:  # noqa: BLE001 — без цен Pinnacle сборка идёт как раньше
+        log.warning("Pinnacle (The Odds API): %s", exc)
+        sharp_info = {"error": str(exc)[:200]}
+    if stats is not None:
+        stats["sharp"] = sharp_info
     candidates = [c for m in matches if (c := best_candidate(m, quotes[m.id], settings))]
     if _use_experts(settings):
         candidates += expert_candidates(db, matches, quotes, settings, {ckey(c) for c in candidates})

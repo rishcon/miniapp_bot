@@ -27,6 +27,7 @@ os.environ.update(
         "OPENROUTER_API_KEY": "",
         "AI_PROVIDER": "openai",
         "SERPAPI_KEY": "",
+        "THE_ODDS_API": "",
         "TENNIS_API_KEY": "",
         "API_SPORTS_KEY": "",
         "MEDIA_DIR": (_TMP / "media").as_posix(),

@@ -138,6 +138,13 @@ def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, 
         points.append(_point(
             f"Букмекеры оценивают этот исход примерно в {m['probabilityPct']}% (коэффициенты: {odds}) — это самый "
             f"вероятный по рынку исход матча среди допустимых по правилам.", FOR, "market"))
+    sh = leg.get("sharp") or {}
+    if sh.get("fairOdds"):
+        edge = sh["edgePct"]
+        verdict = f"наш кэф выгоднее честного на {edge:.1f}%" if edge >= 0 else f"наш кэф ниже честного на {abs(edge):.1f}%"
+        points.append(_point(
+            f"Честная цена по {sh['book']}: вероятность около {sh['probabilityPct']:.0f}%, честный кэф {sh['fairOdds']:.2f} — "
+            f"{verdict}.", FOR if edge >= 0 else NEUTRAL, "sharp"))
 
     recent = {"home": card.get("recentA") or [], "away": card.get("recentB") or []}
 
