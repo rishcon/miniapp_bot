@@ -39,7 +39,8 @@ MAX_PER_DAY = 5
 MIN_LEAD = timedelta(minutes=15)
 RISK = {"safe": (1.25, 1.70), "balance": (1.40, 2.10), "bold": (1.80, 2.60)}
 RISK_LABEL = {"safe": "надёжнее", "balance": "баланс", "bold": "выше кэф"}
-MARKETS = ("win", "total", "handicap")
+MARKETS = ("win", "total", "handicap", "individual_total", "btts")
+DEFAULT_MARKETS = ("win", "total", "handicap")
 POOL = 14
 
 
@@ -53,7 +54,7 @@ class CustomParams:
     sports: list[str]
     legs: int = 3
     min_total: float = 3.0
-    markets: tuple[str, ...] = MARKETS
+    markets: tuple[str, ...] = DEFAULT_MARKETS
     risk: str = "balance"
     exclude: tuple[str, ...] = ()
 

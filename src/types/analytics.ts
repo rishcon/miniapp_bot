@@ -50,7 +50,8 @@ export type PredictionOutcomeType =
   | 'win'
   | 'handicap'
   | 'total'
-  | 'individual_total';
+  | 'individual_total'
+  | 'btts';
 
 export type HistoryStatus =
   | 'pending'
@@ -586,7 +587,7 @@ export interface AiExplanation {
 
 /** Параметры «Собрать свой экспресс». */
 export type CustomRisk = 'safe' | 'balance' | 'bold';
-export type CustomMarket = 'win' | 'total' | 'handicap';
+export type CustomMarket = 'win' | 'total' | 'handicap' | 'individual_total' | 'btts';
 export interface CustomExpressParams {
   date: string;
   sports: SportId[];

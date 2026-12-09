@@ -382,7 +382,7 @@ _INF = float("inf")
 
 def outcome_set(sel: dict[str, Any] | None) -> tuple[str, float, float] | None:
     """При каком исходе ставка проходит: (вид, lo, hi) — целое x (разница «хозяева − гости» или сумма) с lo < x < hi.
-    Индивидуальные тоталы и «обе забьют» — None (не сравниваются)."""
+    Индивидуальный тотал — голы своей команды (вид it_home / it_away), «обе забьют» — 1 (да) или 0 (нет)."""
     if not sel:
         return None
     market, side = sel.get("market"), sel.get("side")
@@ -395,6 +395,11 @@ def outcome_set(sel: dict[str, Any] | None) -> tuple[str, float, float] | None:
         return ("margin", -line, _INF) if side == "home" else (("margin", -_INF, line) if side == "away" else None)
     if market == "total" and line is not None:
         return ("total", line, _INF) if side == "over" else (("total", -_INF, line) if side == "under" else None)
+    if market == "individual_total" and line is not None and side and "_" in side:
+        team, dirn = side.split("_", 1)
+        return (f"it_{team}", line, _INF) if dirn == "over" else (f"it_{team}", -_INF, line)
+    if market == "btts":
+        return {"yes": ("btts", 0.5, _INF), "no": ("btts", -_INF, 0.5)}.get(side)
     return None
 
 

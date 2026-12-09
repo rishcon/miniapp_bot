@@ -41,8 +41,15 @@ _REGULAR = {
     16: ("handicap", "regular_time", _HCP),
     18: ("total", "regular_time", _TOTAL),
 }
+# Футбол (проверено 09.12.2026 живым матчем): 19/20 — тотал хозяина/гостя (specifiers total=), 29 — обе забьют.
+_FOOTBALL = {
+    **_REGULAR,
+    19: ("individual_total", "regular_time", {12: "home_over", 13: "home_under"}),
+    20: ("individual_total", "regular_time", {12: "away_over", 13: "away_under"}),
+    29: ("btts", "regular_time", {74: "yes", 76: "no"}),
+}
 MARKETS: dict[str, dict[int, tuple[str, str, dict[int, str]]]] = {
-    "football": _REGULAR,
+    "football": _FOOTBALL,
     "hockey": _REGULAR,
     "basketball": {
         1: ("win", "regular_time", _WIN3),
@@ -56,7 +63,8 @@ MARKETS: dict[str, dict[int, tuple[str, str, dict[int, str]]]] = {
         238: ("total", "match_points", _TOTAL),
     },
 }
-SWAP = {"home": "away", "away": "home"}
+SWAP = {"home": "away", "away": "home", "home_over": "away_over", "home_under": "away_under",
+        "away_over": "home_over", "away_under": "home_under"}
 
 
 class WinlineBlocked(RuntimeError):
@@ -167,19 +175,19 @@ def parse_event(ev: dict[str, Any], sport: str, swapped: bool = False) -> list[N
             continue
         market, period, sides = d
         spec = _specifiers(m.get("specifiers"))
-        if market != "win" and set(spec) - {"total", "hcp"}:
+        if market not in ("win", "btts") and set(spec) - {"total", "hcp"}:
             continue  # тотал/фора отдельной четверти, партии и т. п.
         for o in m.get("outcomes") or []:
             side = sides.get(o.get("id"))
             if side is None or o.get("active") is False or o.get("state", 1) != 1:
                 continue
             line: Decimal | None = None
-            if market == "total":
+            if market in ("total", "individual_total"):
                 line = _dec(spec.get("total"))
             elif market == "handicap":
                 hcp = _dec(spec.get("hcp"))
                 line = None if hcp is None else (hcp if side == "home" else -hcp + 0)
-            if market != "win" and line is None:
+            if market not in ("win", "btts") and line is None:
                 continue
             if market == "handicap" and period == "match_points" and abs(line) <= VOLLEYBALL_SET_LINE_MAX:
                 continue

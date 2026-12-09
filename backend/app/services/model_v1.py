@@ -90,6 +90,13 @@ class Prediction:
                     return sum(g[i][j] for i in range(n) for j in range(n) if i + ln > j)
                 if side == "away":
                     return sum(g[i][j] for i in range(n) for j in range(n) if j + ln > i)
+            if market == "btts":
+                both = sum(g[i][j] for i in range(1, n) for j in range(1, n))
+                return both if side == "yes" else (1 - both if side == "no" else None)
+            if market == "individual_total" and ln is not None and "_" in side:
+                team, dirn = side.split("_", 1)
+                over = sum(g[i][j] for i in range(n) for j in range(n) if (i if team == "home" else j) > ln)
+                return over if dirn == "over" else (1 - over if dirn == "under" else None)
             return None
         if self.kind == "gauss":
             m, t = self.params["margin"], self.params["total"]

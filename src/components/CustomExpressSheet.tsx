@@ -14,6 +14,8 @@ const MARKETS: ReadonlyArray<{ id: CustomMarket; label: string }> = [
   { id: 'win', label: 'Победа' },
   { id: 'total', label: 'Тотал' },
   { id: 'handicap', label: 'Фора' },
+  { id: 'individual_total', label: 'Инд. тотал' },
+  { id: 'btts', label: 'Обе забьют' },
 ];
 const TOTALS = [
   { id: '2', label: '2.0' },

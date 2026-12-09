@@ -245,10 +245,11 @@ def is_fresh(fetched_at: datetime | None, now: datetime, max_age: timedelta) -> 
 
 # --- таблица текущих коэффициентов (вкладка «Коэффициенты») -----------------------------------
 
-MARKET_TITLES = {"win": "Исход", "total": "Тотал", "handicap": "Фора", "individual_total": "Индивидуальный тотал"}
+MARKET_TITLES = {"win": "Исход", "total": "Тотал", "handicap": "Фора", "individual_total": "Индивидуальный тотал",
+                 "btts": "Обе забьют"}
 PERIOD_ORDER = ["regular_time", "match", "match_games", "match_points", "match_sets", "first_half", "second_half",
                 "first_period", "first_quarter"]
-MARKET_ORDER = ["win", "handicap", "total", "individual_total"]
+MARKET_ORDER = ["win", "handicap", "total", "individual_total", "btts"]
 
 
 def _row_label(market: str, side: str, line: Decimal | None, home: str, away: str) -> str:
@@ -262,6 +263,11 @@ def _row_label(market: str, side: str, line: Decimal | None, home: str, away: st
         return f"{'Больше' if side == 'over' else 'Меньше'} {fmt(line)}"
     if market == "handicap" and line is not None:
         return f"{home if side == 'home' else away} ({fmt(line, signed=True)})"
+    if market == "btts":
+        return {"yes": "Да", "no": "Нет"}.get(side, side)
+    if market == "individual_total" and line is not None and "_" in side:
+        team, dirn = side.split("_", 1)
+        return f"{home if team == 'home' else away}: {'больше' if dirn == 'over' else 'меньше'} {fmt(line)}"
     return f"{side} {fmt(line) if line is not None else ''}".strip()
 
 
@@ -286,7 +292,8 @@ def odds_table(db: Session, match: Match) -> dict[str, Any]:
                                     "selectable": False})
         row["quotes"][q.bookmaker] = float(q.value)
         row["selectable"] = row["selectable"] or q.selectable
-    side_order = {"home": 0, "draw": 1, "away": 2, "over": 0, "under": 1}
+    side_order = {"home": 0, "draw": 1, "away": 2, "over": 0, "under": 1, "yes": 0, "no": 1,
+                  "home_over": 0, "home_under": 1, "away_over": 2, "away_under": 3}
     markets = []
     for (market, period), rows in groups.items():
         items = sorted(rows.values(), key=lambda r: ((r["line"] if r["line"] is not None else 0)

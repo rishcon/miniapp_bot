@@ -211,7 +211,7 @@ class OddsSnapshot(Base):
     match_id: Mapped[str] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"), index=True)
     provider: Mapped[str] = mapped_column(String(40))
     bookmaker: Mapped[str] = mapped_column(String(60))
-    market: Mapped[str] = mapped_column(String(30))  # win | handicap | total | individual_total
+    market: Mapped[str] = mapped_column(String(30))  # win | handicap | total | individual_total | btts
     period: Mapped[str] = mapped_column(String(30))  # match | regular_time | ...
     side: Mapped[str] = mapped_column(String(20))  # home | draw | away | over | under | home_over ...
     line: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))  # линия форы/тотала; нет у исхода

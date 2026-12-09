@@ -72,6 +72,7 @@ export const OUTCOME_TYPE_LABELS: Record<PredictionOutcomeType, string> = {
   handicap: 'Фора',
   total: 'Тотал',
   individual_total: 'Индивидуальный тотал',
+  btts: 'Обе забьют',
 };
 
 export const HISTORY_STATUS_LABELS: Record<HistoryStatus, string> = {

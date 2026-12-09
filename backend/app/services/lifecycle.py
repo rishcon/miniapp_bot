@@ -516,6 +516,8 @@ def settle_selection(market: str, side: str, line: Decimal | None, home: int, aw
         if side == "away":
             return "won" if diff < 0 else "lost"
         return "won" if diff == 0 else "lost"
+    if market == "btts":
+        return "won" if (home > 0 and away > 0) == (side == "yes") else "lost"
     assert line is not None
     if market == "total":
         return cmp(Decimal(home + away) - line) if side == "over" else cmp(line - Decimal(home + away))

@@ -57,8 +57,14 @@ function mainLine(market: OddsTableMarket, bookmakers: string[]): number | null 
   return best?.line ?? null;
 }
 
-const KIND_ORDER = ['win', 'total', 'handicap'] as const;
-const KIND_TITLE: Record<string, string> = { win: 'Исход', total: 'Тотал', handicap: 'Фора' };
+const KIND_ORDER = ['win', 'total', 'handicap', 'individual_total', 'btts'] as const;
+const KIND_TITLE: Record<string, string> = {
+  win: 'Исход',
+  total: 'Тотал',
+  handicap: 'Фора',
+  individual_total: 'Индивидуальный тотал',
+  btts: 'Обе забьют',
+};
 /** У баскетбола, волейбола и тенниса основной рынок — «матч» (с овертаймом / по очкам / по геймам). */
 const MATCH_FIRST = new Set(['basketball', 'volleyball', 'tennis']);
 
@@ -75,7 +81,14 @@ function mainSections(table: OddsTableData, sport: string): Array<{ title: strin
     const market =
       candidates.find((m) => (MATCH_FIRST.has(sport) ? m.period !== 'regular_time' : m.period === 'regular_time')) ?? candidates[0];
     let rows = market.rows;
-    if (kind !== 'win') {
+    if (kind === 'individual_total') {
+      // основная линия — отдельно для каждой команды
+      rows = (['home_', 'away_'] as const).flatMap((team) => {
+        const part = { ...market, rows: market.rows.filter((r) => r.side.startsWith(team)) };
+        const main = mainLine(part, table.bookmakers);
+        return main === null ? [] : part.rows.filter((r) => r.line === main);
+      });
+    } else if (kind !== 'win' && kind !== 'btts') {
       const main = mainLine(market, table.bookmakers);
       if (main === null) continue;
       rows = market.rows.filter((r) => lineKey(market, r) === main);

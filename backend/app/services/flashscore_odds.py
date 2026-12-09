@@ -29,12 +29,13 @@ from app.providers.api_sports_odds import NormalizedOdd
 PROVIDER = "flashscore"
 SOURCE_LABEL = "Flashscore"
 
-MARKETS = {"HOME_DRAW_AWAY": ("win", "1x2"), "ASIAN_HANDICAP": ("handicap", "ah"), "OVER_UNDER": ("total", "ou")}
+MARKETS = {"HOME_DRAW_AWAY": ("win", "1x2"), "ASIAN_HANDICAP": ("handicap", "ah"), "OVER_UNDER": ("total", "ou"),
+           "BOTH_TEAMS_TO_SCORE": ("btts", "btts")}
 # FULL_TIME — основное время: в футболе 90 минут, в хоккее 60 минут без овертайма и буллитов
 # (проверено 01.12.2026 на матчах с овертаймом: ничья 1X2 выиграла, «чёт/нечет» — по основному времени).
 SCOPES = {"FULL_TIME": ("regular_time", "ft"), "FIRST_HALF": ("first_half", "1h"), "SECOND_HALF": ("second_half", "2h"),
           "FIRST_PERIOD": ("first_period", "1p")}
-SIDES = {"win": {"home", "draw", "away"}, "handicap": {"home", "away"}, "total": {"over", "under"}}
+SIDES = {"win": {"home", "draw", "away"}, "handicap": {"home", "away"}, "total": {"over", "under"}, "btts": {"yes", "no"}}
 SELECTABLE_SCOPES = {"ft", "ot", "pt"}  # ot — баскетбол «матч с овертаймом», pt — волейбол «по очкам»
 # Теннис (HAR 01.12.2026, сверено с итогом матча): HOME_AWAY — победитель матча, OVER_UNDER — тотал геймов,
 # ASIAN_HANDICAP — фора по геймам (линия с позиции участника); рынки только FULL_TIME.
@@ -92,6 +93,8 @@ def _market_period(market: str, scope: str, sport: str, line: Any = None) -> tup
         m = TENNIS_MARKETS.get(market)
         return (m[0], m[2], f"fs:{m[1]}:ft") if m and scope == "FULL_TIME" else None
     m, s = MARKETS.get(market), SCOPES.get(scope)
+    if m and m[0] == "btts" and sport != "football":
+        return None  # «обе забьют» — только футбол (у хоккея не сверено)
     return (m[0], s[0], f"fs:{m[1]}:{s[1]}") if m and s else None
 
 
@@ -144,7 +147,7 @@ def normalize_row(r: OddsOpenLatest, sport: str = "football", swapped: bool = Fa
     if side not in SIDES[market]:
         return None
     line = _dec(r.line)
-    if market == "win":
+    if market in ("win", "btts"):
         line = None
     elif line is None:
         return None

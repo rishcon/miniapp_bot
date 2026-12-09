@@ -35,8 +35,16 @@ _REGULAR = {
     1003: ("total", "regular_time", {1006: "under", 1007: "over"}),
     1004: ("handicap", "regular_time", {1008: "home", 1009: "away"}),
 }
+# Футбол, основное время (проверено 09.12.2026 живым матчем): 1038/1039 — индивидуальный тотал хозяина/гостя
+# («1» — хозяин из homeCompetitorIds, как в П1), 1070 — обе забьют.
+_FOOTBALL = {
+    **_REGULAR,
+    1038: ("individual_total", "regular_time", {1101: "home_under", 1102: "home_over"}),
+    1039: ("individual_total", "regular_time", {1103: "away_under", 1104: "away_over"}),
+    1070: ("btts", "regular_time", {1175: "yes", 1176: "no"}),
+}
 MARKETS: dict[str, dict[int, tuple[str, str, dict[int, str]]]] = {
-    "football": _REGULAR,
+    "football": _FOOTBALL,
     "hockey": _REGULAR,
     "basketball": {
         1000: ("win", "regular_time", {1000: "home", 1001: "draw", 1002: "away"}),
@@ -50,7 +58,8 @@ MARKETS: dict[str, dict[int, tuple[str, str, dict[int, str]]]] = {
         1004: ("handicap", "match_points", {1008: "home", 1009: "away"}),
     },
 }
-SWAP = {"home": "away", "away": "home"}
+SWAP = {"home": "away", "away": "home", "home_over": "away_over", "home_under": "away_under",
+        "away_over": "home_over", "away_under": "home_under"}
 
 
 class OlimpbetBlocked(RuntimeError):
@@ -149,7 +158,7 @@ def parse_event(ev: dict[str, Any], sport: str, swapped: bool = False) -> list[N
                 continue
             params = p.get("parameters") or []
             line = _dec(params[0].get("value")) if params else None
-            if market == "win":
+            if market in ("win", "btts"):
                 line = None
             elif line is None:
                 continue

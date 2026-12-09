@@ -54,7 +54,7 @@ METHOD_NOTE = (
     "Отбор market-v1: исходы, которые букмекеры в совокупности считают наиболее вероятными, "
     "в рамках правил заказчика. Это не прогнозная модель; эффективность не проверена."
 )
-OUTCOME_TYPE = {"win": "win", "handicap": "handicap", "total": "total", "individual_total": "individual_total"}
+OUTCOME_TYPE = {"win": "win", "handicap": "handicap", "total": "total", "individual_total": "individual_total", "btts": "btts"}
 
 
 def _iso(dt: datetime) -> str:
@@ -85,6 +85,8 @@ def outcome_text(market: str, period: str, side: str, line: Decimal | None, home
     if market == "total":
         direction = "больше" if side == "over" else "меньше"
         return f"Тотал {direction} ({_fmt_line(line)}{unit})"
+    if market == "btts":
+        return "Обе забьют — да" if side == "yes" else "Обе забьют — нет"
     team_key, direction = side.split("_")
     team = home if team_key == "home" else away
     return f"Индивидуальный тотал {team} {'больше' if direction == 'over' else 'меньше'} ({_fmt_line(line)}{unit})"
@@ -164,7 +166,7 @@ def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Can
             continue
         view = views.get(key)
         if view is None or view.bookmakers < settings.min_bookmakers_for(getattr(match, "sport", None),
-                                                                            getattr(match, "competition_id", None)):
+                                                                            getattr(match, "competition_id", None), q.market):
             continue
         cand = with_sharp(Candidate(match, q, view, tuple(qs)), settings)
         if cand is None:  # коэффициент заметно хуже честной цены (Pinnacle) или рынка
@@ -199,7 +201,7 @@ def candidate_for(match: Match, quotes: list[Quote], settings: Settings, sel: di
         q = fitting[0]
         view = views.get((q.market, q.period, q.side, q.line))
         if view is None or view.bookmakers < settings.min_bookmakers_for(getattr(match, "sport", None),
-                                                                            getattr(match, "competition_id", None)):
+                                                                            getattr(match, "competition_id", None), q.market):
             return None
         return with_sharp(Candidate(match, q, view, tuple(qs)), settings)
     return None
