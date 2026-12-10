@@ -196,7 +196,7 @@ def test_precheck_veto_removes_match_even_when_bookmaker_differs(monkeypatch) ->
     monkeypatch.setattr(pick_check, "check_candidate", lambda db, s, m, q, label, **kw: SimpleNamespace(
         verdict="veto" if m.id == "m1" else "keep", input_tokens=0, reasons=["травма"]))
     monkeypatch.setattr(pick_check, "leg_precheck", lambda row: {"verdict": row.verdict})
-    checks, rejected = express.precheck_candidates(None, cfg(ai_precheck_enabled=True), pool, 1, T)  # type: ignore[arg-type]
+    checks, rejected = express.precheck_candidates(None, cfg(ai_precheck_enabled=True, ai_precheck_veto=True), pool, 1, T)  # type: ignore[arg-type]
     assert [r["matchId"] for r in rejected] == ["m1"] and "m1" not in {c.match.id for c in pool}
 
 

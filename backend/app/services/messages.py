@@ -63,6 +63,19 @@ def leg_block(n: int, leg: dict[str, Any], tz: str, old_odds: Any = None) -> lis
     return [head, e(meta), bet_line(leg, old_odds)]
 
 
+def warning_lines(leg: dict[str, Any]) -> list[str]:
+    """Серьёзные новости против ставки, найденные ИИ (событие не снимается — решает человек)."""
+    pc = leg.get("precheck") or {}
+    if pc.get("verdict") != "veto":
+        return []
+    from app.services.lifecycle import AGAINST_BET, news_lines
+
+    news = [x for x in news_lines(pc.get("findings") or [], set(),
+                                  {"home": leg.get("participantA") or "", "away": leg.get("participantB") or ""})
+            if x.startswith(AGAINST_BET)]
+    return ["❗ <b>ИИ нашёл серьёзные новости против этой ставки</b> — решите, ставить ли её."] + [e(x) for x in news]
+
+
 def total_line(payload: dict[str, Any], old_total: Any = None) -> str:
     now = odds(payload.get("totalOdds"))
     shown = f"{odds(old_total)} → {now}" if old_total is not None and odds(old_total) != now else now
@@ -76,7 +89,7 @@ def built(report: Any, payload: dict[str, Any], tz: str, recheck_at: str | None)
         else f"🆕 <b>{e(report.title)}</b> на {day(report.date)}"
     lines = [head, total_line(payload), ""]
     for n, leg in enumerate(payload.get("legs") or [], start=1):
-        lines += leg_block(n, leg, tz) + [""]
+        lines += leg_block(n, leg, tz) + warning_lines(leg) + [""]
     if recheck_at:
         lines.append(f"Проверка всех событий перед матчами — в {hm(recheck_at, tz)}.")
     lines.append(REFRESH_TIP)

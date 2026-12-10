@@ -669,7 +669,8 @@ def _line(value: Any) -> str | None:
 def precheck_candidates(db: Session, settings: Settings, candidates: list[Candidate], slots: int, now: datetime,
                         client: Any = None, smap: dict[tuple, dict[str, Any]] | None = None, fresh: bool = False
                         ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Проверяет события лучших комбинаций; снятое событие удаляется из пула, комбинации пересобираются.
+    """Проверяет события лучших комбинаций. При AI_PRECHECK_VETO снятое событие удаляется из пула, комбинации
+    пересобираются; без него (по умолчанию) серьёзные доводы «против» — только предупреждение в событии.
     Список candidates изменяется на месте. Возвращает (проверки по matchId, снятые события)."""
     from app.services.pick_check import check_candidate, leg_precheck
 
@@ -692,7 +693,7 @@ def precheck_candidates(db: Session, settings: Settings, candidates: list[Candid
             if row.input_tokens:
                 ai_left -= 1
             checks[ckey(c)] = row
-            if row.verdict == "veto":
+            if row.verdict == "veto" and getattr(settings, "ai_precheck_veto", False):
                 # из пула убирается матч (у события в комбинации — котировка выбранной конторы)
                 candidates[:] = [x for x in candidates if x.match.id != c.match.id]
                 rejected.append({"matchId": c.match.id, "participantA": p["participantA"], "participantB": p["participantB"],
@@ -714,8 +715,10 @@ def experts_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], no
 
 def precheck_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
     ai = sum(1 for leg in legs if (leg.get("precheck") or {}).get("aiUsed"))
+    warned = sum(1 for leg in legs if (leg.get("precheck") or {}).get("verdict") == "veto")
     note = (f"Проверено событий: {len(legs) + len(rejected)}, снято: {len(rejected)}. "
-            f"ИИ искал сведения в интернете для {ai + sum(1 for r in rejected if r['precheck']['aiUsed'])} из них; "
+            + (f"Серьёзные доводы против (событие оставлено, только предупреждение): {warned}. " if warned else "")
+            + f"ИИ искал сведения в интернете для {ai + sum(1 for r in rejected if r['precheck']['aiUsed'])} из них; "
             "факты принимаются только со ссылкой на открытую страницу.")
     return {"id": "st-precheck", "title": "Проверка новостей, составов, отдыха и погоды", "completedAt": _iso(now),
             "status": "completed", "note": note}

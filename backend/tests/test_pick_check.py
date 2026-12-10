@@ -82,6 +82,15 @@ class FakeOpenAI:
 
 
 def test_build_replaces_vetoed_leg_and_caches_checks() -> None:
+    _build_with_bad_news(veto=True)
+
+
+def test_build_warns_only_by_default() -> None:
+    """С 10.12.2026 серьёзные доводы ИИ «против» не снимают событие — оно остаётся с предупреждением."""
+    _build_with_bad_news(veto=False)
+
+
+def _build_with_bad_news(veto: bool) -> None:
     now = KICK - timedelta(hours=10)
     day = game_day_iso(KICK)
     with SessionLocal() as db:
@@ -92,7 +101,7 @@ def test_build_replaces_vetoed_leg_and_caches_checks() -> None:
         db.query(Match).filter(Match.date == day, Match.is_demo.is_(False)).update({"date": "1999-01-01"})
         fms = []
         for i in range(4):
-            fm = make_match(db, f"PCK{i}", KICK + timedelta(minutes=15 * i))
+            fm = make_match(db, f"PCK{'V' if veto else 'W'}{i}", KICK + timedelta(minutes=15 * i))
             db.get(Match, fm.match_id).date = day
             add_quotes(db, fm, now, MARKET)
             mirror_to_snapshots(db, fm)
@@ -100,11 +109,21 @@ def test_build_replaces_vetoed_leg_and_caches_checks() -> None:
         db.commit()
         bad = db.get(Match, fms[0].match_id).payload["participantA"]
         fake = FakeOpenAI(bad)
-        s = settings(express_max_per_day=1, openai_api_key="test")
+        s = settings(express_max_per_day=1, openai_api_key="test", ai_precheck_veto=veto)
         reports = build_expresses(db, s, day, now, client=fake)
         assert len(reports) == 1
         payload = reports[0].versions[-1].payload
         legs = {leg["matchId"] for leg in payload["legs"]}
+        if not veto:
+            from app.services.messages import built
+
+            assert fms[0].match_id in legs and payload.get("rejectedCandidates", []) == []
+            warned = next(leg for leg in payload["legs"] if leg["matchId"] == fms[0].match_id)
+            assert warned["precheck"]["verdict"] == "veto"
+            assert "только предупреждение" in payload["verificationStages"][1]["note"]
+            assert "серьёзные новости против" in built(reports[0], payload, "Asia/Almaty", None)
+            db.rollback()
+            return
         assert fms[0].match_id not in legs  # снятое событие заменено
         assert [r["matchId"] for r in payload["rejectedCandidates"]] == [fms[0].match_id]
         assert all(leg["precheck"]["verdict"] == "keep" and leg["precheck"]["aiUsed"] for leg in payload["legs"])
