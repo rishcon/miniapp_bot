@@ -104,6 +104,25 @@ def _in_range(q: Quote, settings: Settings) -> bool:
     return settings.express_leg_min_odds <= float(q.value) <= settings.express_leg_max_odds
 
 
+def weak_segment(sport: str | None, q: Quote) -> bool:
+    """Исходы, которые на истории 1xBet (01.08.2025–09.12.2026, ~283 тыс. исходов) проходят устойчиво хуже
+    оценки рынка на обеих половинах периода: «обе забьют — нет» (−3.6 п. п.), баскетбол — тотал меньше (−2.1),
+    волейбол — тотал больше и фора с минусом (по очкам)."""
+    if q.market == "btts":
+        return q.side == "no"
+    if sport == "basketball" and q.market == "total":
+        return q.side == "under"
+    if sport == "volleyball" and q.market == "total":
+        return q.side == "over"
+    if sport == "volleyball" and q.market == "handicap":
+        return q.line is not None and q.line < 0
+    return False
+
+
+def _skip_weak(match: Match, q: Quote, settings: Settings) -> bool:
+    return bool(getattr(settings, "express_skip_weak_segments", False)) and weak_segment(getattr(match, "sport", None), q)
+
+
 def _half_line(line: Decimal | None) -> bool:
     return line is None or (abs(line) % 1) == Decimal("0.5")
 
@@ -162,7 +181,7 @@ def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Can
         if not fitting:
             continue
         q = fitting[0]
-        if not _half_line(q.line) or q.side == "draw":
+        if not _half_line(q.line) or q.side == "draw" or _skip_weak(match, q, settings):
             continue
         view = views.get(key)
         if view is None or view.bookmakers < settings.min_bookmakers_for(getattr(match, "sport", None),
@@ -196,7 +215,7 @@ def candidate_for(match: Match, quotes: list[Quote], settings: Settings, sel: di
             continue
         qs = [x for x in qs if (x.market, x.period, x.side, x.line) == (qs[0].market, qs[0].period, qs[0].side, qs[0].line)]
         fitting = [x for x in qs if _in_range(x, settings)]
-        if not fitting or not _half_line(fitting[0].line) or fitting[0].side == "draw":
+        if not fitting or not _half_line(fitting[0].line) or fitting[0].side == "draw" or _skip_weak(match, fitting[0], settings):
             return None
         q = fitting[0]
         view = views.get((q.market, q.period, q.side, q.line))
@@ -307,12 +326,19 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
     конторы, у которой общий кэф комбинации наибольший."""
     # пул шире «самых вероятных»: у них кэфы ~1.40–1.60, и пара из них не набирает общий кэф (08.12: 12 → 0 экспрессов)
     pool = sorted(candidates, key=lambda c: (c.probability, c.expected_value), reverse=True)[:top_k]
-    # при сборке — общий кэф с запасом (к матчу кэфы обычно проседают); проверка и пересчёт — по основному минимуму
+    # при сборке — общий кэф с запасом (к матчу кэфы обычно проседают); проверка и пересчёт — по основному минимуму.
+    # Нет комбинации от основного порога — запасной (с 10.12.2026: 3.00, затем 2.50).
     build_min = max(settings.express_min_total_odds, getattr(settings, "express_build_min_total_odds", 0.0))
+    fallback = float(getattr(settings, "express_fallback_min_total_odds", 0.0) or 0.0)
     sizes = sorted({n for n in getattr(settings, "express_leg_counts", (2, 3)) if n >= 2}) or [2]
-    if build_min != settings.express_min_total_odds:
-        settings = (settings.model_copy(update={"express_min_total_odds": build_min}) if hasattr(settings, "model_copy")
-                    else SimpleNamespace(**{**vars(settings), "express_min_total_odds": build_min}))
+
+    def at(minimum: float) -> Settings:
+        if minimum == settings.express_min_total_odds:
+            return settings
+        return (settings.model_copy(update={"express_min_total_odds": minimum}) if hasattr(settings, "model_copy")
+                else SimpleNamespace(**{**vars(settings), "express_min_total_odds": minimum}))
+
+    levels = [at(build_min)] + ([at(fallback)] if 0 < fallback < build_min else [])
     # с учётом экспертов: сначала пары, где больше событий поддерживают эксперты, затем — по вероятности рынка
     support = {ckey(c): 1 if (smap or {}).get(ckey(c), {}).get("stance") == "for" else 0 for c in candidates}
     # исходы с поддержкой экспертов — в пуле всегда (их кэфы ~1.8–2.1, по вероятности они в конце списка)
@@ -322,24 +348,34 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
     for _ in range(settings.express_max_per_day):
         best: tuple[tuple, list[Candidate]] | None = None
         available = [c for c in pool if c.match.id not in used]
-        for size in sizes:
-            for combo in itertools.combinations(available, size):
-                if len({c.match.id for c in combo}) < size:  # два исхода одного матча — нельзя
-                    continue
-                book = best_book(combo_book_totals(list(combo), settings, now))
-                if book is None:
-                    continue
-                joint = math.prod(c.probability for c in combo)
-                backed = sum(support[ckey(c)] for c in combo)
-                key = (backed == size, backed / size, joint, -size)  # сначала все события с поддержкой, затем доля
-                if best is None or key > best[0]:
-                    best = (key, pin(list(combo), book))
+        for level in levels:
+            for size in sizes:
+                for combo in itertools.combinations(available, size):
+                    if len({c.match.id for c in combo}) < size:  # два исхода одного матча — нельзя
+                        continue
+                    book = best_book(combo_book_totals(list(combo), level, now))
+                    if book is None:
+                        continue
+                    joint = math.prod(c.probability for c in combo)
+                    backed = sum(support[ckey(c)] for c in combo)
+                    key = (backed == size, backed / size, joint, -size)  # сначала все события с поддержкой, затем доля
+                    if best is None or key > best[0]:
+                        best = (key, pin(list(combo), book))
+            if best is not None:
+                break
         if best is None:
             break
         legs = sorted(best[1], key=lambda c: c.match.start_time)
         chosen.append(legs)
         used.update(c.match.id for c in legs)
     return chosen
+
+
+def build_threshold(total: float, settings: Settings) -> float:
+    """Порог, по которому собран экспресс бота: основной (3.00) или запасной (2.50)."""
+    main = max(settings.express_min_total_odds, getattr(settings, "express_build_min_total_odds", 0.0))
+    fallback = float(getattr(settings, "express_fallback_min_total_odds", 0.0) or 0.0)
+    return fallback if 0 < fallback < main and total < main else main
 
 
 def _leg_offers(leg: dict[str, Any]) -> dict[str, tuple[float, str | None, str]]:
@@ -809,6 +845,7 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
             reason = None
         payload = express_payload(report.id, report.title, local_date, legs, now,
                                   initial_stages(legs, now, settings.recheck_minutes), history)
+        payload["buildMinTotal"] = build_threshold(payload["totalOdds"], settings)
         if checks:
             payload["verificationStages"].insert(1, precheck_stage(legs, rejected, now))
         if use_experts:

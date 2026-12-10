@@ -400,6 +400,9 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
             }],
             extra_limitations=_total_odds_warning(payload["legs"], settings, payload),
         )
+        for key in CARRY_KEYS:
+            if key in payload and key not in new_payload:
+                new_payload[key] = payload[key]
         save_version(db, report, new_payload, now, " ".join(reasons))
         _notify(db, settings, f"recheck:{report.id}:v{latest.version + 1}", "recheckReady",
                 messages.rechecked(report, latest.payload, new_payload, settings.timezone_default, news,
@@ -408,10 +411,19 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
     return done
 
 
+# Поля отчёта, которых нет в express_payload и которые переходят в новую версию
+CARRY_KEYS = ("rejectedCandidates", "custom", "aiExplanation", "buildMinTotal")
+
+
 def _total_odds_warning(legs: list[dict[str, Any]], settings: Settings, payload: dict[str, Any] | None = None) -> list[str]:
-    """Общий кэф ниже минимума: у своего экспресса — свой минимум (minTotal, от 2.0), у бота — EXPRESS_MIN_TOTAL_ODDS."""
+    """Общий кэф ниже минимума: у своего экспресса — свой минимум (minTotal, от 2.0), у бота — EXPRESS_MIN_TOTAL_ODDS;
+    у экспресса бота, собранного по запасному порогу (2.50), — тот же запас ниже него (2.40)."""
     own = (((payload or {}).get("custom") or {}).get("params") or {}).get("minTotal")
     minimum = float(own) if own else settings.express_min_total_odds
+    built = (payload or {}).get("buildMinTotal")
+    main = max(settings.express_min_total_odds, settings.express_build_min_total_odds)
+    if not own and built and float(built) < main:
+        minimum = round(float(built) - (main - settings.express_min_total_odds), 2)
     total = total_odds([Decimal(str(leg["odds"])) for leg in legs if leg["status"] != "cancelled"])
     if total < Decimal(str(minimum)):
         return [f"После проверки общий коэффициент {total:.2f} ниже {minimum:.2f}."]
@@ -463,7 +475,7 @@ def refresh_express_odds(db: Session, settings: Settings, report: ExpressReport,
         }]
     new_payload = express_payload(report.id, report.title, report.date, legs, now, payload["verificationStages"], history,
                                   extra_limitations=_total_odds_warning(legs, settings, payload))
-    for key in ("rejectedCandidates", "custom", "aiExplanation"):
+    for key in CARRY_KEYS:
         if key in payload and key not in new_payload:
             new_payload[key] = payload[key]
     save_version(db, report, new_payload, now, "Обновление коэффициентов" if after != before else None)
