@@ -546,8 +546,15 @@ def _explain_version(db: Session, version: ExpressReportVersion, settings: Setti
                 row.output = parsed.model_dump()
                 problems = validate(parsed, facts)
                 row.status, row.problems = ("rejected", problems) if problems else ("ok", [])
-        if row.status != "rejected" or attempt or calls_today(db) + 1 >= settings.ai_daily_call_limit:
+        truncated = row.status == "error" and any(p.startswith(TRUNCATED) for p in row.problems or [])
+        if (row.status != "rejected" and not truncated) or attempt or calls_today(db) + 1 >= settings.ai_daily_call_limit:
             break
+        if truncated:
+            # рассуждение съело лимит ответа (DeepSeek, 09–10.12: 9 обрывов) — повтор без рассуждения
+            kwargs["reasoning"] = {"effort": "low"}  # у OpenRouter → reasoning.enabled=false
+            logger.info("ИИ %s v%s: ответ оборван — повтор без рассуждения", version.report_id, version.version)
+            row.problems, spent = [], (row.input_tokens or 0, row.output_tokens or 0)
+            continue
         spent = (row.input_tokens or 0, row.output_tokens or 0)
         kwargs["input"] = (base_input + "\n\nПредыдущий ответ отклонён проверкой. Исправь и верни полный ответ заново:\n- "
                            + "\n- ".join(row.problems))
@@ -580,6 +587,7 @@ def match_cards(db: Session, payload: dict[str, Any]) -> dict[str, dict[str, Any
 
 
 ERROR_PAUSE = timedelta(minutes=30)
+TRUNCATED = ("Ответ не получен", "Ответ не по схеме")  # обрыв по лимиту длины или обрезанный JSON
 
 
 def last_error(db: Session, within: timedelta = ERROR_PAUSE) -> AiExplanation | None:

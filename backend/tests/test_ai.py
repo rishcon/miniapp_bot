@@ -364,3 +364,22 @@ def test_openrouter_adapter_translates_search_and_routing() -> None:
     assert "include" not in seen and "store" not in seen
     assert seen["extra_body"]["provider"] == {"require_parameters": True, "sort": "price"}
     assert seen["model"] == "deepseek/x"
+
+
+def test_truncated_answer_retried_without_reasoning(version) -> None:
+    """Рассуждение съело лимит ответа (status=incomplete) — одна повторная попытка без рассуждения."""
+    class Truncating(FakeOpenAI):
+        def _parse(self, **kwargs):  # noqa: ANN003, ANN202
+            if not self.calls:
+                self.calls.append(kwargs)
+                return SimpleNamespace(output_parsed=None, output=[SimpleNamespace(content=[])],
+                                       usage=SimpleNamespace(input_tokens=1000, output_tokens=8000), model="m",
+                                       status="incomplete", incomplete_details="max_output_tokens")
+            return super()._parse(**kwargs)
+
+    fake = Truncating(good_output())
+    with SessionLocal() as db:
+        row = explain_version(db, db.get(ExpressReportVersion, version), ai_settings(), client=fake)
+        assert row.status == "ok" and len(fake.calls) == 2
+        assert fake.calls[0]["reasoning"] == {"effort": "medium"} and fake.calls[1]["reasoning"] == {"effort": "low"}
+        assert row.output_tokens == 8300  # учтены обе попытки
