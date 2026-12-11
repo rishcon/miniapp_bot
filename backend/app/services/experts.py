@@ -39,19 +39,37 @@ def _utc(dt: datetime | None) -> datetime | None:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+def author_key(t: ExpertTip) -> tuple:
+    """Кто голосует: сайт + автор (без имени — каждый прогноз сам по себе)."""
+    return (t.match_id, t.site, re.sub(r"\s+", " ", (t.author or "").strip().lower()) or t.external_id)
+
+
 def unique_tips(tips: list[ExpertTip]) -> list[ExpertTip]:
-    """Один автор — один голос: одна и та же ставка автора на матч (сайты отдают её с разных страниц
-    под разными ID, 10.12.2026: 388 повторов) считается один раз. Порядок сохраняется, остаётся первый."""
+    """Одна и та же ставка автора на матч (сайты отдают её с разных страниц под разными ID, 10.12.2026:
+    388 повторов) считается один раз. Порядок сохраняется, остаётся первый."""
     seen: set[tuple] = set()
     out = []
     for t in tips:
         pick = json.dumps(t.selection, sort_keys=True) if t.selection else re.sub(r"\s+", " ", (t.pick_raw or "").lower())
-        key = (t.match_id, t.site, re.sub(r"\s+", " ", (t.author or "").strip().lower()) or t.external_id, pick)
+        key = (*author_key(t), pick)
         if key in seen:
             continue
         seen.add(key)
         out.append(t)
     return out
+
+
+def author_vote(rels: list[str]) -> str | None:
+    """Один автор — один голос на матч (11.12.2026): несколько ставок автора об одном («больше 2.5» и
+    «больше 3») — один голос; ставки и «за», и «против» нашей — нейтрально."""
+    rels = [r for r in rels if r is not None]
+    if not rels:
+        return None
+    if "for" in rels and "against" not in rels:
+        return "for"
+    if "against" in rels and "for" not in rels:
+        return "against"
+    return "neutral"
 
 
 def requests_today(db: Session, now: datetime | None = None) -> int:
@@ -345,7 +363,9 @@ def summary(db: Session, match: Match) -> dict[str, Any] | None:
         return None
     p = match.payload or {}
     home, away = p.get("participantA") or tips[0].home, p.get("participantB") or tips[0].away
-    counts = Counter(d for t in tips if (d := direction(t.selection)))
+    # один автор — один голос за направление («больше 2.5» и «больше 3» одного автора — один голос «тотал больше»)
+    voted = {(author_key(t), direction(t.selection)) for t in tips}
+    counts = Counter(d for _a, d in voted if d)
     labels = {"home": f"За {home}", "away": f"За {away}", "draw": "Ничья", "over": "Тотал больше", "under": "Тотал меньше"}
     groups = [{"key": k, "label": labels[k], "count": n} for k, n in counts.most_common()]
     ordered = sorted(tips, key=_rank, reverse=True)
@@ -467,8 +487,10 @@ def stances_for(db: Session, picks: dict[Any, tuple[str, dict[str, Any]]], min_o
     rows = db.scalars(select(ExpertTip).where(ExpertTip.match_id.in_({mid for mid, _ in picks.values()}))).all()
     out: dict[Any, dict[str, Any]] = {}
     for key, (mid, sel) in picks.items():
-        tips = unique_tips([t for t in rows if t.match_id == mid and t.site != "ai"])
-        rel = [r for t in tips if (r := relation(t.selection, sel)) is not None]
+        by_author: dict[tuple, list[str]] = {}
+        for t in unique_tips([t for t in rows if t.match_id == mid and t.site != "ai"]):
+            by_author.setdefault(author_key(t), []).append(relation(t.selection, sel))
+        rel = [v for rels in by_author.values() if (v := author_vote(rels)) is not None]
         total, support, against = len(rel), rel.count("for"), rel.count("against")
         majority = None
         if total >= min_opinions:

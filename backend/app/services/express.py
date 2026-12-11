@@ -135,6 +135,7 @@ class Candidate:
     compare: tuple[Quote, ...] = ()  # котировки того же исхода у всех предпочтительных контор, по убыванию
     sharp: float | None = None  # честная вероятность по Pinnacle/бирже (The Odds API), если есть
     sharp_book: str | None = None
+    adjusted: float | None = None  # вероятность рынка с поправкой (футбол: recalibrate), если нет Pinnacle
 
     def offer(self, bookmaker: str) -> Quote | None:
         """Котировка того же исхода (рынок, период, сторона, линия) у конкретной конторы."""
@@ -146,11 +147,24 @@ class Candidate:
 
     @property
     def probability(self) -> float:
-        return self.sharp if self.sharp is not None else self.view.median
+        if self.sharp is not None:
+            return self.sharp
+        return self.adjusted if self.adjusted is not None else self.view.median
 
     @property
     def expected_value(self) -> float:
         return float(self.odds) * self.probability
+
+
+def recalibrate(p: float, slope: float) -> float:
+    """Поправка вероятности рынка: наклон к логарифму шансов. Пропорциональное снятие маржи занижает фаворитов
+    футбола: на истории 1xBet 10.2025–12.2026 (77,5 тыс. исходов) наклон 1,12–1,13 на трёх точках отсечения,
+    logloss на проверке лучше рынка на 0,0024–0,0031 (model-lab 07.12 и проверка 11.12.2026)."""
+    if slope <= 0 or slope == 1:
+        return p
+    p = min(max(p, 1e-4), 1 - 1e-4)
+    x = slope * math.log(p / (1 - p))
+    return 1 / (1 + math.exp(-x))
 
 
 def with_sharp(cand: Candidate, settings: Settings) -> Candidate | None:
@@ -163,6 +177,9 @@ def with_sharp(cand: Candidate, settings: Settings) -> Candidate | None:
     if fp is not None:
         cand = replace(cand, sharp=fp[0], sharp_book=fp[1])
         return cand if float(cand.odds) * cand.sharp >= 1 - getattr(settings, "sharp_max_loss", 0.03) else None
+    slope = float(getattr(settings, "express_football_recal_slope", 0.0) or 0.0)
+    if getattr(cand.match, "sport", None) == "football" and slope > 0:
+        cand = replace(cand, adjusted=recalibrate(cand.view.median, slope))
     return cand if cand.expected_value >= 0.95 else None
 
 
@@ -357,10 +374,11 @@ def value_ok(c: Candidate, q: Quote, settings: Settings) -> bool:
 
 def pick_option(options: list[tuple], settings: Settings, slot: int) -> tuple[tuple, list[Candidate]]:
     """Выбор пары. options: (совместная вероятность, доля поддержанных экспертами, все поддержаны, −размер, события).
-    №1 (11.12.2026, по исследованию Codex): сначала вероятность прохода; эксперты решают только среди пар, чья
-    вероятность не ниже лучшей больше чем на express_support_tolerance. Остальные номера — как раньше: сначала
-    поддержка экспертов (второй экспресс и так только с поддержкой), затем вероятность."""
-    if slot == 0 and getattr(settings, "express_first_probability_first", True):
+    Сначала вероятность прохода; мнения экспертов решают только среди пар, чья вероятность ниже лучшей не больше
+    чем на express_support_tolerance (11.12.2026, исследование Codex: у №1, с вечера 11.12 — у всех номеров;
+    поддержка раньше вероятности дала пару 31% вместо 41%). Второй экспресс и так собирается только из пар,
+    где все события поддержаны. express_probability_first=false — прежний порядок (сначала поддержка)."""
+    if getattr(settings, "express_probability_first", True):
         top = max(o[0] for o in options)
         near = [o for o in options if o[0] >= top - getattr(settings, "express_support_tolerance", 0.02)]
         o = max(near, key=lambda o: (o[2], o[1], o[0], o[3]))
@@ -371,7 +389,7 @@ def pick_option(options: list[tuple], settings: Settings, slot: int) -> tuple[tu
 
 def slot_levels(settings: Settings, slot: int) -> list[float]:
     """Пороги общего кэфа для экспресса дня с номером slot (0 — первый) по очереди: порог номера, затем запасной,
-    если он ниже. С 11.12.2026: №1 — от 2.20, №2 — от 3.00, затем 2.50."""
+    если он ниже. С 11.12.2026 (вечер, решение заказчика): №1 — от 2.50, №2 — от 3.00, затем 2.50."""
     main = max(settings.express_min_total_odds, getattr(settings, "express_build_min_total_odds", 0.0))
     by_slot = list(getattr(settings, "express_slot_min_totals", None) or [])
     first = float(by_slot[min(slot, len(by_slot) - 1)]) if by_slot else main
@@ -388,7 +406,7 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
     # пул шире «самых вероятных»: у них кэфы ~1.40–1.60, и пара из них не набирает общий кэф (08.12: 12 → 0 экспрессов)
     pool = sorted(candidates, key=lambda c: (c.probability, c.expected_value), reverse=True)[:top_k]
     # при сборке — общий кэф с запасом (к матчу кэфы обычно проседают); проверка и пересчёт — по основному минимуму.
-    # Пороги — по номеру экспресса дня (slot_levels: №1 от 2.20, №2 от 3.00, затем 2.50).
+    # Пороги — по номеру экспресса дня (slot_levels: №1 от 2.50, №2 от 3.00, затем 2.50).
     sizes = sorted({n for n in getattr(settings, "express_leg_counts", (2, 3)) if n >= 2}) or [2]
 
     def at(minimum: float) -> Settings:
@@ -793,7 +811,7 @@ def shadow_variants(unfiltered: list[Candidate], candidates: list[Candidate], se
     out: dict[str, list[list[dict[str, Any]]]] = {}
     try:
         out["supportFirst"] = [[_shadow_leg(c) for c in combo] for combo in choose_expresses(
-            candidates, copy(express_first_probability_first=False), now=now, smap=smap, slot_offset=before)[:slots]]
+            candidates, copy(express_probability_first=False), now=now, smap=smap, slot_offset=before)[:slots]]
         out["statsWarnOnly"] = [[_shadow_leg(c) for c in combo] for combo in choose_expresses(
             unfiltered, settings, now=now, smap=smap, slot_offset=before)[:slots]]
     except Exception as exc:  # noqa: BLE001 — теневой расчёт не должен мешать сборке

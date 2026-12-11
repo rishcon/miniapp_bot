@@ -90,3 +90,14 @@ def test_one_author_one_vote() -> None:
             tip("vprognoze", "Евгений Моравский", sel, "d"),  # другой сайт — свой голос
             tip("legalbet", "", None, "e", "угловые ТБ 9.5"), tip("legalbet", "", None, "f", "угловые ТБ 9.5")]
     assert [t.external_id for t in unique_tips(tips)] == ["a", "c", "d", "e", "f"]  # без автора — не склеиваются
+
+
+def test_author_vote_one_per_match() -> None:
+    """Один автор — один голос на матч: «больше 2.5» и «больше 3» одного автора — один голос «за»."""
+    from app.services.experts import author_vote
+
+    assert author_vote(["for", "for"]) == "for"
+    assert author_vote(["for", None, "neutral"]) == "for"
+    assert author_vote(["against", "against"]) == "against"
+    assert author_vote(["for", "against"]) == "neutral"
+    assert author_vote([None, None]) is None

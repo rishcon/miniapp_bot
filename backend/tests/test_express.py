@@ -451,7 +451,7 @@ def test_expert_pick_becomes_extra_candidate(day) -> None:
 
 def test_backed_candidates_join_pool_and_full_support_wins() -> None:
     """Поддержанные экспертами исходы участвуют в отборе, даже если по вероятности они за пределами пула;
-    пара, где поддержаны все события, важнее пары с большей вероятностью рынка."""
+    при прежнем порядке пара, где поддержаны все события, важнее пары с большей вероятностью рынка."""
     from types import SimpleNamespace as NS
 
     from app.services.express import Candidate, ckey
@@ -466,10 +466,11 @@ def test_backed_candidates_join_pool_and_full_support_wins() -> None:
     backed = [cand(10 + i, "2.00", .5) for i in range(2)]  # победы по 2.0 — их выбрали эксперты
     s = settings_for_test()
     smap = {ckey(c): {"stance": "for"} for c in backed}
-    # №2 и дальше: сначала поддержка экспертов
-    combos = choose_expresses(likely + backed, s, top_k=4, smap=smap, slot_offset=1)
+    # прежний порядок (express_probability_first=false): сначала поддержка экспертов
+    old = s.model_copy(update={"express_probability_first": False})
+    combos = choose_expresses(likely + backed, old, top_k=4, smap=smap, slot_offset=1)
     assert {c.match.id for c in combos[0]} == {"p10", "p11"}
-    # №1 (с 11.12.2026): сначала вероятность — 0.36 против 0.25, эксперты решают только при разнице до 2 п. п.
+    # с 11.12.2026 (у №2 — с вечера 11.12): сначала вероятность — 0.36 против 0.25, эксперты решают только при разнице до 2 п. п.
     first = choose_expresses(likely + backed, s, top_k=4, smap=smap)
     assert {c.match.id for c in first[0]} <= {"p0", "p1", "p2", "p3"}
 

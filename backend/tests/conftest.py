@@ -47,6 +47,7 @@ os.environ.update(
         "EXPRESS_STATS_FILTER": "false",
         "EXPRESS_SLOT_MIN_TOTALS": "",  # пороги по номеру экспресса проверяются отдельно (test_express_format)
         "EXPRESS_BLOCK_STALE_QUOTES": "false",  # возраст цены проверяется отдельно (test_express_format)
+        "EXPRESS_FOOTBALL_RECAL_SLOPE": "0",  # поправка футбола проверяется отдельно (test_express_format)
         "EXPRESS_EXPERTS_ENABLED": "false",  # учёт мнений экспертов проверяется отдельно (test_express_experts)
         "ODDS_ALLOWED_BOOKMAKERS": "*",  # тестовые данные — с разными конторами  # никаких сетевых запросов к Olimpbet из тестов
     }

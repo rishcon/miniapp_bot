@@ -210,13 +210,14 @@ def test_collect_link_card_points_and_settle() -> None:
         block = card["experts"]
         assert block["count"] == 5 and block["sites"] == 4
         groups = {g["key"]: g["count"] for g in block["groups"]}
-        assert groups == {"home": 3, "over": 1, "under": 1}  # П1, ИТБ1(1,5), победа хозяев; ТБ 2.5; ТМ 2.5
+        # П1; ИТБ1(1,5) и победа хозяев одного автора legalbet — один голос; ТБ 2.5; ТМ 2.5
+        assert groups == {"home": 2, "over": 1, "under": 1}
         assert block["tips"][0]["author"] == "Иван Петров"  # эксперт с текстом — первым
         # доводы для события «Победа Хозяевов»
         leg = {"participantA": "Хозяевов", "participantB": "Гости Сити", "sport": "football",
                "selection": {"market": "win", "period": "regular_time", "side": "home", "line": None}}
         pts = [p for p in build(card, leg) if p["kind"] in ("experts", "expert")]
-        assert pts[0]["stance"] == "for" and "3 из 3" in pts[0]["text"]
+        assert pts[0]["stance"] == "for" and "2 из 2" in pts[0]["text"]
         assert any(p["kind"] == "expert" and "вратарь" in p["text"] for p in pts)
         # повторный сбор — без дублей
         svc.collect(db, s, client=X.ExpertsClient(interval_sec=0, max_requests=20, transport=_transport(start)))

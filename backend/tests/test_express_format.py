@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -125,8 +126,8 @@ def test_first_express_probability_first_experts_break_near_ties() -> None:
     opts = [(0.4096, 0.0, False, -2, a), (0.3136, 1.0, True, -2, b), (0.40, 1.0, True, -2, c)]
     assert pick_option(opts, s, 0)[1] == c  # 0.40 — в пределах 2 п. п. от лучшей, и эксперты за
     assert pick_option(opts[:2], s, 0)[1] == a  # 0.31 против 0.41 — вероятность важнее поддержки
-    assert pick_option(opts[:2], s, 1)[1] == b  # №2 — сначала поддержка экспертов
-    assert pick_option(opts[:2], cfg(express_first_probability_first=False), 0)[1] == b
+    assert pick_option(opts[:2], s, 1)[1] == a  # с вечера 11.12 и у №2 — сначала вероятность
+    assert pick_option(opts[:2], cfg(express_probability_first=False), 0)[1] == b
 
 
 def test_value_checked_at_the_express_bookmaker() -> None:
@@ -172,3 +173,21 @@ def test_sharp_edge_follows_new_price() -> None:
                                                                      "fetchedAt": now}})
     sync_sharp(new_match, leg)
     assert leg["sharp"]["probabilityPct"] == 60.0 and leg["sharp"]["edgePct"] == 3.2 and "stale" not in leg["sharp"]
+
+
+def test_football_recalibration_only_without_pinnacle() -> None:
+    """Футбол: вероятность рынка с поправкой (наклон 1.13) — фаворит выше, аутсайдер ниже; другие виды спорта
+    и исходы с ценой Pinnacle — без поправки."""
+    from types import SimpleNamespace as NS
+
+    from app.services.express import Candidate, recalibrate, with_sharp
+    from app.services.odds import MarketView, Quote
+
+    NOW = datetime(2026, 12, 11, tzinfo=timezone.utc)
+    assert recalibrate(0.6, 1.13) > 0.6 and recalibrate(0.4, 1.13) < 0.4 and recalibrate(0.6, 0) == 0.6
+    q = Quote("1xBet", "win", "regular_time", "home", None, Decimal("1.70"), True, NOW, None, "Home")
+    view = MarketView("win", "regular_time", "home", None, [0.6, 0.6, 0.6])
+    s = cfg(express_football_recal_slope=1.13)
+    fb = with_sharp(Candidate(NS(id="f", start_time=NOW, sport="football"), q, view, (q,)), s)
+    hk = with_sharp(Candidate(NS(id="h", start_time=NOW, sport="hockey"), q, view, (q,)), s)
+    assert fb.probability == recalibrate(0.6, 1.13) and hk.probability == 0.6
