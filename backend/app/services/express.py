@@ -346,17 +346,26 @@ def stats_filter(candidates: list[Candidate], settings: Settings) -> list[dict[s
     return rejected
 
 
+def slot_levels(settings: Settings, slot: int) -> list[float]:
+    """Пороги общего кэфа для экспресса дня с номером slot (0 — первый) по очереди: порог номера, затем запасной,
+    если он ниже. С 11.12.2026: №1 — от 2.20, №2 — от 3.00, затем 2.50."""
+    main = max(settings.express_min_total_odds, getattr(settings, "express_build_min_total_odds", 0.0))
+    by_slot = list(getattr(settings, "express_slot_min_totals", None) or [])
+    first = float(by_slot[min(slot, len(by_slot) - 1)]) if by_slot else main
+    fallback = float(getattr(settings, "express_fallback_min_total_odds", 0.0) or 0.0)
+    return [first] + ([fallback] if 0 < fallback < first else [])
+
+
 def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int = 40,
-                     now: datetime | None = None, smap: dict[tuple, dict[str, Any]] | None = None) -> list[list[Candidate]]:
+                     now: datetime | None = None, smap: dict[tuple, dict[str, Any]] | None = None,
+                     slot_offset: int = 0) -> list[list[Candidate]]:
     """До express_max_per_day непересекающихся комбинаций с максимальной совместной рыночной вероятностью,
     которые целиком есть хотя бы у одной конторы с общим кэфом ≥ минимума. События возвращаются с котировками
     конторы, у которой общий кэф комбинации наибольший."""
     # пул шире «самых вероятных»: у них кэфы ~1.40–1.60, и пара из них не набирает общий кэф (08.12: 12 → 0 экспрессов)
     pool = sorted(candidates, key=lambda c: (c.probability, c.expected_value), reverse=True)[:top_k]
     # при сборке — общий кэф с запасом (к матчу кэфы обычно проседают); проверка и пересчёт — по основному минимуму.
-    # Нет комбинации от основного порога — запасной (с 10.12.2026: 3.00, затем 2.50).
-    build_min = max(settings.express_min_total_odds, getattr(settings, "express_build_min_total_odds", 0.0))
-    fallback = float(getattr(settings, "express_fallback_min_total_odds", 0.0) or 0.0)
+    # Пороги — по номеру экспресса дня (slot_levels: №1 от 2.20, №2 от 3.00, затем 2.50).
     sizes = sorted({n for n in getattr(settings, "express_leg_counts", (2, 3)) if n >= 2}) or [2]
 
     def at(minimum: float) -> Settings:
@@ -365,17 +374,16 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
         return (settings.model_copy(update={"express_min_total_odds": minimum}) if hasattr(settings, "model_copy")
                 else SimpleNamespace(**{**vars(settings), "express_min_total_odds": minimum}))
 
-    levels = [at(build_min)] + ([at(fallback)] if 0 < fallback < build_min else [])
     # с учётом экспертов: сначала пары, где больше событий поддерживают эксперты, затем — по вероятности рынка
     support = {ckey(c): 1 if (smap or {}).get(ckey(c), {}).get("stance") == "for" else 0 for c in candidates}
     # исходы с поддержкой экспертов — в пуле всегда (их кэфы ~1.8–2.1, по вероятности они в конце списка)
     pool += [c for c in candidates if support[ckey(c)] and c not in pool]
     chosen: list[list[Candidate]] = []
     used: set[str] = set()
-    for _ in range(settings.express_max_per_day):
+    for n in range(settings.express_max_per_day):
         best: tuple[tuple, list[Candidate]] | None = None
         available = [c for c in pool if c.match.id not in used]
-        for level in levels:
+        for level in [at(x) for x in slot_levels(settings, slot_offset + n)]:
             for size in sizes:
                 for combo in itertools.combinations(available, size):
                     if len({c.match.id for c in combo}) < size:  # два исхода одного матча — нельзя
@@ -398,11 +406,10 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
     return chosen
 
 
-def build_threshold(total: float, settings: Settings) -> float:
-    """Порог, по которому собран экспресс бота: основной (3.00) или запасной (2.50)."""
-    main = max(settings.express_min_total_odds, getattr(settings, "express_build_min_total_odds", 0.0))
-    fallback = float(getattr(settings, "express_fallback_min_total_odds", 0.0) or 0.0)
-    return fallback if 0 < fallback < main and total < main else main
+def build_threshold(total: float, settings: Settings, slot: int = 0) -> float:
+    """Порог, по которому собран экспресс бота: порог его номера (№1 — 2.20, №2 — 3.00) или запасной (2.50)."""
+    levels = slot_levels(settings, slot)
+    return next((x for x in levels if total >= x), levels[-1])
 
 
 def _leg_offers(leg: dict[str, Any]) -> dict[str, tuple[float, str | None, str]]:
@@ -694,8 +701,8 @@ def _line(value: Any) -> str | None:
 
 
 def precheck_candidates(db: Session, settings: Settings, candidates: list[Candidate], slots: int, now: datetime,
-                        client: Any = None, smap: dict[tuple, dict[str, Any]] | None = None, fresh: bool = False
-                        ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+                        client: Any = None, smap: dict[tuple, dict[str, Any]] | None = None, fresh: bool = False,
+                        slot_offset: int = 0) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Проверяет события лучших комбинаций. При AI_PRECHECK_VETO снятое событие удаляется из пула, комбинации
     пересобираются; без него (по умолчанию) серьёзные доводы «против» — только предупреждение в событии.
     Список candidates изменяется на месте. Возвращает (проверки по matchId, снятые события)."""
@@ -707,7 +714,7 @@ def precheck_candidates(db: Session, settings: Settings, candidates: list[Candid
         return checks, rejected
     ai_left = settings.ai_precheck_max_per_build
     while True:
-        pending = [c for combo in choose_expresses(candidates, settings, now=now, smap=smap)[:slots]
+        pending = [c for combo in choose_expresses(candidates, settings, now=now, smap=smap, slot_offset=slot_offset)[:slots]
                    for c in combo if ckey(c) not in checks]
         if not pending:
             return checks, rejected
@@ -742,7 +749,7 @@ def experts_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], no
 
 def stats_stage(rejected: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
     names = "; ".join(f"{r['participantA']} — {r['participantB']}: {r['outcomeText']}" for r in rejected[:5])
-    note = (f"Не взяты исходы, против которых статистика команд (голы, форма, таблица): {len(rejected)}"
+    note = (f"Не взяты исходы, против которых статистика команд по линии ставки (голы или очки против тотала, разница против форы): {len(rejected)}"
             + (f" — {names}" if names else "") + ".")
     return {"id": "st-stats", "title": "Проверка статистикой", "completedAt": _iso(now), "status": "completed", "note": note}
 
@@ -813,12 +820,13 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     stats_rejected = stats_filter(candidates, settings)
     if stats is not None:
         stats["statsRejected"] = len(stats_rejected)
+    before = len(existing) - len(targets) if replace else len(existing)  # номер первого собираемого экспресса дня
     checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client, smap=smap,
-                                          fresh=fresh)
-    combos = choose_expresses(candidates, settings, now=now, smap=smap)[:slots]
+                                          fresh=fresh, slot_offset=before)
+    combos = choose_expresses(candidates, settings, now=now, smap=smap, slot_offset=before)[:slots]
+    slot_of = {id(c): before + i for i, c in enumerate(combos)}  # номер экспресса дня, под который подобран порог
     if use_experts and getattr(settings, "express_second_requires_support", False):
         # один экспресс бот даёт всегда; второй и дальше — только надёжный: каждое событие поддерживают эксперты
-        before = len(existing) - len(targets) if replace else len(existing)
         combos = [combo for n, combo in enumerate(combos)
                   if before + n == 0 or all(smap.get(ckey(c), {}).get("stance") == "for" for c in combo)]
         if stats is not None:
@@ -885,7 +893,7 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
             reason = None
         payload = express_payload(report.id, report.title, local_date, legs, now,
                                   initial_stages(legs, now, settings.recheck_minutes), history)
-        payload["buildMinTotal"] = build_threshold(payload["totalOdds"], settings)
+        payload["buildMinTotal"] = build_threshold(payload["totalOdds"], settings, slot_of.get(id(combo), before + n))
         if checks:
             payload["verificationStages"].insert(1, precheck_stage(legs, rejected, now))
         if use_experts:

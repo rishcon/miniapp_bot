@@ -15,7 +15,8 @@ from tests.test_flashscore_odds import settings
 
 def cfg(**kw):
     base = dict(odds_bookmakers=BOOKS, express_min_total_odds=2.9, express_build_min_total_odds=3.0,
-                express_fallback_min_total_odds=2.5, express_leg_counts=[2], express_max_per_day=1)
+                express_fallback_min_total_odds=2.5, express_leg_counts=[2], express_max_per_day=1,
+                express_slot_min_totals=[])
     return settings(**{**base, **kw})
 
 
@@ -93,3 +94,24 @@ def test_weak_segment_skipped_in_selection() -> None:
     assert best_candidate(m, qs, cfg(express_skip_weak_segments=False)).quote.side == "no"  # type: ignore[arg-type]
     c = best_candidate(m, qs, cfg(express_skip_weak_segments=True))  # type: ignore[arg-type]
     assert c is not None and c.quote.side == "yes"
+
+
+def test_slot_thresholds_first_reliable_second_from_three() -> None:
+    """С 11.12.2026: №1 — от 2.20 (самая вероятная пара), №2 — от 3.00, затем 2.50; запасной ниже 2.20 не нужен."""
+    from app.services.express import slot_levels
+
+    s = cfg(express_slot_min_totals=[2.2, 3.0], express_max_per_day=2)
+    assert slot_levels(s, 0) == [2.2] and slot_levels(s, 1) == [3.0, 2.5] and slot_levels(s, 5) == [3.0, 2.5]
+    cands = [cand("m1", {"1xBet": "1.45"}, prob=0.68), cand("m2", {"1xBet": "1.55"}, prob=0.64),
+             cand("m3", {"1xBet": "1.80"}, prob=0.55), cand("m4", {"1xBet": "1.70"}, prob=0.58),
+             cand("m5", {"1xBet": "1.30"}, prob=0.75)]
+    first, second = choose_expresses(cands, s)
+    assert 2.2 <= total(first) < 2.5 and {c.match.id for c in first} == {"m1", "m2"}  # 2.25 — самая вероятная пара от 2.20
+    assert total(second) >= 3.0 and {c.match.id for c in second} == {"m3", "m4"}
+    [only_second] = choose_expresses(cands, s, slot_offset=1)  # №1 уже есть — следующий собирается по правилам №2
+    assert total(only_second) >= 3.0
+    assert build_threshold(2.25, s, 0) == 2.2 and build_threshold(3.06, s, 1) == 3.0 and build_threshold(2.6, s, 1) == 2.5
+    legs = [{"odds": 1.45, "status": "confirmed"}, {"odds": 1.44, "status": "confirmed"}]  # 2.09 < 2.10
+    assert lifecycle._total_odds_warning(legs, s, {"buildMinTotal": 2.2})
+    assert not lifecycle._total_odds_warning([{"odds": 1.45, "status": "confirmed"}, {"odds": 1.5, "status": "confirmed"}],
+                                             s, {"buildMinTotal": 2.2})  # 2.18 — выше 2.10

@@ -67,7 +67,8 @@ class Settings(BaseSettings):
     odds_allowed_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["1xBet", "Winline", "Olimpbet"])
     # Точные названия, которые не используются никогда: Winline.ru из Flashscore заморожен (04.12.2026)
     odds_excluded_bookmakers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["Winline.ru"])
-    # С 10.12.2026 (решение пользователя): 2 события, кэф события 1.30–2.10, общий кэф от 3.00, иначе от 2.50.
+    # С 10.12.2026 (решение пользователя): 2 события, кэф события 1.30–2.10, общий кэф от 3.00, иначе от 2.50;
+    # с 11.12.2026 у экспресса №1 — от 2.20 (express_slot_min_totals).
     # История 01.08.2025–09.12.2026: 2 события от 3.00 проходят ~29%, от 2.50 ~33%, 3 события от 3.00 ~25%.
     # Было: 08.12 вечер — 2–3 от 3.00; 08.12 утро — 2 от 2.20; 07.12 — 2 от 2.50/2.60; до 07.12 — 2–3 от 3.00.
     # Проверка перед матчем предупреждает, если общий кэф опустился ниже express_min_total_odds (запас на просадку).
@@ -76,6 +77,10 @@ class Settings(BaseSettings):
     # С 10.12.2026 (решение пользователя): если от 3.00 комбинации нет — экспресс от этого порога (0 — не снижать).
     # Предупреждение перед матчем у такого экспресса — ниже порога минус тот же запас (2.5 → 2.4).
     express_fallback_min_total_odds: float = 2.5
+    # Порог общего кэфа по номеру экспресса дня (11.12.2026, решение заказчика): №1 — «надёжный» от 2.20
+    # (история: ~40–46% проходимости), №2 — от 3.00 (с запасным 2.50). Пусто — у всех build_min/fallback.
+    # Запасной порог применяется, только если он ниже порога номера (у №1 запасного нет).
+    express_slot_min_totals: Annotated[list[float], NoDecode] = Field(default_factory=lambda: [2.2, 3.0])
     # Сколько событий в экспрессе бота (через запятую: «2» или «2,3»). С 10.12.2026 — только 2: при том же общем
     # кэфе 3 события проходят реже (маржа с каждого события; история 01.08.2025–09.12.2026: 25% против 29%)
     express_leg_counts: Annotated[list[int], NoDecode] = Field(default_factory=lambda: [2])
@@ -278,6 +283,15 @@ class Settings(BaseSettings):
             return [int(v) for v in value.replace(" ", "").split(",") if v]
         if isinstance(value, int):
             return [value]
+        return value
+
+    @field_validator("express_slot_min_totals", mode="before")
+    @classmethod
+    def _split_slot_totals(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [float(v) for v in value.replace(" ", "").split(",") if v]
+        if isinstance(value, (int, float)):
+            return [float(value)]
         return value
 
     @field_validator("express_leg_counts", mode="before")
