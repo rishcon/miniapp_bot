@@ -269,8 +269,9 @@ def test_story_copied_to_match_card_and_kept_while_outcome_same(version) -> None
 def test_prompt_has_sample_and_no_dates_rule() -> None:
     from app.ai.explainer import INSTRUCTIONS, PROMPT_VERSION
 
-    assert PROMPT_VERSION == "express-v10"
+    assert PROMPT_VERSION == "express-v11"
     assert "остро нуждается в очках" in INSTRUCTIONS and "Не перечисляй даты" in INSTRUCTIONS
+    assert "Не спорь сам с собой" in INSTRUCTIONS and "главный риск" in INSTRUCTIONS
 
 
 def test_rejected_answer_retried_once_with_remarks(version) -> None:

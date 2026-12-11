@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     # Не брать исходы, которые на истории проходят устойчиво хуже оценки рынка (обе половины периода):
     # «обе забьют — нет», баскетбол — тотал меньше, волейбол — тотал больше и фора с минусом (express.weak_segment)
     express_skip_weak_segments: bool = True
+    # Не брать исход, если статистика команд явно против (довод «против» по цифрам и ни одного «за»):
+    # например, «Байер забьёт меньше 2.5» при 3 голах за игру в 5 матчах (11.12.2026). rationale.stats_against
+    express_stats_filter: bool = True
     express_max_per_day: int = 2
     express_leg_min_odds: float = 1.30
     express_leg_max_odds: float = 2.10

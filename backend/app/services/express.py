@@ -319,6 +319,33 @@ def experts_filter(candidates: list[Candidate], smap: dict[tuple, dict[str, Any]
     return rejected
 
 
+def stats_filter(candidates: list[Candidate], settings: Settings) -> list[dict[str, Any]]:
+    """Убирает из пула исходы, против которых явно статистика команд (rationale.stats_against). На месте."""
+    if not getattr(settings, "express_stats_filter", False):
+        return []
+    from app.services import rationale
+
+    rejected, keep = [], []
+    for c in candidates:
+        p = c.match.payload or {}
+        stub = {"participantA": p.get("participantA"), "participantB": p.get("participantB"), "sport": c.match.sport,
+                "selection": {"market": c.quote.market, "period": c.quote.period, "side": c.quote.side,
+                              "line": float(c.quote.line) if c.quote.line is not None else None}}
+        try:
+            against = rationale.stats_against(rationale.build(p, stub, None))
+        except Exception:  # noqa: BLE001 — сбой разбора статистики не должен ломать сборку
+            against = []
+        if against:
+            rejected.append({"matchId": c.match.id, "participantA": p.get("participantA"), "participantB": p.get("participantB"),
+                             "outcomeText": outcome_text(c.quote.market, c.quote.period, c.quote.side, c.quote.line,
+                                                         p.get("participantA"), p.get("participantB"), c.match.sport),
+                             "odds": float(c.odds), "reasons": [f"Статистика против: {t}" for t in against]})
+        else:
+            keep.append(c)
+    candidates[:] = keep
+    return rejected
+
+
 def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int = 40,
                      now: datetime | None = None, smap: dict[tuple, dict[str, Any]] | None = None) -> list[list[Candidate]]:
     """До express_max_per_day непересекающихся комбинаций с максимальной совместной рыночной вероятностью,
@@ -713,6 +740,13 @@ def experts_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], no
     return {"id": "st-experts", "title": "Мнения экспертов", "completedAt": _iso(now), "status": "completed", "note": note}
 
 
+def stats_stage(rejected: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
+    names = "; ".join(f"{r['participantA']} — {r['participantB']}: {r['outcomeText']}" for r in rejected[:5])
+    note = (f"Не взяты исходы, против которых статистика команд (голы, форма, таблица): {len(rejected)}"
+            + (f" — {names}" if names else "") + ".")
+    return {"id": "st-stats", "title": "Проверка статистикой", "completedAt": _iso(now), "status": "completed", "note": note}
+
+
 def precheck_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
     ai = sum(1 for leg in legs if (leg.get("precheck") or {}).get("aiUsed"))
     warned = sum(1 for leg in legs if (leg.get("precheck") or {}).get("verdict") == "veto")
@@ -776,6 +810,9 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     use_experts = _use_experts(settings)
     smap = experts_map(db, candidates, settings) if use_experts else {}
     experts_rejected = experts_filter(candidates, smap) if use_experts else []
+    stats_rejected = stats_filter(candidates, settings)
+    if stats is not None:
+        stats["statsRejected"] = len(stats_rejected)
     checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client, smap=smap,
                                           fresh=fresh)
     combos = choose_expresses(candidates, settings, now=now, smap=smap)[:slots]
@@ -853,8 +890,10 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
             payload["verificationStages"].insert(1, precheck_stage(legs, rejected, now))
         if use_experts:
             payload["verificationStages"].insert(2 if checks else 1, experts_stage(legs, experts_rejected, now))
-        if checks or experts_rejected:
-            payload["rejectedCandidates"] = experts_rejected + rejected
+        if stats_rejected:
+            payload["verificationStages"].insert(1, stats_stage(stats_rejected, now))
+        if checks or experts_rejected or stats_rejected:
+            payload["rejectedCandidates"] = experts_rejected + stats_rejected + rejected
         save_version(db, report, payload, now, reason)
         for c, leg in zip(combo, legs):
             update_match_prediction(db, c.match, leg, "preliminary", now)

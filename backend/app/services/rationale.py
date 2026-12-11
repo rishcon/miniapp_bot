@@ -205,6 +205,44 @@ def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, 
             points.append(_point(
                 f"Разница в последних матчах: у {a} в среднем {da:+.1f} {unit} за игру, у {b} — {db_:+.1f}; "
                 f"фора {ours} {line:+g}.", stance, "margin"))
+        elif market == "individual_total" and line is not None and "_" in str(sel.get("side")):
+            team, dirn = str(sel["side"]).split("_", 1)
+            opp = "away" if team == "home" else "home"
+            over = dirn == "over"
+            scored = [x for x, _ in sc[team]]
+            conceded = [y for _, y in sc[opp]]
+            margin_ = 0.25 * max(1.0, line ** 0.5)
+
+            def lean(avg: float) -> str:
+                if abs(avg - line) < margin_:
+                    return NEUTRAL
+                return FOR if (avg > line) == over else AGAINST
+
+            n_over = sum(1 for x in scored if x > line)
+            points.append(_point(
+                f"Атака: {names[team]} — {sum(scored)} {unit} в {len(scored)} последних матчах "
+                f"({mean(scored):.1f} за игру), больше {line:g} — в {n_over} из {len(scored)}; "
+                f"ставка — {'больше' if over else 'меньше'} {line:g}.", lean(mean(scored)), "attack"))
+            c_over = sum(1 for y in conceded if y > line)
+            points.append(_point(
+                f"Оборона соперника: {names[opp]} пропускает {mean(conceded):.1f} {unit} за игру "
+                f"(больше {line:g} — в {c_over} из {len(conceded)} последних матчах).", lean(mean(conceded)), "defence"))
+        elif market == "btts" and sel.get("side") in ("yes", "no"):
+            def rate(items: list[tuple[int, int]], idx: int) -> float:
+                return sum(1 for p_ in items if p_[idx] > 0) / len(items)
+
+            p_home = (rate(sc["home"], 0) + rate(sc["away"], 1)) / 2  # хозяева забьют: их атака и оборона гостей
+            p_away = (rate(sc["away"], 0) + rate(sc["home"], 1)) / 2
+            est = p_home * p_away
+            both = {s_: sum(1 for x, y in sc[s_] if x > 0 and y > 0) for s_ in ("home", "away")}
+            yes = sel["side"] == "yes"
+            stance = NEUTRAL
+            if est >= 0.62 or est <= 0.38:
+                stance = FOR if (est >= 0.62) == yes else AGAINST
+            points.append(_point(
+                f"Обе забивали: в матчах {a} — {both['home']} из {len(sc['home'])}, {b} — {both['away']} из "
+                f"{len(sc['away'])}; {a} забивал в {round(rate(sc['home'], 0) * len(sc['home']))} из {len(sc['home'])}, "
+                f"{b} — в {round(rate(sc['away'], 0) * len(sc['away']))} из {len(sc['away'])}.", stance, "btts"))
 
     # 5. Очные встречи
     h2h = card.get("headToHead") or []
@@ -324,6 +362,22 @@ def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, 
         points.append({"kind": "context", "text": f"Контекст: {f['statement'].rstrip('.')}.", "stance": stance,
                        "url": f.get("url") or ""})
     return points
+
+
+# Доводы, которые сравнивают цифры команд с самой линией ставки (голы/очки против тотала, разница против форы,
+# атака и оборона против индивидуального тотала, «обе забивали»). Форма и места в таблице линию не учитывают:
+# у форы аутсайдера +15.5 они «против» всегда — поэтому на отбор не влияют.
+STAT_KINDS = frozenset({"scoring", "margin", "attack", "defence", "btts"})
+
+
+def stats_against(points: list[dict[str, str]]) -> list[str]:
+    """Статистика команд явно против исхода: есть довод «против» по цифрам против линии и ни одного «за».
+    Тогда событие не берётся — текст и ставка не должны спорить (11.12.2026). Возвращает тексты доводов
+    «против» (пусто — можно брать)."""
+    stat = [p for p in points if p.get("kind") in STAT_KINDS]
+    if any(p["stance"] == FOR for p in stat):
+        return []
+    return [p["text"] for p in stat if p["stance"] == AGAINST]
 
 
 def attach(db: Any, legs: list[dict[str, Any]]) -> None:

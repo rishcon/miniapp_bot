@@ -39,6 +39,21 @@ def _utc(dt: datetime | None) -> datetime | None:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+def unique_tips(tips: list[ExpertTip]) -> list[ExpertTip]:
+    """Один автор — один голос: одна и та же ставка автора на матч (сайты отдают её с разных страниц
+    под разными ID, 10.12.2026: 388 повторов) считается один раз. Порядок сохраняется, остаётся первый."""
+    seen: set[tuple] = set()
+    out = []
+    for t in tips:
+        pick = json.dumps(t.selection, sort_keys=True) if t.selection else re.sub(r"\s+", " ", (t.pick_raw or "").lower())
+        key = (t.match_id, t.site, re.sub(r"\s+", " ", (t.author or "").strip().lower()) or t.external_id, pick)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(t)
+    return out
+
+
 def requests_today(db: Session, now: datetime | None = None) -> int:
     now = now or utcnow()
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -325,7 +340,7 @@ def _rank(tip: ExpertTip) -> tuple:
 def summary(db: Session, match: Match) -> dict[str, Any] | None:
     rows = db.scalars(select(ExpertTip).where(ExpertTip.match_id == match.id)).all()
     ai = next((t for t in rows if t.site == "ai"), None)
-    tips = [t for t in rows if t.site != "ai"]
+    tips = unique_tips([t for t in rows if t.site != "ai"])
     if not tips:
         return None
     p = match.payload or {}
@@ -428,7 +443,7 @@ def expert_picks(db: Session, match_id: str, min_opinions: int = 3) -> list[dict
     """Исходы, выбранные экспертами: вывод ИИ по мнениям и исход с наибольшим числом голосов (≥ min_opinions)."""
     rows = [t for t in db.scalars(select(ExpertTip).where(ExpertTip.match_id == match_id)) if t.selection]  # JSON null
     picks = [t.selection for t in rows if t.site == "ai"]
-    votes = Counter(json.dumps(t.selection, sort_keys=True) for t in rows if t.site != "ai")
+    votes = Counter(json.dumps(t.selection, sort_keys=True) for t in unique_tips([t for t in rows if t.site != "ai"]))
     if votes:
         top, n = votes.most_common(1)[0]
         if n >= min_opinions:
@@ -452,7 +467,7 @@ def stances_for(db: Session, picks: dict[Any, tuple[str, dict[str, Any]]], min_o
     rows = db.scalars(select(ExpertTip).where(ExpertTip.match_id.in_({mid for mid, _ in picks.values()}))).all()
     out: dict[Any, dict[str, Any]] = {}
     for key, (mid, sel) in picks.items():
-        tips = [t for t in rows if t.match_id == mid and t.site != "ai"]
+        tips = unique_tips([t for t in rows if t.match_id == mid and t.site != "ai"])
         rel = [r for t in tips if (r := relation(t.selection, sel)) is not None]
         total, support, against = len(rel), rel.count("for"), rel.count("against")
         majority = None
@@ -521,8 +536,8 @@ def leg_points(card: dict[str, Any], leg: dict[str, Any]) -> list[dict[str, str]
 
 def stats(db: Session, since: datetime, min_tips: int = 5) -> dict[str, Any]:
     """Точность по сайтам и авторам: проходимость, итог на ставку 1 по их кэфу, совпадение с рынком."""
-    rows = db.scalars(select(ExpertTip).where(ExpertTip.result.in_(("won", "lost", "refund")),
-                                              ExpertTip.start_time >= since)).all()
+    rows = unique_tips(list(db.scalars(select(ExpertTip).where(ExpertTip.result.in_(("won", "lost", "refund")),
+                                                               ExpertTip.start_time >= since))))
 
     def agg(items: list[ExpertTip]) -> dict[str, Any]:
         won = sum(1 for t in items if t.result == "won")

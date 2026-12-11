@@ -365,8 +365,10 @@ def make_verdict(db: Session, settings: Settings, match: Match, client: Any = No
     from app.ai.explainer import make_client
 
     now = now or utcnow()
-    tips = db.scalars(select(ExpertTip).where(ExpertTip.match_id == match.id, ExpertTip.site != "ai")
-                      .order_by(ExpertTip.id)).all()
+    from app.services.experts import unique_tips
+
+    tips = unique_tips(list(db.scalars(select(ExpertTip).where(ExpertTip.match_id == match.id, ExpertTip.site != "ai")
+                                       .order_by(ExpertTip.id))))
     if len([t for t in tips if t.selection]) < settings.experts_verdict_min_opinions:
         return "few"
     text, opts, digest = verdict_input(match, tips)
