@@ -346,6 +346,29 @@ def stats_filter(candidates: list[Candidate], settings: Settings) -> list[dict[s
     return rejected
 
 
+def value_ok(c: Candidate, q: Quote, settings: Settings) -> bool:
+    """Кэф конкретной конторы не хуже честной цены (Pinnacle — не ниже чем на sharp_max_loss) или рынка (≥ 0.95).
+    Кандидат проверяется по лучшему кэфу, а экспресс оформляется у одной конторы — её кэф проверяется отдельно
+    (09.12.2026: Ливерпуль у Olimpbet на 3,4% ниже честного при пределе 3%)."""
+    if c.sharp is not None:
+        return float(q.value) * c.sharp >= 1 - getattr(settings, "sharp_max_loss", 0.03)
+    return float(q.value) * c.view.median >= 0.95
+
+
+def pick_option(options: list[tuple], settings: Settings, slot: int) -> tuple[tuple, list[Candidate]]:
+    """Выбор пары. options: (совместная вероятность, доля поддержанных экспертами, все поддержаны, −размер, события).
+    №1 (11.12.2026, по исследованию Codex): сначала вероятность прохода; эксперты решают только среди пар, чья
+    вероятность не ниже лучшей больше чем на express_support_tolerance. Остальные номера — как раньше: сначала
+    поддержка экспертов (второй экспресс и так только с поддержкой), затем вероятность."""
+    if slot == 0 and getattr(settings, "express_first_probability_first", True):
+        top = max(o[0] for o in options)
+        near = [o for o in options if o[0] >= top - getattr(settings, "express_support_tolerance", 0.02)]
+        o = max(near, key=lambda o: (o[2], o[1], o[0], o[3]))
+    else:
+        o = max(options, key=lambda o: (o[2], o[1], o[0], o[3]))
+    return (o[:4], o[4])
+
+
 def slot_levels(settings: Settings, slot: int) -> list[float]:
     """Пороги общего кэфа для экспресса дня с номером slot (0 — первый) по очереди: порог номера, затем запасной,
     если он ниже. С 11.12.2026: №1 — от 2.20, №2 — от 3.00, затем 2.50."""
@@ -384,19 +407,21 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
         best: tuple[tuple, list[Candidate]] | None = None
         available = [c for c in pool if c.match.id not in used]
         for level in [at(x) for x in slot_levels(settings, slot_offset + n)]:
+            options: list[tuple] = []
             for size in sizes:
                 for combo in itertools.combinations(available, size):
                     if len({c.match.id for c in combo}) < size:  # два исхода одного матча — нельзя
                         continue
-                    book = best_book(combo_book_totals(list(combo), level, now))
+                    totals = [t if not t.eligible or all(value_ok(c, q, settings) for c, q in zip(combo, t.quotes))
+                              else replace(t, eligible=False) for t in combo_book_totals(list(combo), level, now)]
+                    book = best_book(totals)  # цена проверяется у той конторы, где экспресс оформляется
                     if book is None:
                         continue
                     joint = math.prod(c.probability for c in combo)
                     backed = sum(support[ckey(c)] for c in combo)
-                    key = (backed == size, backed / size, joint, -size)  # сначала все события с поддержкой, затем доля
-                    if best is None or key > best[0]:
-                        best = (key, pin(list(combo), book))
-            if best is not None:
+                    options.append((joint, backed / size, backed == size, -size, pin(list(combo), book)))
+            if options:
+                best = pick_option(options, settings, slot_offset + n)
                 break
         if best is None:
             break

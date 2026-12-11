@@ -115,3 +115,26 @@ def test_slot_thresholds_first_reliable_second_from_three() -> None:
     assert lifecycle._total_odds_warning(legs, s, {"buildMinTotal": 2.2})
     assert not lifecycle._total_odds_warning([{"odds": 1.45, "status": "confirmed"}, {"odds": 1.5, "status": "confirmed"}],
                                              s, {"buildMinTotal": 2.2})  # 2.18 — выше 2.10
+
+
+def test_first_express_probability_first_experts_break_near_ties() -> None:
+    from app.services.express import pick_option
+
+    s = cfg()
+    a, b, c = ["A"], ["B"], ["C"]
+    opts = [(0.4096, 0.0, False, -2, a), (0.3136, 1.0, True, -2, b), (0.40, 1.0, True, -2, c)]
+    assert pick_option(opts, s, 0)[1] == c  # 0.40 — в пределах 2 п. п. от лучшей, и эксперты за
+    assert pick_option(opts[:2], s, 0)[1] == a  # 0.31 против 0.41 — вероятность важнее поддержки
+    assert pick_option(opts[:2], s, 1)[1] == b  # №2 — сначала поддержка экспертов
+    assert pick_option(opts[:2], cfg(express_first_probability_first=False), 0)[1] == b
+
+
+def test_value_checked_at_the_express_bookmaker() -> None:
+    """Кандидат проходит по лучшему кэфу, но у конторы экспресса кэф хуже рынка — эта контора не подходит."""
+    from app.services.express import value_ok
+
+    c1 = cand("m1", {"1xBet": "1.70", "Winline": "1.55"}, prob=0.60)  # рынок 0.60: 1.70 → 1.02, 1.55 → 0.93
+    assert value_ok(c1, c1.offer("1xBet"), cfg()) and not value_ok(c1, c1.offer("Winline"), cfg())
+    c2 = cand("m2", {"1xBet": "1.75", "Winline": "1.95"}, prob=0.58)
+    [combo] = choose_expresses([c1, c2], cfg(express_build_min_total_odds=2.9, express_min_total_odds=2.9))
+    assert {x.quote.bookmaker for x in combo} == {"1xBet.kz"}  # 1.70 × 1.75 = 2.98; у Winline 3.02, но 1.55 хуже рынка

@@ -84,10 +84,20 @@ def fair_from_event(ev: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+MAX_AGE_HOURS = 8  # цены обновляются раз в 6 ч (ODDSAPI_TTL_HOURS) — с запасом на сборку
+
+
 def fair_prob(match: Match, market: str, period: str, side: str, line: Any) -> tuple[float, str] | None:
     """Честная вероятность исхода по карточке матча (если цены свежие и период совпадает)."""
     sharp = (match.payload or {}).get("sharp")
     if not sharp or PERIOD.get(match.sport) != period:
+        return None
+    fetched = sharp.get("fetchedAt")
+    try:  # старая цена Pinnacle (лимит кредитов не дал обновить) — не честная оценка; 11.12.2026: принимался 12-часовой снимок
+        age = utcnow() - datetime.fromisoformat(str(fetched).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if age > timedelta(hours=MAX_AGE_HOURS):
         return None
     p = (sharp.get("probs") or {}).get(key_of(market, side, line))
     return (p, sharp.get("book") or "Pinnacle") if p else None

@@ -466,5 +466,9 @@ def test_backed_candidates_join_pool_and_full_support_wins() -> None:
     backed = [cand(10 + i, "2.00", .5) for i in range(2)]  # победы по 2.0 — их выбрали эксперты
     s = settings_for_test()
     smap = {ckey(c): {"stance": "for"} for c in backed}
-    combos = choose_expresses(likely + backed, s, top_k=4, smap=smap)
+    # №2 и дальше: сначала поддержка экспертов
+    combos = choose_expresses(likely + backed, s, top_k=4, smap=smap, slot_offset=1)
     assert {c.match.id for c in combos[0]} == {"p10", "p11"}
+    # №1 (с 11.12.2026): сначала вероятность — 0.36 против 0.25, эксперты решают только при разнице до 2 п. п.
+    first = choose_expresses(likely + backed, s, top_k=4, smap=smap)
+    assert {c.match.id for c in first[0]} <= {"p0", "p1", "p2", "p3"}

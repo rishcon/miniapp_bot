@@ -158,7 +158,7 @@ def run_variant(db: Session, settings: Settings, matches: list[tuple[FootballMat
             cands = [(c, lg) for c, lg in by_day[day] if c.match.start_time >= earliest and c.match.id not in used]
             legmap = {c.match.id: lg for c, lg in cands}
             sub = SimpleNamespace(**{**settings.model_dump(), "express_max_per_day": settings.express_max_per_day - made})
-            for combo in ex.choose_expresses([c for c, _ in cands], sub):  # type: ignore[arg-type]
+            for combo in ex.choose_expresses([c for c, _ in cands], sub, slot_offset=made):  # type: ignore[arg-type]
                 # котировки одной конторы — той, у которой общий кэф комбинации наибольший
                 legs = [replace(legmap[c.match.id], odds=float(c.quote.value),
                                 result=leg_results[c.match.id].get((c.quote.bookmaker, c.quote.market, c.quote.period,
