@@ -403,6 +403,8 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
     pool += [c for c in candidates if support[ckey(c)] and c not in pool]
     chosen: list[list[Candidate]] = []
     used: set[str] = set()
+    # цена конторы экспресса старше часа — пара не берётся (11.12.2026; только когда задано время сборки)
+    block_stale = now is not None and getattr(settings, "express_block_stale_quotes", False)
     for n in range(settings.express_max_per_day):
         best: tuple[tuple, list[Candidate]] | None = None
         available = [c for c in pool if c.match.id not in used]
@@ -412,7 +414,8 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
                 for combo in itertools.combinations(available, size):
                     if len({c.match.id for c in combo}) < size:  # два исхода одного матча — нельзя
                         continue
-                    totals = [t if not t.eligible or all(value_ok(c, q, settings) for c, q in zip(combo, t.quotes))
+                    totals = [t if not t.eligible or (all(value_ok(c, q, settings) for c, q in zip(combo, t.quotes))
+                                                      and not (t.stale and block_stale))
                               else replace(t, eligible=False) for t in combo_book_totals(list(combo), level, now)]
                     book = best_book(totals)  # цена проверяется у той конторы, где экспресс оформляется
                     if book is None:
@@ -529,7 +532,8 @@ def leg_payload(c: Candidate, competition: Competition, status: str, is_changed:
             "maxPct": round(max(c.view.probs) * 100, 1),
         },
         **({"sharp": {"book": c.sharp_book, "probabilityPct": round(c.sharp * 100, 1),
-                      "fairOdds": round(1 / c.sharp, 2), "edgePct": round((float(c.odds) * c.sharp - 1) * 100, 1)}}
+                      "fairOdds": round(1 / c.sharp, 2), "edgePct": round((float(c.odds) * c.sharp - 1) * 100, 1),
+                      "fetchedAt": ((getattr(c.match, "payload", None) or {}).get("sharp") or {}).get("fetchedAt")}}
            if c.sharp else {}),
     }
 
@@ -772,6 +776,31 @@ def experts_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], no
     return {"id": "st-experts", "title": "Мнения экспертов", "completedAt": _iso(now), "status": "completed", "note": note}
 
 
+def _shadow_leg(c: Candidate) -> dict[str, Any]:
+    return {"matchId": c.match.id, "market": c.quote.market, "period": c.quote.period, "side": c.quote.side,
+            "line": float(c.quote.line) if c.quote.line is not None else None, "odds": float(c.odds),
+            "bookmaker": c.quote.bookmaker, "probability": round(c.probability, 4)}
+
+
+def shadow_variants(unfiltered: list[Candidate], candidates: list[Candidate], settings: Settings, now: datetime,
+                    smap: dict, before: int, slots: int) -> dict[str, list[list[dict[str, Any]]]]:
+    """Теневые варианты отбора на тех же ценах (не публикуются, хранятся в отчёте как payload.shadow) — для
+    честного сравнения через 2–3 недели (11.12.2026, предложение Codex): «сначала поддержка экспертов» у №1 и
+    «статистика только предупреждает» (без фильтра)."""
+    def copy(**kw: Any) -> Any:
+        return (settings.model_copy(update=kw) if hasattr(settings, "model_copy") else SimpleNamespace(**{**vars(settings), **kw}))
+
+    out: dict[str, list[list[dict[str, Any]]]] = {}
+    try:
+        out["supportFirst"] = [[_shadow_leg(c) for c in combo] for combo in choose_expresses(
+            candidates, copy(express_first_probability_first=False), now=now, smap=smap, slot_offset=before)[:slots]]
+        out["statsWarnOnly"] = [[_shadow_leg(c) for c in combo] for combo in choose_expresses(
+            unfiltered, settings, now=now, smap=smap, slot_offset=before)[:slots]]
+    except Exception as exc:  # noqa: BLE001 — теневой расчёт не должен мешать сборке
+        log.warning("теневые варианты: %s", exc)
+    return out
+
+
 def stats_stage(rejected: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
     names = "; ".join(f"{r['participantA']} — {r['participantB']}: {r['outcomeText']}" for r in rejected[:5])
     note = (f"Не взяты исходы, против которых статистика команд по линии ставки (голы или очки против тотала, разница против форы): {len(rejected)}"
@@ -792,7 +821,8 @@ def precheck_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], n
 
 def build_expresses(db: Session, settings: Settings, local_date: str, now: datetime | None = None,
                     client: Any = None, stats: dict[str, int] | None = None, replace: bool = False,
-                    only: str | None = None, fresh: bool = False) -> list[ExpressReport]:
+                    only: str | None = None, fresh: bool = False,
+                    refresh: Any = None) -> list[ExpressReport]:
     """Собирает недостающие экспрессы на дату по уже загруженным коэффициентам. stats (если передан) получает
     число подходящих матчей и кандидатов — для оповещения о дне без экспрессов.
     replace=True — пересборка дня по текущим правилам: экспрессы бота получают новую версию с новыми событиями
@@ -834,22 +864,47 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         sharp_info = {"error": str(exc)[:200]}
     if stats is not None:
         stats["sharp"] = sharp_info
-    candidates = [c for m in matches if (c := best_candidate(m, quotes[m.id], settings))]
-    if _use_experts(settings):
-        candidates += expert_candidates(db, matches, quotes, settings, {ckey(c) for c in candidates})
+    use_experts = _use_experts(settings)
+
+    def collect() -> tuple[list[Candidate], dict, list, list, list[Candidate]]:
+        cands = [c for m in matches if (c := best_candidate(m, quotes[m.id], settings))]
+        if use_experts:
+            cands += expert_candidates(db, matches, quotes, settings, {ckey(c) for c in cands})
+        sm = experts_map(db, cands, settings) if use_experts else {}
+        er = experts_filter(cands, sm) if use_experts else []
+        unfiltered = list(cands)  # до фильтра статистики — для теневого варианта
+        sr = stats_filter(cands, settings)
+        return cands, sm, er, sr, unfiltered
+
+    candidates, smap, experts_rejected, stats_rejected, unfiltered = collect()
     if stats is not None:
         stats.update(matches=len(matches), candidates=len(candidates))
-    use_experts = _use_experts(settings)
-    smap = experts_map(db, candidates, settings) if use_experts else {}
-    experts_rejected = experts_filter(candidates, smap) if use_experts else []
-    stats_rejected = stats_filter(candidates, settings)
+    before = len(existing) - len(targets) if replace else len(existing)  # номер первого собираемого экспресса дня
+    if refresh is not None and candidates:
+        # Сборка в два прохода (11.12.2026, исследование Codex: в 6 из 14 сборок лучшая пара держалась на цене
+        # старше часа): кэфы матчей 2–3 лучших пар запрашиваются заново, отбор повторяется по свежим ценам
+        wide = (settings.model_copy(update={"express_max_per_day": slots + 2}) if hasattr(settings, "model_copy")
+                else SimpleNamespace(**{**vars(settings), "express_max_per_day": slots + 2}))
+        top = choose_expresses(candidates, wide, now=None, smap=smap, slot_offset=before)
+        top_ids = list(dict.fromkeys(c.match.id for combo in top for c in combo))
+        if top_ids:
+            try:
+                refreshed = refresh([m for m in matches if m.id in top_ids])
+            except Exception as exc:  # noqa: BLE001 — без обновления отбор идёт по прежним ценам (с проверкой возраста)
+                log.warning("обновление кэфов перед сборкой: %s", exc)
+                refreshed = 0
+            if stats is not None:
+                stats["refreshed"] = refreshed
+            for mid in top_ids:
+                quotes[mid] = latest_quotes(db, mid)
+            candidates, smap, experts_rejected, stats_rejected, unfiltered = collect()
     if stats is not None:
         stats["statsRejected"] = len(stats_rejected)
-    before = len(existing) - len(targets) if replace else len(existing)  # номер первого собираемого экспресса дня
     checks, rejected = precheck_candidates(db, settings, candidates, slots, now, client=client, smap=smap,
                                           fresh=fresh, slot_offset=before)
     combos = choose_expresses(candidates, settings, now=now, smap=smap, slot_offset=before)[:slots]
     slot_of = {id(c): before + i for i, c in enumerate(combos)}  # номер экспресса дня, под который подобран порог
+    shadow = shadow_variants(unfiltered, candidates, settings, now, smap, before, slots)
     if use_experts and getattr(settings, "express_second_requires_support", False):
         # один экспресс бот даёт всегда; второй и дальше — только надёжный: каждое событие поддерживают эксперты
         combos = [combo for n, combo in enumerate(combos)
@@ -918,6 +973,9 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
             reason = None
         payload = express_payload(report.id, report.title, local_date, legs, now,
                                   initial_stages(legs, now, settings.recheck_minutes), history)
+        slot = slot_of.get(id(combo), before + n)
+        if shadow:
+            payload["shadow"] = {k: v[slot - before] for k, v in shadow.items() if slot - before < len(v)}
         payload["buildMinTotal"] = build_threshold(payload["totalOdds"], settings, slot_of.get(id(combo), before + n))
         if checks:
             payload["verificationStages"].insert(1, precheck_stage(legs, rejected, now))

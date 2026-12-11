@@ -138,3 +138,37 @@ def test_value_checked_at_the_express_bookmaker() -> None:
     c2 = cand("m2", {"1xBet": "1.75", "Winline": "1.95"}, prob=0.58)
     [combo] = choose_expresses([c1, c2], cfg(express_build_min_total_odds=2.9, express_min_total_odds=2.9))
     assert {x.quote.bookmaker for x in combo} == {"1xBet.kz"}  # 1.70 × 1.75 = 2.98; у Winline 3.02, но 1.55 хуже рынка
+
+
+def test_stale_price_at_express_bookmaker_blocks_pair() -> None:
+    from datetime import timedelta
+
+    fresh, old = T, T - timedelta(hours=3)
+    c1 = cand("m1", {"1xBet": "1.80", "Winline": "1.85"}, prob=0.58, fetched={"Winline": old})
+    c2 = cand("m2", {"1xBet": "1.75", "Winline": "1.80"}, prob=0.58, fetched={"Winline": old})
+    s = cfg(express_block_stale_quotes=True)
+    [combo] = choose_expresses([c1, c2], s, now=fresh + timedelta(minutes=5))
+    assert {x.quote.bookmaker for x in combo} == {"1xBet.kz"}  # у Winline выше, но цена трёхчасовой давности
+    c3 = cand("m3", {"Winline": "1.80"}, prob=0.58, fetched={"Winline": old})
+    c4 = cand("m4", {"Winline": "1.75"}, prob=0.58, fetched={"Winline": old})
+    assert choose_expresses([c3, c4], s, now=fresh + timedelta(minutes=5)) == []  # только старая цена — выпуска нет
+    assert choose_expresses([c3, c4], cfg(), now=fresh + timedelta(minutes=5))
+
+
+def test_sharp_edge_follows_new_price() -> None:
+    from datetime import datetime, timedelta, timezone
+
+    from app.services.rationale import sync_sharp
+
+    leg = {"odds": 1.72, "selection": {"market": "win", "period": "regular_time", "side": "home", "line": None},
+           "sharp": {"book": "Pinnacle", "probabilityPct": 64.8, "fairOdds": 1.54, "edgePct": -3.4,
+                     "fetchedAt": "2026-12-09T05:00:00Z"}}
+    old_match = SimpleNamespace(sport="football", payload={"sharp": {"book": "Pinnacle", "probs": {"win:home:": 0.648},
+                                                                     "fetchedAt": "2026-12-09T05:00:00Z"}})
+    sync_sharp(old_match, leg)
+    assert leg["sharp"]["edgePct"] == 11.5 and leg["sharp"]["stale"]  # прежняя оценка к новому кэфу, с пометкой
+    now = datetime.now(timezone.utc).isoformat()
+    new_match = SimpleNamespace(sport="football", payload={"sharp": {"book": "Pinnacle", "probs": {"win:home:": 0.6},
+                                                                     "fetchedAt": now}})
+    sync_sharp(new_match, leg)
+    assert leg["sharp"]["probabilityPct"] == 60.0 and leg["sharp"]["edgePct"] == 3.2 and "stale" not in leg["sharp"]

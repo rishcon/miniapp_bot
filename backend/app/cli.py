@@ -288,8 +288,11 @@ def main() -> None:
                 if args.command == "build":
                     local_date = args.date or game_day_iso(now, settings.timezone_default)
                     fetched = fetch_candidate_odds(clients, settings, local_date, now)
+                    from app.services.match_refresh import refresh_for_build
+
                     reports = build_expresses(db, settings, local_date, now, replace=getattr(args, "replace", False) or bool(getattr(args, "only", None)),
-                                              only=getattr(args, "only", None), fresh=getattr(args, "fresh", False))
+                                              only=getattr(args, "only", None), fresh=getattr(args, "fresh", False),
+                                              refresh=refresh_for_build(db, settings, now))
                     notify_built(db, settings, reports)
                     from app.ai.explainer import explain_pending
 

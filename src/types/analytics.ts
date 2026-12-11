@@ -566,7 +566,7 @@ export interface ExpressLeg {
   /** Мнения экспертов о нашем исходе (с учётом линий) — учитываются при отборе. */
   experts?: { stance: 'for' | 'against' | 'neutral'; support: number; against: number; total: number; ai?: string | null; aiStance?: string | null };
   /** Честная цена по Pinnacle/бирже: вероятность, честный кэф и насколько наш кэф выгоднее (+) или хуже (−). */
-  sharp?: { book: string; probabilityPct: number; fairOdds: number; edgePct: number };
+  sharp?: { book: string; probabilityPct: number; fairOdds: number; edgePct: number; fetchedAt?: string | null; stale?: boolean };
   /** Сводка мнений по матчу (как в карточке матча). */
   expertsCard?: ExpertsSummary | null;
   /** Итог события (сервер): ждёт окончания, идёт или рассчитан. */

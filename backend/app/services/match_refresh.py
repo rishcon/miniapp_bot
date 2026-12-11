@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import logging
 from typing import Any
 
 from sqlalchemy import select
@@ -18,6 +19,8 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.models import Match, SyncRun, utcnow
+
+log = logging.getLogger("sportiq.match_refresh")
 
 MANUAL_COOLDOWN = timedelta(seconds=60)
 AUTO_MIN_AGE = timedelta(minutes=10)
@@ -128,3 +131,18 @@ def refresh_odds(db: Session, settings: Settings, match: Match, now: datetime | 
     if run.status != "ok":
         return _result(False, "Не удалось обновить — попробуйте позже.")
     return _result(True, "Коэффициенты обновлены.", requests=run.requests_made, updatedAt=_iso(now))
+
+
+def refresh_for_build(db: Session, settings: Settings, now: datetime | None = None):
+    """Функция для сборки в два прохода: заново запрашивает коэффициенты матчей лучших пар перед публикацией.
+    Возвращает число обновлённых матчей."""
+    def run(matches: list[Match]) -> int:
+        n = 0
+        for m in matches:
+            try:
+                if refresh_odds(db, settings, m, now).get("refreshed"):
+                    n += 1
+            except Exception as exc:  # noqa: BLE001 — сбой одного матча не мешает остальным
+                log.warning("обновление кэфов %s перед сборкой: %s", m.id, exc)
+        return n
+    return run

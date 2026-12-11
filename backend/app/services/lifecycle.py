@@ -412,7 +412,7 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
 
 
 # Поля отчёта, которых нет в express_payload и которые переходят в новую версию
-CARRY_KEYS = ("rejectedCandidates", "custom", "aiExplanation", "buildMinTotal")
+CARRY_KEYS = ("rejectedCandidates", "custom", "aiExplanation", "buildMinTotal", "shadow")
 
 
 def _total_odds_warning(legs: list[dict[str, Any]], settings: Settings, payload: dict[str, Any] | None = None) -> list[str]:

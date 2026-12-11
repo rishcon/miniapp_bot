@@ -142,9 +142,19 @@ def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, 
     if sh.get("fairOdds"):
         edge = sh["edgePct"]
         verdict = f"наш кэф выгоднее честного на {edge:.1f}%" if edge >= 0 else f"наш кэф ниже честного на {abs(edge):.1f}%"
+        when = ""
+        if sh.get("stale") and sh.get("fetchedAt"):
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+
+            try:
+                t = datetime.fromisoformat(str(sh["fetchedAt"]).replace("Z", "+00:00")).astimezone(ZoneInfo("Asia/Almaty"))
+                when = f" (оценка на {t:%d.%m %H:%M}, новее нет)"
+            except ValueError:
+                when = " (оценка устарела)"
         points.append(_point(
-            f"Честная цена по {sh['book']}: вероятность около {sh['probabilityPct']:.0f}%, честный кэф {sh['fairOdds']:.2f} — "
-            f"{verdict}.", FOR if edge >= 0 else NEUTRAL, "sharp"))
+            f"Честная цена по {sh['book']}{when}: вероятность около {sh['probabilityPct']:.0f}%, честный кэф "
+            f"{sh['fairOdds']:.2f} — {verdict} (кэф {float(leg.get('odds') or 0):.2f}).", FOR if edge >= 0 else NEUTRAL, "sharp"))
 
     recent = {"home": card.get("recentA") or [], "away": card.get("recentB") or []}
 
@@ -380,6 +390,32 @@ def stats_against(points: list[dict[str, str]]) -> list[str]:
     return [p["text"] for p in stat if p["stance"] == AGAINST]
 
 
+def sync_sharp(match: Any, leg: dict[str, Any], now: Any = None) -> None:
+    """Сравнение с честной ценой (Pinnacle) — по текущему кэфу события у конторы экспресса. Свежая оценка в
+    карточке — вероятность и честный кэф обновляются; свежей нет — прежняя оценка остаётся с датой (stale),
+    а отклонение пересчитывается к новому кэфу (11.12.2026: кэф 1.49 → 1.72, а в обосновании оставалось −3,4%)."""
+    from app.services.sharp import fair_prob
+
+    sel = leg.get("selection") or {}
+    line = sel.get("line")
+    fp = None
+    try:
+        fp = fair_prob(match, sel.get("market"), sel.get("period"), sel.get("side"), line)
+    except Exception:  # noqa: BLE001
+        fp = None
+    old = leg.get("sharp")
+    odds = float(leg.get("odds") or 0)
+    if fp is not None:
+        p_, book = fp
+        fetched = ((match.payload or {}).get("sharp") or {}).get("fetchedAt")
+        leg["sharp"] = {"book": book, "probabilityPct": round(p_ * 100, 1), "fairOdds": round(1 / p_, 2),
+                        "edgePct": round((odds * p_ - 1) * 100, 1), "fetchedAt": fetched}
+    elif old and old.get("probabilityPct"):
+        p_ = old["probabilityPct"] / 100
+        leg["sharp"] = {**old, "edgePct": round((odds * p_ - 1) * 100, 1), "stale": True,
+                        "fetchedAt": old.get("fetchedAt") or ((match.payload or {}).get("sharp") or {}).get("fetchedAt")}
+
+
 def attach(db: Any, legs: list[dict[str, Any]]) -> None:
     """Обоснование каждого события по актуальной карточке матча (на месте), с отдыхом и перелётами."""
     from datetime import timezone
@@ -391,6 +427,7 @@ def attach(db: Any, legs: list[dict[str, Any]]) -> None:
         m = db.get(Match, leg.get("matchId")) if leg.get("matchId") else None
         if m is None:
             continue
+        sync_sharp(m, leg)
         sched = None
         try:
             start = m.start_time if m.start_time.tzinfo else m.start_time.replace(tzinfo=timezone.utc)

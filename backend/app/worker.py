@@ -240,7 +240,9 @@ def build_if_due(clients: dict[str, ApiSportsClient], settings: Settings, now: d
         fetched = fetch_candidate_odds(clients, settings, local_date, now)
         with SessionLocal() as db:
             stats: dict[str, int] = {}
-            reports = build_expresses(db, settings, local_date, now, stats=stats)
+            from app.services.match_refresh import refresh_for_build
+
+            reports = build_expresses(db, settings, local_date, now, stats=stats, refresh=refresh_for_build(db, settings, now))
             notify_built(db, settings, reports)
             bot_reports = db.scalar(select(func.count()).select_from(ExpressReport).where(
                 ExpressReport.date == local_date, ExpressReport.is_demo.is_(False),

@@ -472,3 +472,24 @@ def test_backed_candidates_join_pool_and_full_support_wins() -> None:
     # №1 (с 11.12.2026): сначала вероятность — 0.36 против 0.25, эксперты решают только при разнице до 2 п. п.
     first = choose_expresses(likely + backed, s, top_k=4, smap=smap)
     assert {c.match.id for c in first[0]} <= {"p0", "p1", "p2", "p3"}
+
+
+def test_two_pass_build_refreshes_top_pairs_and_keeps_shadow(day) -> None:
+    """Сборка в два прохода: кэфы матчей лучших пар запрашиваются заново до выбора; теневые варианты отбора
+    хранятся в отчёте (payload.shadow)."""
+    _api, _client, ids = day
+    s = settings_for_test()
+    asked: list[str] = []
+
+    def refresh(matches):
+        asked.extend(m.id for m in matches)
+        return len(matches)
+
+    stats: dict = {}
+    with SessionLocal() as db:
+        reports = build_expresses(db, s, DAY, NOW, stats=stats, refresh=refresh)
+        assert reports and asked and stats["refreshed"] == len(asked)
+        legs = {leg["matchId"] for r in reports for leg in r.versions[-1].payload["legs"]}
+        assert legs <= set(asked)  # опубликованы только пары, чьи цены перепроверены
+        shadow = reports[0].versions[-1].payload["shadow"]
+        assert set(shadow) == {"supportFirst", "statsWarnOnly"} and shadow["supportFirst"][0]["matchId"]

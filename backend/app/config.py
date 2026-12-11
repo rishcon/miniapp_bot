@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     # поддержка раньше вероятности дала пару 31% вместо 41%). У №2 — по-прежнему сначала поддержка экспертов.
     express_first_probability_first: bool = True
     express_support_tolerance: float = 0.02
+    # Пара не берётся, если цена у конторы экспресса старше часа (ODDS_STALE_AFTER); перед этим кэфы 2–3 лучших
+    # пар запрашиваются заново (сборка в два прохода). 11.12.2026, исследование Codex.
+    express_block_stale_quotes: bool = True
     # Сколько событий в экспрессе бота (через запятую: «2» или «2,3»). С 10.12.2026 — только 2: при том же общем
     # кэфе 3 события проходят реже (маржа с каждого события; история 01.08.2025–09.12.2026: 25% против 29%)
     express_leg_counts: Annotated[list[int], NoDecode] = Field(default_factory=lambda: [2])

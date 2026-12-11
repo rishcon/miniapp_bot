@@ -230,6 +230,11 @@ export function ExpressDetailPage({
                         Честный кэф по {leg.sharp.book}: <span className="tabular-nums">{leg.sharp.fairOdds.toFixed(2)}</span>
                         {' '}({leg.sharp.probabilityPct.toFixed(0)}%) · наш {leg.odds.toFixed(2)} —{' '}
                         {leg.sharp.edgePct >= 0 ? `выгоднее на ${leg.sharp.edgePct.toFixed(1)}%` : `ниже на ${Math.abs(leg.sharp.edgePct).toFixed(1)}%`}
+                        {leg.sharp.stale && leg.sharp.fetchedAt && (
+                          <span className="text-[#8E8E93]">
+                            {' '}· оценка от {new Date(leg.sharp.fetchedAt).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        )}
                       </p>
                     )}
                     <LegExperts leg={leg} />
