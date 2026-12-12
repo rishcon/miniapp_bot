@@ -108,3 +108,19 @@ def test_auth_error_offline(tmp_path: Path) -> None:
         counts = tg.collect_posts(db, s, now, reader=FakeReader([], auth=True))
         assert counts.get("authError")
         assert db.get(DataSource, "telegram").status == "offline"
+
+
+def test_provider_result_without_bookmaker() -> None:
+    """Мнение эксперта о теннисе — без конторы: расчёт не падает (09–12.12 KeyError ронял цикл экспертов)."""
+    from types import SimpleNamespace
+
+    from app.services import flashscore_odds as fo
+
+    with SessionLocal() as db:
+        fm = SimpleNamespace(id=-1)
+        orig = fo.match_sport, fo.is_swapped
+        fo.match_sport, fo.is_swapped = (lambda db, fm: "tennis"), (lambda fm: False)
+        try:
+            assert fo.provider_result(db, fm, {"market": "win", "period": "match", "side": "home", "line": None}) is None
+        finally:
+            fo.match_sport, fo.is_swapped = orig

@@ -468,8 +468,19 @@ def experts_step(settings: Settings, now: datetime) -> None:
             with SessionLocal() as db:
                 report = run_cycle(db, settings, now)
             logger.info("Эксперты: %s", report)
-        except BaseException:  # noqa: BLE001 — SystemExit из сторонней библиотеки иначе молча завершает поток
+        except BaseException as exc:  # noqa: BLE001 — SystemExit из сторонней библиотеки иначе молча завершает поток
             logger.exception("Цикл экспертов завершился ошибкой")
+            try:  # не молча: 09–12.12 цикл падал каждый час трое суток, и этого никто не видел
+                from app.services.monitoring import _send
+
+                with SessionLocal() as db:
+                    _send(db, settings, f"experts-crash:{now:%Y-%m-%d}",
+                          f"⚠️ SPORTIQ: цикл мнений экспертов завершился ошибкой ({type(exc).__name__}: "
+                          f"{str(exc)[:200]}). Прогнозы не рассчитываются, карточки не обновляются — смотрите "
+                          "логи worker.")
+                    db.commit()
+            except Exception:  # noqa: BLE001
+                logger.exception("Не удалось отправить оповещение о сбое цикла экспертов")
 
     _experts_thread = threading.Thread(target=run, name="experts", daemon=True)
     _experts_thread.start()

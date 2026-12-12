@@ -241,12 +241,14 @@ def provider_result(db: Session, fm: FootballMatch, selection: dict[str, Any]) -
 
     sport, swapped = match_sport(db, fm), is_swapped(fm)
     want_line = None if selection.get("line") is None else Decimal(str(selection["line"]))
+    # мнение эксперта — без конторы: годится расчёт любой (у события экспресса — только своей)
+    want_book = canonical_bookmaker(selection["bookmaker"]) if selection.get("bookmaker") else None
     for r in db.scalars(select(OddsOpenLatest).where(OddsOpenLatest.football_match_id == fm.id)
                         .order_by(OddsOpenLatest.fetched_at.desc(), OddsOpenLatest.id.desc())):
         odd = normalize_row(r, sport, swapped)
         if odd is None or odd.market != selection["market"] or odd.period != selection["period"] or odd.side != selection["side"]:
             continue
-        if odd.line != want_line or canonical_bookmaker(odd.bookmaker) != canonical_bookmaker(selection["bookmaker"]):
+        if odd.line != want_line or (want_book is not None and canonical_bookmaker(odd.bookmaker) != want_book):
             continue
         if r.result in RESULT_MAP:
             return RESULT_MAP[r.result]
