@@ -291,16 +291,21 @@ def main() -> None:
                 if args.command == "build":
                     local_date = args.date or game_day_iso(now, settings.timezone_default)
                     fetched = fetch_candidate_odds(clients, settings, local_date, now)
-                    from app.services.match_refresh import refresh_for_build
+                    from app.services.match_refresh import prefetch_missing_books, refresh_for_build
 
+                    stats: dict = {}
                     reports = build_expresses(db, settings, local_date, now, replace=getattr(args, "replace", False) or bool(getattr(args, "only", None)),
                                               only=getattr(args, "only", None), fresh=getattr(args, "fresh", False),
-                                              refresh=refresh_for_build(db, settings, now))
+                                              refresh=refresh_for_build(db, settings, now),
+                                              prefetch=prefetch_missing_books(db, settings, now), stats=stats)
                     notify_built(db, settings, reports)
                     from app.ai.explainer import explain_pending
 
                     explain_pending(db, settings)
                     print(f"Коэффициенты получены для {fetched} матчей; экспрессов собрано: {len(reports)}")
+                    print(f"  матчей {stats.get('matches', 0)}, кандидатов {stats.get('candidates', 0)}; не хватало конторы "
+                          f"{stats.get('shortOfBooks', 0)}, дозапрошено {stats.get('prefetched', 0)}, "
+                          f"осталось без конторы {stats.get('stillShort', 0)}")
                     for r in reports:
                         p = r.versions[-1].payload
                         print(f"  {r.title} · кэф {p['totalOdds']:.2f} · {p['status']}")

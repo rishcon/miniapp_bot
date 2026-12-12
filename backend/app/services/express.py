@@ -20,7 +20,10 @@ market-v1 НЕ является прогнозной моделью. Он выб
 
 from __future__ import annotations
 
+from collections import Counter
+import hashlib
 import itertools
+import json
 import logging
 from types import SimpleNamespace
 import math
@@ -136,6 +139,7 @@ class Candidate:
     sharp: float | None = None  # честная вероятность по Pinnacle/бирже (The Odds API), если есть
     sharp_book: str | None = None
     adjusted: float | None = None  # вероятность рынка с поправкой (футбол: recalibrate), если нет Pinnacle
+    origin: str = "market"  # market — самый вероятный исход матча по рынку; experts — исход, выбранный экспертами
 
     def offer(self, bookmaker: str) -> Quote | None:
         """Котировка того же исхода (рынок, период, сторона, линия) у конкретной конторы."""
@@ -180,7 +184,10 @@ def with_sharp(cand: Candidate, settings: Settings) -> Candidate | None:
     slope = float(getattr(settings, "express_football_recal_slope", 0.0) or 0.0)
     if getattr(cand.match, "sport", None) == "football" and slope > 0:
         cand = replace(cand, adjusted=recalibrate(cand.view.median, slope))
-    return cand if cand.expected_value >= 0.95 else None
+    # Цена проверяется по рынку без поправки — так же, как value_ok у конторы экспресса. С 11.12 здесь стояла
+    # вероятность с поправкой: отбор брал самый вероятный исход с плохой ценой, value_ok отбрасывал его у всех
+    # контор, и матч выпадал целиком (13.12.2026, отчёт Codex: 22 из 36 футбольных кандидатов 12.12).
+    return cand if float(cand.odds) * cand.view.median >= 0.95 else None
 
 
 def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Candidate | None:
@@ -210,6 +217,49 @@ def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Can
         if best is None or (cand.probability, cand.expected_value) > (best.probability, best.expected_value):
             best = cand
     return best
+
+
+class _AtMostBooks:
+    """Те же настройки, но минимум контор не выше n — чтобы найти матчи, которым не хватает одной конторы."""
+
+    def __init__(self, base: Any, n: int) -> None:
+        self._base, self._n = base, n
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._base, name)
+
+    def min_bookmakers_for(self, *args: Any, **kwargs: Any) -> int:
+        return min(self._n, self._base.min_bookmakers_for(*args, **kwargs))
+
+
+def short_of_books(matches: list[Match], quotes: dict[str, list[Quote]], settings: Settings) -> list[Match]:
+    """Матчи без кандидата по правилу числа контор, у которых допустимый исход есть хотя бы у двух контор:
+    обычно не хватает Olimpbet — фоновый цикл его не запрашивает (13.12.2026, отчёт Codex: в 5 утренних сборках
+    8–12.12 — 53 баскетбольных и 21 футбольный матч; к матчу у Olimpbet та же линия была у 27 и 21)."""
+    relaxed = _AtMostBooks(settings, 2)
+    found = []
+    for m in matches:
+        if not quotes.get(m.id) or best_candidate(m, quotes[m.id], settings) is not None:
+            continue
+        c = best_candidate(m, quotes[m.id], relaxed)  # type: ignore[arg-type]
+        if c is not None:
+            found.append((c.probability, m))
+    # сначала самые вероятные исходы — при ограничении числа запросов дозапрашиваются те, что ближе к отбору
+    return [m for _, m in sorted(found, key=lambda x: -x[0])]
+
+
+RULE_KEYS = ("express_slot_min_totals", "express_fallback_min_total_odds", "express_leg_counts", "express_leg_min_odds",
+             "express_leg_max_odds", "express_min_bookmakers", "express_min_bookmakers_by_sport",
+             "express_football_recal_slope", "express_probability_first", "express_support_tolerance",
+             "express_stats_filter", "express_skip_weak_segments", "express_experts_enabled",
+             "express_second_requires_support", "express_block_stale_quotes", "ai_precheck_veto")
+
+
+def rules_snapshot(settings: Settings) -> dict[str, Any]:
+    """Правила отбора на момент сборки — для журнала (сравнение версий алгоритма)."""
+    rules = {k: getattr(settings, k, None) for k in RULE_KEYS}
+    rules = json.loads(json.dumps(rules, default=str))
+    return {"method": METHOD, "hash": hashlib.sha1(json.dumps(rules, sort_keys=True).encode()).hexdigest()[:8], **rules}
 
 
 def ckey(c: Candidate) -> tuple:
@@ -313,7 +363,7 @@ def expert_candidates(db: Session, matches: list[Match], quotes: dict[str, list[
             c = candidate_for(m, quotes.get(m.id) or [], settings, sel)
             if c is not None and ckey(c) not in have:
                 have.add(ckey(c))
-                out.append(c)
+                out.append(replace(c, origin="experts"))
     return out
 
 
@@ -399,10 +449,12 @@ def slot_levels(settings: Settings, slot: int) -> list[float]:
 
 def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int = 40,
                      now: datetime | None = None, smap: dict[tuple, dict[str, Any]] | None = None,
-                     slot_offset: int = 0) -> list[list[Candidate]]:
+                     slot_offset: int = 0, min_leg_prob: float = 0.0) -> list[list[Candidate]]:
     """До express_max_per_day непересекающихся комбинаций с максимальной совместной рыночной вероятностью,
     которые целиком есть хотя бы у одной конторы с общим кэфом ≥ минимума. События возвращаются с котировками
-    конторы, у которой общий кэф комбинации наибольший."""
+    конторы, у которой общий кэф комбинации наибольший.
+    min_leg_prob > 0 (только теневой вариант): сначала пары, где у каждого события вероятность рынка без поправок
+    не ниже порога; если таких нет — обычный выбор (13.12.2026, гипотеза Codex: на архиве +3,7 п. п., не доказано)."""
     # пул шире «самых вероятных»: у них кэфы ~1.40–1.60, и пара из них не набирает общий кэф (08.12: 12 → 0 экспрессов)
     pool = sorted(candidates, key=lambda c: (c.probability, c.expected_value), reverse=True)[:top_k]
     # при сборке — общий кэф с запасом (к матчу кэфы обычно проседают); проверка и пересчёт — по основному минимуму.
@@ -441,6 +493,8 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
                     joint = math.prod(c.probability for c in combo)
                     backed = sum(support[ckey(c)] for c in combo)
                     options.append((joint, backed / size, backed == size, -size, pin(list(combo), book)))
+            if options and min_leg_prob > 0:
+                options = [o for o in options if all(c.view.median >= min_leg_prob for c in o[4])] or options
             if options:
                 best = pick_option(options, settings, slot_offset + n)
                 break
@@ -511,7 +565,9 @@ def best_total(rows: list[dict[str, Any]], prefer: str | None = None) -> dict[st
 # --- payload ---------------------------------------------------------------
 
 
-def leg_payload(c: Candidate, competition: Competition, status: str, is_changed: bool = False) -> dict[str, Any]:
+def leg_payload(c: Candidate, competition: Competition, status: str, is_changed: bool = False,
+                at: datetime | None = None) -> dict[str, Any]:
+    """Событие экспресса. at — время выбора (оценка рынка в поле market — на этот момент)."""
     p = c.match.payload
     return {
         "id": f"leg-{c.match.id}",
@@ -543,12 +599,14 @@ def leg_payload(c: Candidate, competition: Competition, status: str, is_changed:
             "market": c.quote.market, "period": c.quote.period, "side": c.quote.side,
             "line": None if c.quote.line is None else str(c.quote.line), "bookmaker": c.quote.bookmaker,
         },
-        "market": {
+        "market": {  # оценка рынка на момент выбора — не меняется; после смены кэфов новая — в marketNow
             "bookmakers": c.view.bookmakers,
             "probabilityPct": round(c.view.median * 100, 1),
             "minPct": round(min(c.view.probs) * 100, 1),
             "maxPct": round(max(c.view.probs) * 100, 1),
+            "at": _iso(_utc(at or c.quote.fetched_at)),
         },
+        "pickedBy": c.origin,
         **({"sharp": {"book": c.sharp_book, "probabilityPct": round(c.sharp * 100, 1),
                       "fairOdds": round(1 / c.sharp, 2), "edgePct": round((float(c.odds) * c.sharp - 1) * 100, 1),
                       "fetchedAt": ((getattr(c.match, "payload", None) or {}).get("sharp") or {}).get("fetchedAt")}}
@@ -561,8 +619,14 @@ def _compare_text(leg: dict[str, Any]) -> str:
     return "" if not others else " (" + ", ".join(f"{c['bookmaker']} {c['odds']:.2f}" for c in others) + ")"
 
 
+def market_estimate(leg: dict[str, Any]) -> dict[str, Any]:
+    """Оценка рынка для показа: после смены кэфов — пересчитанная (marketNow), иначе на момент выбора."""
+    now = leg.get("marketNow") or {}
+    return now if now.get("probabilityPct") is not None else (leg.get("market") or {})
+
+
 def leg_reasoning(leg: dict[str, Any]) -> str:
-    m = leg["market"]
+    m = market_estimate(leg)
     return (
         f"Коэффициент {leg['oddsQuote']['bookmaker']}: {leg['odds']:.2f}{_compare_text(leg)}. "
         f"Исход котируют {m['bookmakers']} букмекеров; "
@@ -797,14 +861,15 @@ def experts_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], no
 def _shadow_leg(c: Candidate) -> dict[str, Any]:
     return {"matchId": c.match.id, "market": c.quote.market, "period": c.quote.period, "side": c.quote.side,
             "line": float(c.quote.line) if c.quote.line is not None else None, "odds": float(c.odds),
-            "bookmaker": c.quote.bookmaker, "probability": round(c.probability, 4)}
+            "bookmaker": c.quote.bookmaker, "probability": round(c.probability, 4),
+            "marketProbability": round(c.view.median, 4), "sport": getattr(c.match, "sport", None)}
 
 
 def shadow_variants(unfiltered: list[Candidate], candidates: list[Candidate], settings: Settings, now: datetime,
                     smap: dict, before: int, slots: int) -> dict[str, list[list[dict[str, Any]]]]:
-    """Теневые варианты отбора на тех же ценах (не публикуются, хранятся в отчёте как payload.shadow) — для
-    честного сравнения через 2–3 недели (11.12.2026, предложение Codex): «сначала поддержка экспертов» у №1 и
-    «статистика только предупреждает» (без фильтра)."""
+    """Теневые варианты отбора на тех же ценах (не публикуются, хранятся в отчёте как payload.shadow и в журнале
+    сборки) — для честного сравнения через 2–3 недели (11.12.2026, предложение Codex): «сначала поддержка
+    экспертов» у №1, «статистика только предупреждает» (без фильтра); с 13.12 — «оба события от 55%» (both55)."""
     def copy(**kw: Any) -> Any:
         return (settings.model_copy(update=kw) if hasattr(settings, "model_copy") else SimpleNamespace(**{**vars(settings), **kw}))
 
@@ -814,6 +879,8 @@ def shadow_variants(unfiltered: list[Candidate], candidates: list[Candidate], se
             candidates, copy(express_probability_first=False), now=now, smap=smap, slot_offset=before)[:slots]]
         out["statsWarnOnly"] = [[_shadow_leg(c) for c in combo] for combo in choose_expresses(
             unfiltered, settings, now=now, smap=smap, slot_offset=before)[:slots]]
+        out["both55"] = [[_shadow_leg(c) for c in combo] for combo in choose_expresses(
+            candidates, settings, now=now, smap=smap, slot_offset=before, min_leg_prob=0.55)[:slots]]
     except Exception as exc:  # noqa: BLE001 — теневой расчёт не должен мешать сборке
         log.warning("теневые варианты: %s", exc)
     return out
@@ -840,9 +907,10 @@ def precheck_stage(legs: list[dict[str, Any]], rejected: list[dict[str, Any]], n
 def build_expresses(db: Session, settings: Settings, local_date: str, now: datetime | None = None,
                     client: Any = None, stats: dict[str, int] | None = None, replace: bool = False,
                     only: str | None = None, fresh: bool = False,
-                    refresh: Any = None) -> list[ExpressReport]:
+                    refresh: Any = None, prefetch: Any = None) -> list[ExpressReport]:
     """Собирает недостающие экспрессы на дату по уже загруженным коэффициентам. stats (если передан) получает
-    число подходящих матчей и кандидатов — для оповещения о дне без экспрессов.
+    статистику отбора по шагам — для оповещения о дне без экспрессов и журнала сборки (sync_runs.details).
+    prefetch — дозапрос контор для матчей, которым до правила числа контор не хватает одной (short_of_books).
     replace=True — пересборка дня по текущим правилам: экспрессы бота получают новую версию с новыми событиями
     (прежние версии сохраняются); правило «за 8 часов» считается от первой сборки, матч — не раньше чем через час."""
     now = now or utcnow()
@@ -875,6 +943,22 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     from app.services import sharp
 
     quotes = {m.id: latest_quotes(db, m.id) for m in matches}
+    if stats is not None:
+        stats.update(rules=rules_snapshot(settings), slotOffset=len(existing) - len(targets) if replace else len(existing),
+                     slots=slots, matchesBySport=dict(Counter(m.sport for m in matches)))
+    if prefetch is not None and matches:
+        short = short_of_books(matches, quotes, settings)
+        got = 0
+        if short:
+            try:
+                got = prefetch(short)
+            except Exception as exc:  # noqa: BLE001 — без дозапроса отбор идёт по тем кэфам, что есть
+                log.warning("дозапрос контор перед сборкой: %s", exc)
+            for m in short:
+                quotes[m.id] = latest_quotes(db, m.id)
+        if stats is not None:
+            stats.update(shortOfBooks=len(short), prefetched=got,
+                         stillShort=len(short_of_books(short, quotes, settings)) if short else 0)
     try:  # цены Pinnacle/бирж для турниров, где есть кэфы наших контор (в пределах лимита кредитов)
         sharp_info = sharp.ensure(db, settings, [m for m in matches if quotes[m.id]], now)
     except Exception as exc:  # noqa: BLE001 — без цен Pinnacle сборка идёт как раньше
@@ -923,6 +1007,13 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     combos = choose_expresses(candidates, settings, now=now, smap=smap, slot_offset=before)[:slots]
     slot_of = {id(c): before + i for i, c in enumerate(combos)}  # номер экспресса дня, под который подобран порог
     shadow = shadow_variants(unfiltered, candidates, settings, now, smap, before, slots)
+    if stats is not None:  # журнал попытки — и для дней без опубликованного экспресса
+        stats.update(
+            candidates=len(candidates), candidatesBySport=dict(Counter(c.match.sport for c in candidates)),
+            expertCandidates=sum(1 for c in candidates if c.origin == "experts"), expertsRejected=len(experts_rejected),
+            precheckRejected=len(rejected),
+            noValueBook=sum(1 for c in candidates if not any(value_ok(c, q, settings) for q in c.compare)),
+            combos=[[_shadow_leg(c) for c in combo] for combo in combos], shadow=shadow)
     if use_experts and getattr(settings, "express_second_requires_support", False):
         # один экспресс бот даёт всегда; второй и дальше — только надёжный: каждое событие поддерживают эксперты
         combos = [combo for n, combo in enumerate(combos)
@@ -950,7 +1041,7 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
     created = []
     for n, combo in enumerate(combos):
         comps = {c.id: c for c in db.scalars(select(Competition).where(Competition.id.in_([x.match.competition_id for x in combo])))}
-        legs = [leg_payload(c, comps[c.match.competition_id], "preliminary") for c in combo]
+        legs = [leg_payload(c, comps[c.match.competition_id], "preliminary", at=now) for c in combo]
         for c, leg in zip(combo, legs):
             if ckey(c) in checks:
                 leg["precheck"] = leg_precheck(checks[ckey(c)])

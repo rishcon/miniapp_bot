@@ -317,6 +317,43 @@ def test_settle_writes_history(day) -> None:
         assert sorted((e.id, e.status) for e in db.scalars(select(HistoryEvent).where(HistoryEvent.date == DAY))) == before
 
 
+def test_settle_completes_later_events_of_lost_express(day) -> None:
+    """Экспресс решён проигрышем первого события, второй матч заканчивается позже: его итог дописывается в
+    карточку «Истории», итог экспресса не меняется (13.12.2026: 39 событий оставались «ожидается»)."""
+    _api, _client, ids = day
+    s = settings_for_test()
+    with SessionLocal() as db:
+        report = build_expresses(db, s, DAY, NOW)[0]
+        first, second = report.versions[-1].payload["legs"][:2]
+
+        def finish(leg, want):
+            sel = leg["selection"]
+            line = Decimal(sel["line"]) if sel["line"] else None
+            for h, a in itertools.product(range(6), repeat=2):
+                if want is None or settle_selection(sel["market"], sel["side"], line, h, a) == want:
+                    m = db.get(Match, leg["matchId"])
+                    m.status = "finished"
+                    m.payload = {**m.payload, "status": "finished", "score": f"{h}:{a}",
+                                 "periodScores": [{"label": "Основное время", "home": h, "away": a}]}
+                    db.commit()
+                    return
+            raise AssertionError("нет подходящего счёта")
+
+        finish(first, "lost")
+        settle(db, s)
+        hx = db.get(HistoryExpress, f"hx-{report.id}")
+        assert hx.status == "lost"
+        assert {l["matchId"]: l["status"] for l in hx.payload["legs"]}[second["matchId"]] == "pending"
+        finish(second, None)
+        settle(db, s)
+        db.refresh(hx)
+        nested = {l["matchId"]: l for l in hx.payload["legs"]}
+        he = db.get(HistoryEvent, f"he-{report.id}-{second['matchId']}")
+        assert hx.status == "lost" and nested[second["matchId"]]["status"] == he.status != "pending"
+        assert nested[second["matchId"]]["actualScore"] == he.payload["actualScore"]
+        assert nested[first["matchId"]]["status"] == "lost"
+
+
 def test_choose_expresses_respects_limits() -> None:
     from types import SimpleNamespace as NS
 
@@ -488,9 +525,15 @@ def test_two_pass_build_refreshes_top_pairs_and_keeps_shadow(day) -> None:
 
     stats: dict = {}
     with SessionLocal() as db:
-        reports = build_expresses(db, s, DAY, NOW, stats=stats, refresh=refresh)
+        reports = build_expresses(db, s, DAY, NOW, stats=stats, refresh=refresh, prefetch=lambda ms: len(ms))
         assert reports and asked and stats["refreshed"] == len(asked)
+        assert stats["prefetched"] == stats["shortOfBooks"] >= 0 and "stillShort" in stats
         legs = {leg["matchId"] for r in reports for leg in r.versions[-1].payload["legs"]}
         assert legs <= set(asked)  # опубликованы только пары, чьи цены перепроверены
         shadow = reports[0].versions[-1].payload["shadow"]
-        assert set(shadow) == {"supportFirst", "statsWarnOnly"} and shadow["supportFirst"][0]["matchId"]
+        assert set(shadow) == {"supportFirst", "statsWarnOnly", "both55"} and shadow["supportFirst"][0]["matchId"]
+        # журнал попытки: правила, счётчики по шагам, найденные пары и теневые варианты (13.12.2026)
+        assert stats["rules"]["method"] == "market-v1" and len(stats["rules"]["hash"]) == 8
+        assert stats["candidates"] >= 2 and stats["combos"] and set(stats["shadow"]) == set(shadow)
+        assert stats["noValueBook"] == 0  # у каждого кандидата хотя бы одна контора проходит проверку цены
+        json.dumps(stats, default=str)

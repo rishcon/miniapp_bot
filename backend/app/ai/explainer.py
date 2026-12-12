@@ -116,9 +116,14 @@ def build_facts(payload: dict[str, Any], tz: str = "Asia/Almaty", matches: dict[
                                             f"вид спорта: {SPORT_UNIT.get(leg.get('sport'), ('', ''))[0]}, счёт — в {SPORT_UNIT.get(leg.get('sport'), ('', 'очках'))[1]}."},
             {"id": f"{p}.odds", "text": f"Коэффициент {leg['oddsQuote']['bookmaker'].split('.')[0]}: {leg['odds']:.2f}."},
         ]
-        if m:
-            facts.append({"id": f"{p}.market", "text": f"Исход котируют {m['bookmakers']} букмекеров; вероятность, заложенная в их коэффициенты "
-                                                      f"без маржи, около {m['probabilityPct']}% (разброс {m['minPct']}–{m['maxPct']}%)."})
+        mn = leg.get("marketNow") or {}
+        cur = mn if mn.get("probabilityPct") is not None else m  # после смены кэфов — пересчитанная оценка
+        if cur:
+            text = (f"Исход котируют {cur['bookmakers']} букмекеров; вероятность, заложенная в их коэффициенты "
+                    f"без маржи, около {cur['probabilityPct']}% (разброс {cur['minPct']}–{cur['maxPct']}%).")
+            if cur is mn and m.get("probabilityPct") is not None and abs(mn["probabilityPct"] - m["probabilityPct"]) >= 0.5:
+                text += f" При выборе исхода оценка была около {m['probabilityPct']}%."
+            facts.append({"id": f"{p}.market", "text": text})
         if leg.get("changeReason"):
             facts.append({"id": f"{p}.change", "text": f"Изменение: {leg['changeReason']}."})
         card = (matches or {}).get(leg["matchId"]) or {}

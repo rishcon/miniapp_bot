@@ -146,3 +146,45 @@ def refresh_for_build(db: Session, settings: Settings, now: datetime | None = No
                 log.warning("обновление кэфов %s перед сборкой: %s", m.id, exc)
         return n
     return run
+
+
+def prefetch_missing_books(db: Session, settings: Settings, now: datetime | None = None):
+    """Функция для сборки: дозапрос контор, которых не хватает матчу до правила числа контор (express.short_of_books).
+    Olimpbet — 1 запрос на матч (~1 МБ; фоновый цикл Flashscore его не запрашивает), Winline — один запрос на все
+    матчи. Не больше express_prefetch_max матчей за сборку; суточные лимиты контор соблюдаются их клиентами.
+    Возвращает число матчей, по которым запрос прошёл (13.12.2026, отчёт Codex)."""
+    from app.services import olimpbet_sync, winline_sync
+    from app.services.express import book_key
+    from app.services.odds import latest_quotes
+
+    def run(matches: list[Match]) -> int:
+        at = now or utcnow()
+        matches = matches[: max(0, int(getattr(settings, "express_prefetch_max", 60)))]
+        books = {m.id: {book_key(q.bookmaker) for q in latest_quotes(db, m.id)} for m in matches}
+        done: set[str] = set()
+        no_winline = [m.id for m in matches if "Winline" not in books[m.id]]
+        if no_winline:
+            try:
+                wl = winline_sync.refresh_odds(db, settings, no_winline, now=at)
+                if wl is not None and wl.status == "ok":
+                    done.update(no_winline)
+            except Exception as exc:  # noqa: BLE001 — сбой одной конторы не мешает другой
+                log.warning("Winline перед сборкой: %s", exc)
+        no_olimp = [m.id for m in matches if "Olimpbet" not in books[m.id]]
+        client = olimpbet_sync.make_client(db, settings, max_requests=len(no_olimp)) if no_olimp else None
+        if client is not None:
+            try:
+                for mid in no_olimp:
+                    try:
+                        ol = olimpbet_sync.refresh_match_odds(db, settings, mid, at, client=client)
+                    except Exception as exc:  # noqa: BLE001
+                        log.warning("Olimpbet %s перед сборкой: %s", mid, exc)
+                        continue
+                    if ol is not None and ol.status == "ok":
+                        done.add(mid)
+                    if client.requests >= client.max_requests:
+                        break
+            finally:
+                client.close()
+        return len(done)
+    return run

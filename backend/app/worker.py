@@ -12,12 +12,14 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import signal
 import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -239,10 +241,11 @@ def build_if_due(clients: dict[str, ApiSportsClient], settings: Settings, now: d
             db.commit()
         fetched = fetch_candidate_odds(clients, settings, local_date, now)
         with SessionLocal() as db:
-            stats: dict[str, int] = {}
-            from app.services.match_refresh import refresh_for_build
+            stats: dict[str, Any] = {}
+            from app.services.match_refresh import prefetch_missing_books, refresh_for_build
 
-            reports = build_expresses(db, settings, local_date, now, stats=stats, refresh=refresh_for_build(db, settings, now))
+            reports = build_expresses(db, settings, local_date, now, stats=stats, refresh=refresh_for_build(db, settings, now),
+                                      prefetch=prefetch_missing_books(db, settings, now))
             notify_built(db, settings, reports)
             bot_reports = db.scalar(select(func.count()).select_from(ExpressReport).where(
                 ExpressReport.date == local_date, ExpressReport.is_demo.is_(False),
@@ -252,7 +255,9 @@ def build_if_due(clients: dict[str, ApiSportsClient], settings: Settings, now: d
             run = db.get(SyncRun, run.id)
             run.status, run.finished_at = "ok", utcnow()
             run.items_received, run.items_saved = fetched, len(reports)
-            run.details = {"reports": [r.id for r in reports]}
+            # журнал попытки: правила, число матчей и кандидатов на каждом шаге, дозапросы, найденные пары и теневые
+            # варианты — и для пустых сборок (13.12.2026, отчёт Codex: раньше сохранялся только список отчётов)
+            run.details = {"reports": [r.id for r in reports], "stats": json.loads(json.dumps(stats, default=str))}
             db.commit()
         logger.info("build %s %s: коэффициенты для %s матчей, экспрессов %s", local_date, slot, fetched, len(reports))
 

@@ -113,6 +113,25 @@ def _offers(db: Session, match: Match, sel: dict[str, Any], settings: Settings,
     return offers, own
 
 
+MARKET_NOW_MAX_AGE = timedelta(hours=3)
+
+
+def market_now(db: Session, match_id: str, sel: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """Оценка рынка того же исхода по текущим кэфам: медиана контор без маржи, котировки не старше 3 ч, не меньше
+    двух контор. Нет такой оценки — probabilityPct None (в обосновании остаётся оценка при выборе с датой).
+    Оценка при выборе (leg.market) не меняется (13.12.2026, отчёт Codex: у 34 из 42 событий кэф менялся, а в
+    обосновании оставалась прежняя вероятность — у «Лечче» 52,6% вместо ~49,7%)."""
+    from app.services.odds import consensus
+
+    line = Decimal(str(sel["line"])) if sel.get("line") not in (None, "") else None
+    fresh = [q for q in latest_quotes(db, match_id) if now - _utc(q.fetched_at) <= MARKET_NOW_MAX_AGE]
+    view = consensus(fresh).get((sel.get("market"), sel.get("period"), sel.get("side"), line))
+    if view is None or view.bookmakers < 2:
+        return {"probabilityPct": None, "at": _iso(now)}
+    return {"bookmakers": view.bookmakers, "probabilityPct": round(view.median * 100, 1),
+            "minPct": round(min(view.probs) * 100, 1), "maxPct": round(max(view.probs) * 100, 1), "at": _iso(now)}
+
+
 def _compare_entries(quotes: list[Any]) -> list[dict[str, Any]]:
     return [{"bookmaker": q.bookmaker, "odds": float(q.value), "fetchedAt": _iso(_utc(q.fetched_at))} for q in quotes]
 
@@ -133,6 +152,7 @@ def _check_quote(db: Session, match: Match, leg: dict[str, Any], settings: Setti
         leg["changeReason"] = "Котировка снята букмекером к моменту проверки"
         return leg, [leg["changeReason"]]
     leg["oddsCompare"] = _compare_entries(offers or [own])
+    leg["marketNow"] = market_now(db, match.id, sel, now)
     if own is None:
         leg["bookmakerMissing"] = True
         return leg, [f"У {book_key(sel['bookmaker'])} исход снят с линии"]
@@ -450,6 +470,7 @@ def refresh_express_odds(db: Session, settings: Settings, report: ExpressReport,
         if not offers and own is None:
             continue
         leg["oddsCompare"] = _compare_entries(offers or [own])
+        leg["marketNow"] = market_now(db, match.id, leg["selection"], now)
         touched = True
         if own is None:
             leg["bookmakerMissing"] = True
@@ -654,6 +675,21 @@ def settle(db: Session, settings: Settings) -> int:
         elif row.status == "pending":
             if overall != "pending" or row.payload != data:
                 row.status, row.payload = overall, data
+                updated += 1
+        else:
+            # Экспресс уже решён (обычно проигрыш по первому событию): события, рассчитанные позже, дописываются в
+            # карточку — итог экспресса и прочие поля не меняются (13.12.2026: 39 рассчитанных событий в 28
+            # карточках «Истории» оставались «ожидается», экран показывал их идущими)
+            done = {it["matchId"]: it for it in hist_legs if it["status"] != "pending"}
+            legs_old = list(row.payload.get("legs") or [])
+            changed = False
+            for i, it in enumerate(legs_old):
+                new = done.get(it.get("matchId"))
+                if it.get("status") == "pending" and new is not None:
+                    legs_old[i] = {**it, "status": new["status"], "actualScore": new["actualScore"]}
+                    changed = True
+            if changed:
+                row.payload = {**row.payload, "legs": legs_old}
                 updated += 1
     db.commit()
     return updated

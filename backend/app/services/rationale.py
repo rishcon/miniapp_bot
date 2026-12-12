@@ -118,6 +118,41 @@ def motivation(card: dict[str, Any], names: dict[str, str]) -> list[str]:
     return out
 
 
+def _when(iso: Any) -> str:
+    """Время по Алматы «13.12 07:05» для пометок об оценках; пусто, если не разобрать."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    try:
+        return f"{datetime.fromisoformat(str(iso).replace('Z', '+00:00')).astimezone(ZoneInfo('Asia/Almaty')):%d.%m %H:%M}"
+    except (TypeError, ValueError):
+        return ""
+
+
+def market_text(leg: dict[str, Any], odds: str) -> str:
+    """Довод рынка. Оценка при выборе (market) и после смены кэфов (marketNow) показываются раздельно; исход,
+    выбранный экспертами, не называется самым вероятным по рынку (13.12.2026, отчёт Codex)."""
+    m, mn = leg.get("market") or {}, leg.get("marketNow") or {}
+    if mn.get("probabilityPct") is not None:
+        when = _when(mn.get("at"))
+        head = f"Букмекеры оценивают этот исход примерно в {mn['probabilityPct']}%"
+        if abs(mn["probabilityPct"] - m["probabilityPct"]) >= 0.5:
+            head += f" ({'на ' + when + '; ' if when else ''}при выборе — {m['probabilityPct']}%)"
+    elif mn:  # кэфы обновлялись, но свежей оценки нет (меньше двух контор с ценами за 3 ч)
+        when = _when(m.get("at"))
+        head = (f"При выборе{' (' + when + ')' if when else ''} букмекеры оценивали этот исход примерно в "
+                f"{m['probabilityPct']}%, новее оценки нет")
+    else:
+        head = f"Букмекеры оценивают этот исход примерно в {m['probabilityPct']}%"
+    if leg.get("pickedBy") == "experts":
+        tail = "этот исход выбран по мнениям экспертов, а не как самый вероятный по рынку."
+    elif mn:
+        tail = "при выборе это был самый вероятный по рынку исход матча среди допустимых по правилам."
+    else:
+        tail = "это самый вероятный по рынку исход матча среди допустимых по правилам."
+    return f"{head} (коэффициенты: {odds}) — {tail}"
+
+
 def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, Any]] | None = None) -> list[dict[str, str]]:
     """Пункты обоснования события. card — карточка матча (payload), leg — событие экспресса,
     sched — отдых и перелёты сторон (`travel.schedule`)."""
@@ -135,9 +170,7 @@ def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, 
     if m.get("probabilityPct") is not None:
         books = [c for c in leg.get("oddsCompare") or []]
         odds = ", ".join(f"{c['bookmaker'].split('.')[0]} {c['odds']:.2f}" for c in books) if books else f"{leg.get('odds', 0):.2f}"
-        points.append(_point(
-            f"Букмекеры оценивают этот исход примерно в {m['probabilityPct']}% (коэффициенты: {odds}) — это самый "
-            f"вероятный по рынку исход матча среди допустимых по правилам.", FOR, "market"))
+        points.append(_point(market_text(leg, odds), FOR, "market"))
     sh = leg.get("sharp") or {}
     if sh.get("fairOdds"):
         edge = sh["edgePct"]
