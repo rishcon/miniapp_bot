@@ -11,3 +11,4 @@ defusedxml>=0.7
 pillow>=11
 yt-dlp>=2026.12
 yt-dlp-ejs>=0.9
+telethon>=1.46

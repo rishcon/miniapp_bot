@@ -124,6 +124,9 @@ def main() -> None:
     ml.add_argument("--until", default=None)
     ml.add_argument("--out", default=None)
     sub.add_parser("experts-sync", help="мнения экспертов: сайты, YouTube, ставки из роликов, выводы ИИ, итоги, сводки")
+    sub.add_parser("telegram-login", help="разовый вход в Telegram для чтения каналов (телефон и код — в терминале)")
+    sub.add_parser("telegram-check", help="доступ аккаунта к каждому каналу TELEGRAM_CHANNELS")
+    sub.add_parser("telegram-sync", help="посты каналов → ставки (ИИ, в т. ч. купоны-картинки) → мнения экспертов")
     es = sub.add_parser("experts-stats", help="точность прогнозов экспертов по сайтам и авторам")
     es.add_argument("--since", required=True, help="YYYY-MM-DD")
     es.add_argument("--min-tips", type=int, default=5)
@@ -415,6 +418,33 @@ def main() -> None:
 
             for k, v in run_cycle(db, settings).items():
                 print(f"{k}: {v}")
+
+        elif args.command == "telegram-login":
+            from app.providers.telegram import login
+
+            if not settings.telegram_api_id or not settings.telegram_api_hash:
+                raise SystemExit("Сначала впишите TELEGRAM_API_ID и TELEGRAM_API_HASH в backend/.env")
+            name = login(settings.telegram_api_id, settings.telegram_api_hash, settings.telegram_session_file)
+            print(f"Вход выполнен: {name}. Файл сессии: {settings.telegram_session_file}")
+
+        elif args.command == "telegram-check":
+            from app.providers.telegram import TelegramAuthError, check, parse_refs
+
+            try:
+                result = check(settings.telegram_api_id, settings.telegram_api_hash,
+                               settings.telegram_session_file, parse_refs(settings.telegram_channels))
+            except TelegramAuthError as exc:
+                raise SystemExit(str(exc)) from None
+            for ref, status in result.items():
+                print(f"{ref}: {status}")
+
+        elif args.command == "telegram-sync":
+            from app.services import experts, telegram_experts
+
+            for k, v in telegram_experts.run(db, settings).items():
+                print(f"{k}: {v}")
+            experts.settle(db)
+            print("cards:", experts.refresh_cards(db))
 
         elif args.command == "experts-stats":
             from datetime import datetime as _dt, timezone as _tz

@@ -22,6 +22,7 @@ x-common: &common
     MEDIA_DIR: /data/media
     FLASHSCORE_HAR_DIR: /research/flashscore
     YOUTUBE_COOKIES_FILE: /data/youtube_cookies.txt
+    TELEGRAM_SESSION_FILE: /data/telegram.session # вход: docker compose ... run --rm api python -m app.cli telegram-login
   volumes:
     - ${SPORTIQ_DATA:-${HOME}/sportiq-data}:/data
     - ../research:/research:ro

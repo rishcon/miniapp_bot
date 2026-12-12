@@ -39,6 +39,13 @@ def _utc(dt: datetime | None) -> datetime | None:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+def observed_sites() -> frozenset[str]:
+    """Сайты только для наблюдения (EXPERTS_OBSERVE_SITES): в отбор и вывод ИИ по мнениям не идут."""
+    from app.config import get_settings
+
+    return get_settings().observe_sites
+
+
 def author_key(t: ExpertTip) -> tuple:
     """Кто голосует: сайт + автор (без имени — каждый прогноз сам по себе)."""
     return (t.match_id, t.site, re.sub(r"\s+", " ", (t.author or "").strip().lower()) or t.external_id)
@@ -461,7 +468,9 @@ def relation(expert: dict[str, Any] | None, ours: dict[str, Any] | None) -> str 
 
 def expert_picks(db: Session, match_id: str, min_opinions: int = 3) -> list[dict[str, Any]]:
     """Исходы, выбранные экспертами: вывод ИИ по мнениям и исход с наибольшим числом голосов (≥ min_opinions)."""
-    rows = [t for t in db.scalars(select(ExpertTip).where(ExpertTip.match_id == match_id)) if t.selection]  # JSON null
+    skip = observed_sites()
+    rows = [t for t in db.scalars(select(ExpertTip).where(ExpertTip.match_id == match_id))
+            if t.selection and t.site not in skip]  # JSON null
     picks = [t.selection for t in rows if t.site == "ai"]
     votes = Counter(json.dumps(t.selection, sort_keys=True) for t in unique_tips([t for t in rows if t.site != "ai"]))
     if votes:
@@ -484,7 +493,9 @@ def stances_for(db: Session, picks: dict[Any, tuple[str, dict[str, Any]]], min_o
     Нет мнений о том же — матча в ответе нет (отбор как раньше)."""
     if not picks:
         return {}
-    rows = db.scalars(select(ExpertTip).where(ExpertTip.match_id.in_({mid for mid, _ in picks.values()}))).all()
+    skip = observed_sites()
+    rows = [t for t in db.scalars(select(ExpertTip).where(ExpertTip.match_id.in_({mid for mid, _ in picks.values()})))
+            if t.site not in skip]
     out: dict[Any, dict[str, Any]] = {}
     for key, (mid, sel) in picks.items():
         by_author: dict[tuple, list[str]] = {}

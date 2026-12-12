@@ -454,7 +454,7 @@ def experts_step(settings: Settings, now: datetime) -> None:
     """Мнения экспертов раз в час: сайты (≈16 запросов), YouTube-ролики с субтитрами, ставки из роликов и выводы ИИ
     по матчам, итоги и сводки в карточках. В отдельном потоке — ИИ и YouTube занимают минуты."""
     global _experts_thread
-    if not (settings.experts_enabled or settings.youtube_enabled):
+    if not (settings.experts_enabled or settings.youtube_enabled or settings.telegram_enabled):
         return
     if _experts_thread is not None and _experts_thread.is_alive():
         return

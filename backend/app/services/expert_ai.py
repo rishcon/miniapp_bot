@@ -216,6 +216,42 @@ def find_upcoming(db: Session, sport: str | None, home: str, away: str, after: d
     return found[0][1], found[0][2]
 
 
+def save_picks(db: Session, site: str, ext_prefix: str, author: str, role: str, url: str, published: datetime,
+               picks: list[VideoPick], now: datetime, prematch_only: bool = False) -> int:
+    """Ставки, извлечённые ИИ, → ExpertTip(site). Возвращает число привязанных к матчам ставок.
+    prematch_only — матч, начавшийся до публикации, не берётся (лайв-ставки каналов)."""
+    linked = 0
+    for i, p in enumerate(picks):
+        sport = p.sport if p.sport in SPORTS else None
+        found = find_upcoming(db, sport, p.home, p.away, published - timedelta(hours=3), published + timedelta(days=5))
+        if found is None:
+            continue
+        match, swapped = found
+        if prematch_only and _utc(match.start_time) <= published:
+            continue
+        pa, pb = (match.payload or {}).get("participantA") or p.home, (match.payload or {}).get("participantB") or p.away
+        # «П1» — про первую команду источника: при обратном порядке переворачиваем; ставку словами разбираем по нашим названиям
+        sel = parse_pick(p.pick, p.home, p.away, match.sport)
+        if sel is not None and swapped:
+            sel = _mirror(sel)
+        if sel is None:
+            sel = parse_pick(p.pick, pa, pb, match.sport)
+        ext = f"{ext_prefix}:{i}"
+        row = db.scalar(select(ExpertTip).where(ExpertTip.site == site, ExpertTip.external_id == ext))
+        if row is None:
+            row = ExpertTip(site=site, external_id=ext, created_at=now, author_stats={}, result="pending")
+            db.add(row)
+        row.sport, row.home, row.away = match.sport, pa[:200], pb[:200]
+        row.start_time, row.match_id = match.start_time, match.id
+        row.author, row.author_role = author[:120], role
+        row.pick_raw, row.selection = p.pick[:300], sel
+        row.odds = Decimal(str(p.odds)) if p.odds and 1 < p.odds < 100 else None
+        row.text, row.url = p.reasoning[:4000], url
+        row.published_at, row.updated_at = published, now
+        linked += 1
+    return linked
+
+
 def extract_video(db: Session, settings: Settings, video: YoutubeVideo, client: Any = None,
                   now: datetime | None = None) -> int:
     """Ставки ролика → ExpertTip(site=youtube). Возвращает число привязанных к матчам ставок."""
@@ -244,33 +280,8 @@ def extract_video(db: Session, settings: Settings, video: YoutubeVideo, client: 
         db.commit()
         return 0
     video.picks = [p.model_dump() for p in parsed.picks]
-    linked = 0
-    for i, p in enumerate(parsed.picks):
-        sport = p.sport if p.sport in SPORTS else None
-        found = find_upcoming(db, sport, p.home, p.away, published - timedelta(hours=3), published + timedelta(days=5))
-        if found is None:
-            continue
-        match, swapped = found
-        pa, pb = (match.payload or {}).get("participantA") or p.home, (match.payload or {}).get("participantB") or p.away
-        # «П1» — про первую команду ролика: при обратном порядке переворачиваем; ставку словами разбираем по нашим названиям
-        sel = parse_pick(p.pick, p.home, p.away, match.sport)
-        if sel is not None and swapped:
-            sel = _mirror(sel)
-        if sel is None:
-            sel = parse_pick(p.pick, pa, pb, match.sport)
-        ext = f"{video.id}:{i}"
-        row = db.scalar(select(ExpertTip).where(ExpertTip.site == "youtube", ExpertTip.external_id == ext))
-        if row is None:
-            row = ExpertTip(site="youtube", external_id=ext, created_at=now, author_stats={}, result="pending")
-            db.add(row)
-        row.sport, row.home, row.away = match.sport, pa[:200], pb[:200]
-        row.start_time, row.match_id = match.start_time, match.id
-        row.author, row.author_role = (video.channel or video.channel_handle)[:120], "youtube"
-        row.pick_raw, row.selection = p.pick[:300], sel
-        row.odds = Decimal(str(p.odds)) if p.odds and 1 < p.odds < 100 else None
-        row.text, row.url = p.reasoning[:4000], f"https://youtu.be/{video.id}"
-        row.published_at, row.updated_at = published, now
-        linked += 1
+    linked = save_picks(db, "youtube", video.id, (video.channel or video.channel_handle), "youtube",
+                        f"https://youtu.be/{video.id}", published, parsed.picks, now)
     video.status = "done" if parsed.picks else "no_picks"
     video.processed_at, video.error = now, None
     db.commit()
@@ -367,8 +378,9 @@ def make_verdict(db: Session, settings: Settings, match: Match, client: Any = No
     now = now or utcnow()
     from app.services.experts import unique_tips
 
-    tips = unique_tips(list(db.scalars(select(ExpertTip).where(ExpertTip.match_id == match.id, ExpertTip.site != "ai")
-                                       .order_by(ExpertTip.id))))
+    skip = {"ai", *settings.observe_sites}
+    tips = unique_tips(list(db.scalars(select(ExpertTip).where(ExpertTip.match_id == match.id,
+                                                               ExpertTip.site.not_in(skip)).order_by(ExpertTip.id))))
     if len([t for t in tips if t.selection]) < settings.experts_verdict_min_opinions:
         return "few"
     text, opts, digest = verdict_input(match, tips)
@@ -420,7 +432,7 @@ def verdicts(db: Session, settings: Settings, client: Any = None, now: datetime 
     """Вывод ИИ по матчам ближайших часов, где есть мнения (до начала матча)."""
     now = now or utcnow()
     ids = db.scalars(select(ExpertTip.match_id).where(
-        ExpertTip.match_id.is_not(None), ExpertTip.site != "ai", ExpertTip.start_time > now,
+        ExpertTip.match_id.is_not(None), ExpertTip.site.not_in({"ai", *settings.observe_sites}), ExpertTip.start_time > now,
         ExpertTip.start_time <= now + timedelta(hours=settings.experts_verdict_hours_ahead))
         .group_by(ExpertTip.match_id).order_by(func.min(ExpertTip.start_time))).all()
     out: dict[str, int] = {}
@@ -458,6 +470,17 @@ def run_cycle(db: Session, settings: Settings, now: datetime | None = None) -> d
             _send(db, settings, f"youtube-auth:{now:%Y-%m-%d}",
                   "⚠️ SPORTIQ: YouTube перестал отдавать ролики (требует вход). Обновите куки YouTube "
                   "(файл YOUTUBE_COOKIES_FILE) — прогнозы из роликов пока не собираются.")
+            db.commit()
+    if settings.telegram_enabled and settings.telegram_channels.strip() and settings.telegram_api_id and settings.telegram_api_hash:
+        from app.services import telegram_experts
+
+        report["telegram"] = telegram_experts.run(db, settings, now)
+        if (report["telegram"].get("collect") or {}).get("authError"):
+            from app.services.monitoring import _send
+
+            _send(db, settings, f"telegram-auth:{now:%Y-%m-%d}",
+                  "⚠️ SPORTIQ: нет входа в Telegram — прогнозы каналов не собираются. Выполните вход: "
+                  "python -m app.cli telegram-login (и проверьте TELEGRAM_API_ID / TELEGRAM_API_HASH).")
             db.commit()
     if settings.ai_key:
         report["extract"] = extract_pending(db, settings)

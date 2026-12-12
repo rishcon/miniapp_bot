@@ -31,3 +31,7 @@ backend/media/
 
 # куки браузера (YouTube и др.) — секрет
 *cookies*.txt
+
+# Сессия Telegram (вход аккаунта для чтения каналов)
+*.session
+*.session-journal

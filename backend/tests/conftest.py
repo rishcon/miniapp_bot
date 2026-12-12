@@ -35,6 +35,9 @@ os.environ.update(
         "WINLINE_ENABLED": "false",
         "EXPERTS_ENABLED": "false",
         "YOUTUBE_ENABLED": "false",
+        "TELEGRAM_ENABLED": "false",
+        "TELEGRAM_API_ID": "",
+        "TELEGRAM_API_HASH": "",
         "MODEL_HISTORY_SINCE": "",
         # правила отбора в тестах закреплены (тестовые кэфы под них): смена формата экспресса бота их не трогает
         "EXPRESS_LEG_MIN_ODDS": "1.40",

@@ -265,6 +265,28 @@ class Settings(BaseSettings):
     youtube_max_age_hours: int = 72
     youtube_request_interval_sec: float = 3.0
     youtube_max_requests: int = 80  # за цикл: список канала — 1, ролик — 2 (страница и субтитры)
+    # Telegram-каналы прогнозистов (с 12.12.2026): читаются через аккаунт Telegram (Telethon, MTProto) — так видны
+    # и закрытые каналы, на которые аккаунт подписан. api_id/api_hash — с my.telegram.org; вход один раз:
+    # `python -m app.cli telegram-login` (код из Telegram вводится в терминале, файл сессии — TELEGRAM_SESSION_FILE).
+    telegram_enabled: bool = True
+    telegram_api_id: int = 0
+    telegram_api_hash: str = ""
+    telegram_session_file: str = "telegram.session"
+    # каналы через запятую: имя (game_begins7), ссылка t.me/<имя> или приглашение t.me/+<код>
+    telegram_channels: str = ("https://t.me/game_begins7,https://t.me/+QjfGfRlFsfIyZDUy,"
+                              "https://t.me/+R6d7-YptI4FjODE6,https://t.me/+C_FguwV4Kt5jNjYy")
+    telegram_posts_per_channel: int = 30
+    telegram_max_age_hours: int = 48
+    telegram_max_images_per_cycle: int = 40  # картинок (купонов) в ИИ за цикл
+    # модель для постов с картинкой; пусто — основная модель ИИ (DeepSeek V4.1 Flash принимает картинки)
+    telegram_vision_model: str = ""
+    # сайты экспертов, которые только показываются и считаются (experts-stats), но не влияют на отбор экспрессов
+    # и вывод ИИ по мнениям — заморозка правил до конца декабря 2026 (решение пользователя 11.12)
+    experts_observe_sites: str = "telegram"
+
+    @property
+    def observe_sites(self) -> frozenset[str]:
+        return frozenset(s.strip() for s in self.experts_observe_sites.split(",") if s.strip())
 
     @property
     def experts_site_pages(self) -> dict[str, int]:
@@ -318,6 +340,11 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_none(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("telegram_api_id", mode="before")
+    @classmethod
+    def _empty_is_zero(cls, value: object) -> object:
+        return 0 if isinstance(value, str) and not value.strip() else value
 
     def min_bookmakers_for(self, sport: str | None, competition_id: str | None = None, market: str | None = None) -> int:
         """Свой минимум контор: для турнира (ID каталога) важнее, чем для вида спорта; правило рынка

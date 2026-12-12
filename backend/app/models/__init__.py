@@ -419,6 +419,28 @@ class YoutubeVideo(Base):
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class TelegramPost(Base):
+    """Пост Telegram-канала прогнозиста: текст и купон-картинка → ставки, извлечённые ИИ (ExpertTip site=telegram).
+    status: skipped (не прогноз/старый) | new (ждёт ИИ) | done | no_picks | error. Картинка лежит в MEDIA_DIR/telegram
+    до разбора и удаляется после."""
+
+    __tablename__ = "telegram_posts"
+
+    id: Mapped[str] = mapped_column(String(60), primary_key=True)  # <id канала>:<id сообщения>
+    channel: Mapped[str] = mapped_column(String(200), default="")
+    channel_ref: Mapped[str] = mapped_column(String(200), index=True)
+    url: Mapped[str] = mapped_column(String(300), default="")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    image_path: Mapped[str | None] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    picks: Mapped[list[Any] | None] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class GeoCache(Base):
     """Координаты города проведения матча (геокодинг Open-Meteo), чтобы не запрашивать повторно."""
 
