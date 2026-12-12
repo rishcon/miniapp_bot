@@ -446,7 +446,7 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
                 break
         if best is None:
             break
-        legs = sorted(best[1], key=lambda c: c.match.start_time)
+        legs = sorted(best[1], key=lambda c: _utc(c.match.start_time))
         chosen.append(legs)
         used.update(c.match.id for c in legs)
     return chosen

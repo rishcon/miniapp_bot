@@ -20,6 +20,7 @@ from app.models import Competition, ExpressReport, Match, utcnow
 from app.services import model_v1
 from app.services.express import (
     METHOD_NOTE,
+    _utc,
     Candidate,
     best_book,
     best_candidate,
@@ -98,7 +99,7 @@ def choose(cands: list[Candidate], p: CustomParams, settings: Settings,
         book = best_book(combo_book_totals(list(combo), cs, now))
         if book is not None:
             best = (joint, pin(list(combo), book))
-    return sorted(best[1], key=lambda c: c.match.start_time) if best else None
+    return sorted(best[1], key=lambda c: _utc(c.match.start_time)) if best else None
 
 
 def build_custom(db: Session, settings: Settings, p: CustomParams, owner_telegram_id: int | None,
