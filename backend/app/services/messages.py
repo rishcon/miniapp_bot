@@ -206,3 +206,17 @@ def express_result(report: Any, payload: dict[str, Any], status: str, legs: list
         lines.append(f"{RESULT_MARK.get(st, '•')} {e(teams(leg))}" + (f" <b>{e(score)}</b>" if score else "")
                      + f" — {e(leg.get('outcomeText'))}")
     return "\n".join(lines)
+
+
+def replaced(report: Any, payload: dict[str, Any], old_leg: dict[str, Any], new_match_id: str, tz: str) -> str:
+    """Событие экспресса заменено в приложении («⋯» → «Заменить»)."""
+    lines = [f"🔄 <b>{e(report.title)}</b> на {day(report.date)} — событие заменено в приложении",
+             total_line(payload), "",
+             f"Убрали: {e(teams(old_leg))} — {e(old_leg.get('outcomeText'))} · кэф {odds(old_leg.get('odds'))}", ""]
+    for n, leg in enumerate(payload.get("legs") or [], start=1):
+        block = leg_block(n, leg, tz)
+        if leg.get("matchId") == new_match_id:
+            block[0] += " 🆕"
+        lines += block + [""]
+    lines.append(REFRESH_TIP)
+    return "\n".join(lines)

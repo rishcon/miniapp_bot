@@ -558,6 +558,9 @@ def test_replace_leg_swaps_one_event_and_keeps_the_rest(day, monkeypatch) -> Non
         assert after["replacedMatchIds"] == [old]
         assert after["totalOdds"] >= float(before.get("buildMinTotal") or s.express_build_min_total_odds) - 0.005
         assert after["changeHistory"][-1]["title"] == "Замена события"
+        from app.models import NotificationOutbox
+        note = db.scalar(select(NotificationOutbox).where(NotificationOutbox.idempotency_key.like(f"replaced:{report.id}:%")))
+        assert note is not None and "событие заменено" in note.text and "Убрали:" in note.text and "🆕" in note.text
         assert len({l["oddsQuote"]["bookmaker"] for l in after["legs"]}) == 1
         assert report.versions[-1].version == len(report.versions)
         new = next(i for i in ids if i != keep)

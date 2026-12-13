@@ -191,6 +191,14 @@ def replace_leg(db: Session, settings: Settings, report_id: str, match_id: str, 
         if key in payload and key not in new_payload and key != "aiExplanation":  # описание было о прежнем составе
             new_payload[key] = payload[key]
     new_payload["replacedMatchIds"] = replaced + [match_id]
-    save_version(db, report, new_payload, now, "Замена события")
+    version = save_version(db, report, new_payload, now, "Замена события")
     db.commit()
+    try:  # уведомление всем с доступом (переключатель «Экспресс собран»)
+        from app.services import messages
+        from app.services.lifecycle import _notify
+
+        _notify(db, settings, f"replaced:{report.id}:r{version.id}", "preliminaryReady",
+                messages.replaced(report, new_payload, old, new_leg["matchId"], settings.timezone_default))
+    except Exception:  # noqa: BLE001 — сбой очереди уведомлений не отменяет замену
+        db.rollback()
     return report
