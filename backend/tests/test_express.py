@@ -537,3 +537,34 @@ def test_two_pass_build_refreshes_top_pairs_and_keeps_shadow(day) -> None:
         assert stats["candidates"] >= 2 and stats["combos"] and set(stats["shadow"]) == set(shadow)
         assert stats["noValueBook"] == 0  # у каждого кандидата хотя бы одна контора проходит проверку цены
         json.dumps(stats, default=str)
+
+
+def test_replace_leg_swaps_one_event_and_keeps_the_rest(day, monkeypatch) -> None:
+    """«⋯» → «Заменить»: выбранное событие меняется на другой матч дня, остальные остаются, общий кэф не ниже
+    порога; заменённый матч больше не предлагается; после начала матча замена запрещена."""
+    from app.services import match_refresh
+    from app.services.replace_leg import ReplaceError, replace_leg
+
+    monkeypatch.setattr(match_refresh, "refresh_odds", lambda *a, **k: {"refreshed": False})
+    s = settings_for_test()
+    with SessionLocal() as db:
+        report = build_expresses(db, s, DAY, NOW)[0]
+        before = report.versions[-1].payload
+        old, keep = before["legs"][0]["matchId"], before["legs"][1]["matchId"]
+        report = replace_leg(db, s, report.id, old, NOW)
+        after = report.versions[-1].payload
+        ids = [l["matchId"] for l in after["legs"]]
+        assert old not in ids and keep in ids and len(ids) == 2
+        assert after["replacedMatchIds"] == [old]
+        assert after["totalOdds"] >= float(before.get("buildMinTotal") or s.express_build_min_total_odds) - 0.005
+        assert after["changeHistory"][-1]["title"] == "Замена события"
+        assert len({l["oddsQuote"]["bookmaker"] for l in after["legs"]}) == 1
+        assert report.versions[-1].version == len(report.versions)
+        new = next(i for i in ids if i != keep)
+        try:
+            report = replace_leg(db, s, report.id, new, NOW)
+            assert old not in [l["matchId"] for l in report.versions[-1].payload["legs"]]
+        except ReplaceError:
+            pass  # замены больше нет — тоже допустимо, прежний матч не возвращается
+        with pytest.raises(ReplaceError):
+            replace_leg(db, s, report.id, keep, NOW + timedelta(hours=11))

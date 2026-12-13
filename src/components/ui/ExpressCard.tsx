@@ -1,15 +1,20 @@
+import { useState } from 'react';
+import { IoEllipsisHorizontal } from 'react-icons/io5';
 import { triggerHaptic } from '../../services/telegram';
 import { BookmakerIcon } from './BookmakerIcon';
+import { BottomSheet } from './BottomSheet';
 import { BookTotals, staleBooksNote } from './BookTotals';
 import { SportIcon } from './SportPrimitives';
 import { ExpressLeg, ExpressPrediction, LegResultStatus } from '../../types/analytics';
-import { formatTimeInTimezone, matchWhere, getNextScheduledCheck, isOddsQuoteStale } from '../../utils/analyticsLogic';
+import { formatTimeInTimezone, matchWhere, getNextScheduledCheck, isOddsQuoteStale, legRisk, LegRiskLevel } from '../../utils/analyticsLogic';
 
 interface ExpressCardProps {
   express: ExpressPrediction;
   timezone: string;
   onSelectExpress: (expressId: string) => void;
   onSelectMatch: (matchId: string) => void;
+  /** «⋯» → «Заменить»: заменить событие (пока ни один матч экспресса не начался). */
+  onReplaceLeg?: (expressId: string, matchId: string) => Promise<void>;
 }
 
 export const MUTED = 'text-[#8E8E93]';
@@ -122,8 +127,10 @@ export function ExpressCard({
   timezone,
   onSelectExpress,
   onSelectMatch,
+  onReplaceLeg,
   now = new Date(),
 }: ExpressCardProps & { now?: Date }) {
+  const canReplace = Boolean(onReplaceLeg) && !expressStarted(express, now);
   const result = expressResultStatus(express, now);
   const final = result !== 'pending' && result !== 'live';
   const nextCheck = getNextScheduledCheck(express);
@@ -165,7 +172,14 @@ export function ExpressCard({
 
       <div className={`${CARD_DIVIDE} border-y ${LINE}`}>
         {express.legs.map((leg) => (
-          <LegRow key={leg.id} leg={leg} timezone={timezone} onSelectMatch={onSelectMatch} now={now} />
+          <LegRow
+            key={leg.id}
+            leg={leg}
+            timezone={timezone}
+            onSelectMatch={onSelectMatch}
+            now={now}
+            onReplace={canReplace && onReplaceLeg ? () => onReplaceLeg(express.id, leg.matchId) : undefined}
+          />
         ))}
       </div>
 
@@ -183,11 +197,14 @@ export function LegRow({
   onSelectMatch,
   now = new Date(),
   detailed = false,
+  onReplace,
 }: {
   leg: ExpressLeg;
   timezone: string;
   onSelectMatch: (matchId: string) => void;
   now?: Date;
+  /** Заменить это событие (кнопка «⋯»); нет — кнопки нет. */
+  onReplace?: () => Promise<void>;
   /** Показывать турнир и источник коэффициента (экран экспресса). */
   detailed?: boolean;
 }) {
@@ -195,7 +212,26 @@ export function LegRow({
   const score = leg.result?.actualScore;
   const statusText = { live: 'идёт', won: 'прошло', lost: 'не прошло', refund: 'возврат', cancelled: 'снято', pending: null }[status];
   const right = score || (status === 'live' ? liveLabel(leg.startTimeIso, now) : formatTimeInTimezone(leg.startTimeIso, timezone));
+  const risk = status === 'pending' || status === 'live' ? legRisk(leg) : null;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const doReplace = async () => {
+    if (!onReplace) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onReplace();
+      triggerHaptic('success');
+      setMenuOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось заменить событие.');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
+    <div className={`relative flex items-stretch result-tint ${TINT[status].bg}`}>
     <button
       type="button"
       onClick={() => {
@@ -203,7 +239,7 @@ export function LegRow({
         onSelectMatch(leg.matchId);
       }}
       aria-label={`${leg.participantA} — ${leg.participantB}, ${leg.outcomeText}${statusText ? `, ${statusText}` : ''}`}
-      className={`relative overflow-hidden w-full text-left px-4 py-3 flex items-center gap-3 pressable result-tint ${TINT[status].bg} ${status === 'live' ? 'live-sheen' : ''}`}
+      className={`relative overflow-hidden flex-1 min-w-0 text-left ${onReplace ? 'pl-4 pr-1' : 'px-4'} py-3 flex items-center gap-3 pressable ${status === 'live' ? 'live-sheen' : ''}`}
     >
       <div className="min-w-0 flex-1">
         <p className={`mb-0.5 flex items-center gap-1.5 text-[13px] ${MUTED} min-w-0`}>
@@ -222,7 +258,10 @@ export function LegRow({
           </span>
         </div>
         <div className="mt-0.5 flex items-baseline justify-between gap-3">
-          <span className="text-[15px] leading-snug text-[#3C3C43] dark:text-[#EBEBF5]/75 min-w-0">{leg.outcomeText}</span>
+          <span className="text-[15px] leading-snug text-[#3C3C43] dark:text-[#EBEBF5]/75 min-w-0">
+            {leg.outcomeText}
+            {risk && <RiskTag level={risk.level} pct={risk.pct} label={risk.label} />}
+          </span>
           <span className={`text-[15px] tabular-nums shrink-0 ${score || status === 'live' ? 'font-semibold text-[#111111] dark:text-[#F5F5F7]' : MUTED}`}>
             {status === 'live' && !score ? <LiveTime label={right} /> : right}
             {status === 'live' && score && (
@@ -253,6 +292,62 @@ export function LegRow({
           </div>
         )}
       </div>
+    </button>
+    {onReplace && (
+      <button
+        type="button"
+        onClick={() => {
+          triggerHaptic('light');
+          setError(null);
+          setMenuOpen(true);
+        }}
+        aria-label={`Действия с событием ${leg.participantA} — ${leg.participantB}`}
+        className="shrink-0 w-11 flex items-center justify-center text-[#8E8E93] pressable"
+      >
+        <IoEllipsisHorizontal className="w-[20px] h-[20px]" aria-hidden="true" />
+      </button>
+    )}
+    {onReplace && (
+      <BottomSheet open={menuOpen} title="Событие" onClose={() => !busy && setMenuOpen(false)} applyLabel="Закрыть" onApply={() => !busy && setMenuOpen(false)}>
+        <div className="px-4 py-4 space-y-4">
+          <div>
+            <p className="text-[17px] font-semibold text-[#111111] dark:text-[#F5F5F7]">{leg.participantA} — {leg.participantB}</p>
+            <p className="mt-0.5 text-[15px] text-[#3C3C43] dark:text-[#EBEBF5]/75">
+              {leg.outcomeText} · {leg.odds.toFixed(2)}
+              {risk && <RiskTag level={risk.level} pct={risk.pct} label={risk.label} />}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void doReplace()}
+            className="w-full min-h-[50px] rounded-[12px] bg-[#F2F2F7] dark:bg-[#2C2C2E] text-[17px] font-semibold text-[#007AFF] dark:text-[#0A84FF] pressable disabled:opacity-60"
+          >
+            {busy ? 'Подбираем замену…' : 'Заменить событие'}
           </button>
+          <p className={`text-[13px] leading-snug ${MUTED}`}>
+            Если считаете, что событие не пройдёт, бот заменит только его: возьмёт самый вероятный по рынку исход
+            другого матча этого дня, чтобы общий кэф остался не ниже порога экспресса. Остальные события не меняются.
+          </p>
+          {error && <p className="text-[14px] text-[#E5352B] dark:text-[#FF453A]">{error}</p>}
+        </div>
+      </BottomSheet>
+    )}
+    </div>
+  );
+}
+
+const RISK_TONE: Record<LegRiskLevel, string> = {
+  low: 'text-[#8E8E93]',
+  mid: 'text-[#B25000] dark:text-[#FF9F0A]',
+  high: 'text-[#D70015] dark:text-[#FF453A]',
+};
+
+/** Риск события по оценке рынка: «Надёжно 70%», «Средний риск 58%», «Риск 49%». */
+export function RiskTag({ level, pct, label }: { level: LegRiskLevel; pct: number; label: string }) {
+  return (
+    <span className={`ml-1.5 whitespace-nowrap text-[13px] font-medium tabular-nums ${RISK_TONE[level]}`}>
+      · {label} {Math.round(pct)}%
+    </span>
   );
 }

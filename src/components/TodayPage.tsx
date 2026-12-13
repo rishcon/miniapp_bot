@@ -38,6 +38,7 @@ interface TodayPageProps {
   /** «Собрать свой экспресс»: ошибка — исключение с понятным текстом. */
   onBuildCustom?: (params: CustomExpressParams) => Promise<void>;
   onDeleteExpress?: (expressId: string) => Promise<void>;
+  onReplaceLeg?: (expressId: string, matchId: string) => Promise<void>;
   /** «Обновить»: свежие кэфы трёх контор по матчам экспрессов дня и пересчёт общего кэфа; возвращает итог. */
   onRefreshOdds?: (date: string) => Promise<string>;
   /** Виды спорта с предстоящими матчами (для своего экспресса). */
@@ -198,6 +199,7 @@ export function TodayPage({
   expressesError = null,
   onBuildCustom,
   onDeleteExpress,
+  onReplaceLeg,
   onRefreshOdds,
   customSports,
 }: TodayPageProps) {
@@ -441,6 +443,7 @@ export function TodayPage({
                       timezone={settings.timezone}
                       onSelectExpress={onSelectExpress}
                       onSelectMatch={onSelectMatch}
+                      onReplaceLeg={onReplaceLeg}
                     />
                   ))}
                 </div>
@@ -459,6 +462,7 @@ export function TodayPage({
                         timezone={settings.timezone}
                         onSelectExpress={onSelectExpress}
                         onSelectMatch={onSelectMatch}
+                        onReplaceLeg={onReplaceLeg}
                       />
                       {!started && (
                         <div className="flex justify-end gap-1 px-1">

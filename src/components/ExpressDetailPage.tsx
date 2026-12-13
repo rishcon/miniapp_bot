@@ -46,6 +46,7 @@ interface ExpressDetailPageProps {
   isTelegram: boolean;
   onBack: () => void;
   onSelectMatch: (matchId: string) => void;
+  onReplaceLeg?: (expressId: string, matchId: string) => Promise<void>;
 }
 
 /** «Сегодня» / «Вчера» / «Завтра» или дата экспресса — куда ведёт «Назад» (экран дня этого экспресса). */
@@ -112,6 +113,7 @@ export function ExpressDetailPage({
   isTelegram,
   onBack,
   onSelectMatch,
+  onReplaceLeg,
 }: ExpressDetailPageProps) {
   const [shareOpen, setShareOpen] = useState(false);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
@@ -198,7 +200,14 @@ export function ExpressDetailPage({
         <section aria-label="События в экспрессе">
           <div className={`${CARD} ${CARD_DIVIDE}`}>
             {express.legs.map((leg) => (
-              <LegRow key={leg.id} leg={leg} timezone={settings.timezone} onSelectMatch={onSelectMatch} detailed />
+              <LegRow
+                key={leg.id}
+                leg={leg}
+                timezone={settings.timezone}
+                onSelectMatch={onSelectMatch}
+                detailed
+                onReplace={onReplaceLeg && !expressStarted(express, new Date()) ? () => onReplaceLeg(express.id, leg.matchId) : undefined}
+              />
             ))}
           </div>
         </section>

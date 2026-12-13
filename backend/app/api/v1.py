@@ -418,6 +418,18 @@ def expresses_refresh_odds(_: UserDep, db: DbDep, settings: SettingsDep, date: s
             "notes": notes, "message": message}
 
 
+@router.post("/expresses/{express_id}/legs/{match_id}/replace")
+def express_replace_leg(express_id: str, match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    """«⋯» → «Заменить»: вместо события — самый вероятный допустимый исход другого матча дня (новая версия)."""
+    from app.services.replace_leg import ReplaceError, replace_leg
+
+    try:
+        report = replace_leg(db, settings, express_id, match_id)
+    except ReplaceError as exc:
+        raise api_error(422, "cannot_replace", str(exc)) from exc
+    return _with_results(db, report.id, _latest_version(report).payload)
+
+
 @router.delete("/expresses/{express_id}")
 def custom_express_delete(express_id: str, _: UserDep, db: DbDep) -> JsonObject:
     from app.services.custom_express import CustomExpressError, delete_custom

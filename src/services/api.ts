@@ -400,6 +400,16 @@ class SportiqApiService {
   }
 
   /** Удалить свой экспресс (пока ни один матч не начался). */
+  /** «⋯» → «Заменить»: заменить одно событие экспресса (бот подберёт другой матч дня). */
+  public async replaceExpressLeg(expressId: string, matchId: string): Promise<ExpressPrediction> {
+    if (!this.useRemoteBackend) throw new ApiServiceError('validation', 'В демо-режиме замена недоступна.');
+    return this.requestJson<ExpressPrediction>(
+      `/api/v1/expresses/${encodeURIComponent(expressId)}/legs/${encodeURIComponent(matchId)}/replace`,
+      { method: 'POST' },
+      { timeoutMs: REFRESH_TIMEOUT_MS },
+    );
+  }
+
   /** Свежие кэфы трёх контор по матчам экспрессов дня и пересчёт общего кэфа у каждой конторы. */
   public async refreshExpressOdds(date: string): Promise<{ message: string; updated: string[]; notes: string[] }> {
     if (!this.useRemoteBackend) return { message: 'В демо-режиме коэффициенты не обновляются.', updated: [], notes: [] };

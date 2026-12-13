@@ -343,6 +343,14 @@ export default function App() {
     [selectedDate, loadExpresses],
   );
 
+  const handleReplaceLeg = useCallback(
+    async (expressId: string, matchId: string) => {
+      await sportiqApi.replaceExpressLeg(expressId, matchId);
+      await loadExpresses(selectedDate);
+    },
+    [selectedDate, loadExpresses],
+  );
+
   /** История — только за выбранный период, без загрузки всего архива. */
   const loadHistory = useCallback(async (from: string, to: string) => {
     try {
@@ -551,6 +559,7 @@ export default function App() {
                 onBuildCustom={settings.dataMode === 'demo' ? undefined : handleBuildCustom}
                 customSports={customSports}
                 onDeleteExpress={handleDeleteExpress}
+                onReplaceLeg={settings.dataMode === 'demo' ? undefined : handleReplaceLeg}
                 onRefreshOdds={settings.dataMode === 'demo' ? undefined : handleRefreshOdds}
               />
             </PullToRefresh>
@@ -607,6 +616,7 @@ export default function App() {
               isTelegram={isTelegram}
               onBack={close}
               onSelectMatch={handleSelectMatch}
+              onReplaceLeg={settings.dataMode === 'demo' ? undefined : handleReplaceLeg}
             />
           )}
         </PushPage>

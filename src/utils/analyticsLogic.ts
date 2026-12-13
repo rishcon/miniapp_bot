@@ -688,3 +688,16 @@ export function formatRussianEventCount(count: number): string {
   if (mod10 >= 2 && mod10 <= 4) return `${count} события`;
   return `${count} событий`;
 }
+
+
+export type LegRiskLevel = 'low' | 'mid' | 'high';
+
+/** Риск события по оценке рынка: от 65% — надёжно, 55–65% — средний риск, ниже 55% — риск. */
+export function legRisk(leg: ExpressLeg): { level: LegRiskLevel; pct: number; label: string } | null {
+  const now = leg.marketNow?.probabilityPct;
+  const pct = now ?? leg.market?.probabilityPct;
+  if (pct == null || !Number.isFinite(pct)) return null;
+  const level: LegRiskLevel = pct >= 65 ? 'low' : pct >= 55 ? 'mid' : 'high';
+  const label = level === 'low' ? 'Надёжно' : level === 'mid' ? 'Средний риск' : 'Риск';
+  return { level, pct, label };
+}

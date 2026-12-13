@@ -569,6 +569,10 @@ export interface ExpressLeg {
   sharp?: { book: string; probabilityPct: number; fairOdds: number; edgePct: number; fetchedAt?: string | null; stale?: boolean };
   /** Сводка мнений по матчу (как в карточке матча). */
   expertsCard?: ExpertsSummary | null;
+  /** Оценка рынка при выборе исхода (вероятность без маржи, медиана контор). */
+  market?: { bookmakers?: number; probabilityPct: number | null; at?: string };
+  /** Оценка рынка после смены кэфов (если есть свежие котировки). */
+  marketNow?: { bookmakers?: number; probabilityPct: number | null; at?: string };
   /** Итог события (сервер): ждёт окончания, идёт или рассчитан. */
   result?: { status: LegResultStatus; actualScore?: string | null; /** Время идущего матча: «68′», «2-й период». */ clock?: string | null };
 }
