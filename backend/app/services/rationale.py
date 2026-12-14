@@ -392,11 +392,16 @@ def build(card: dict[str, Any], leg: dict[str, Any], sched: dict[str, dict[str, 
     # 8. Новости из проверки ИИ (только со ссылкой на открытую страницу)
     findings = [f for f in ((leg.get("precheck") or {}).get("findings") or []) if not f.get("stale")]
     news = [f for f in findings if f.get("kind") != "context" and f.get("impact") in ("for", "against")]
+    from app.services.pick_check import player_line
+
     for f in news[:3]:
-        text = f["statement"].rstrip(".")
-        role = (f.get("playerRole") or "").strip().rstrip(".")
-        if role and f.get("player") and role.lower() not in text.lower():
-            text += f" ({f['player']} — {role})"
+        # Об игроке — строка из полей (команда, роль в ставке, статус), чтобы было видно, почему «за» или «против»
+        text = player_line(f, names, market, sel.get("side"), sport)
+        if text is None:
+            text = f["statement"].rstrip(".")
+            who = names.get(f.get("team") or "")
+            if who and who.lower() not in text.lower():
+                text = f"{who}: {text}"
         points.append({"kind": "news", "text": f"Новости: {text}.",
                        "stance": FOR if f["impact"] == "for" else AGAINST, "url": f.get("url") or ""})
     # 9. Контекст встречи (дерби, новый тренер, давление, что нужно команде) — из той же проверки ИИ

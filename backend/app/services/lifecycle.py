@@ -265,7 +265,8 @@ def _fresh_news(db: Session, settings: Settings, match: Match, leg: dict[str, An
     before = {f.get("statement") for f in ((leg.get("precheck") or {}).get("findings") or [])}
     leg["precheck"] = leg_precheck(row)
     lines = news_lines(leg["precheck"]["findings"], before,
-                       {"home": leg.get("participantA") or "", "away": leg.get("participantB") or ""})
+                       {"home": leg.get("participantA") or "", "away": leg.get("participantB") or ""},
+                       sel["market"], sel.get("side"), match.sport)
     if row.verdict == "veto":
         lines.append(f"{SERIOUS}серьёзные новости против ставки — решите, оставлять ли это событие.")
     return lines
@@ -275,16 +276,16 @@ NEWS_KINDS = {"injury", "suspension", "lineup", "rotation", "coach", "conflict"}
 _NOISE = re.compile(r"протокол|опубликова\w* (?:состав|заявк)|матч-центр|https?://|\.ru\b|\.com\b", re.IGNORECASE)
 
 
-STATUS_RU = {"out": "не сыграет", "doubtful": "под вопросом", "available": "вернулся, может сыграть"}
-REASON_RU = {"injury": "травма", "suspension": "дисквалификация"}
 FOR_BET, AGAINST_BET, SERIOUS = "В пользу ставки: ", "Против ставки: ", "Важно: "
 
 
-def news_lines(findings: list[dict[str, Any]], known: set[Any], names: dict[str, str] | None = None) -> list[str]:
+def news_lines(findings: list[dict[str, Any]], known: set[Any], names: dict[str, str] | None = None,
+               market: str | None = None, side: str | None = None, sport: str | None = None) -> list[str]:
     """Новые сведения для сообщения: только о людях (травмы, дисквалификации, вне заявки, тренер, ротация),
     без пересказа «опубликован протокол» и названий сайтов. Строка об игроке собирается из полей
     («Олимпия: Питерс — не сыграет (травма)»), чтобы были видны команда и имя; по одному факту в строке."""
     from app.ai.explainer import clean_text
+    from app.services.pick_check import player_line
 
     names = names or {}
     out: dict[str, list[str]] = {"against": [], "for": []}
@@ -294,11 +295,9 @@ def news_lines(findings: list[dict[str, Any]], known: set[Any], names: dict[str,
         if f.get("kind") in ("injury", "suspension", "lineup") and not f.get("player"):
             continue
         team = names.get(f.get("team") or "")
-        status = f.get("status")
-        if f.get("player") and status in STATUS_RU:
-            role = f.get("playerRole") or f.get("player_role")
-            reason = REASON_RU.get(f.get("kind") or "") if status != "available" else None
-            text = f"{f['player']}{f' ({role})' if role else ''} — {STATUS_RU[status]}{f' ({reason})' if reason else ''}"
+        line = player_line(f, names, market, side, sport)
+        if line is not None:
+            text = line
         else:
             text = clean_text(f["statement"]).rstrip(".")
             if not text or _NOISE.search(text):

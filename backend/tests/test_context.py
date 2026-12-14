@@ -1,6 +1,7 @@
 """Погода (Open-Meteo), новости (RSS) и извлечение сведений из новостей."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from types import SimpleNamespace
 
 import httpx
@@ -21,10 +22,13 @@ from app.services.weather import update_match_weather
 RSS = b"""<?xml version="1.0"?><rss><channel>
 <item><title><![CDATA[Dortmund star ruled out for Leverkusen clash]]></title>
 <link>https://example.com/a1</link><description><![CDATA[<p>Forward <b>injured</b>, out for 3 weeks.</p>]]></description>
-<pubDate>Sun, 29 Nov 2026 10:11:37 +0000</pubDate></item>
+<pubDate>__PUB__</pubDate></item>
 <item><title>No link item</title><link>javascript:alert(1)</link></item>
 <item><title>Ajax news</title><link>https://example.com/a2</link><description>Ajax won.</description></item>
 </channel></rss>"""
+
+# Дата публикации — вчера: старые новости удаляются через RETENTION_DAYS, фиксированная дата «стареет»
+RSS = RSS.replace(b"__PUB__", format_datetime(datetime.now(timezone.utc) - timedelta(days=1)).encode())
 
 BOMB = b"""<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol"><!ENTITY lol2 "&lol;&lol;&lol;&lol;">]>
 <rss><channel><item><title>&lol2;</title><link>https://x</link></item></channel></rss>"""

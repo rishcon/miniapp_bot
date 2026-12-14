@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -53,26 +54,115 @@ def _picked_team(market: str, side: str) -> str | None:
     return None
 
 
-def orient(findings: list[dict[str, Any]], market: str, side: str) -> int:
-    """«За/против» у фактов об игроках — по правилу, а не по ИИ (ИИ путал стороны: потеря соперника шла «против»).
-    Не сыграет / под вопросом — минус его команде, вернулся — плюс; сравнивается с командой ставки.
-    Только для победы и форы; тоталы — оценка ИИ. Возвращает число исправлений."""
-    if market not in ("win", "handicap") or side not in ("home", "away"):
-        return 0
-    picked, fixed = side, 0
+_GOALIE = re.compile(r"вратар|голкипер", re.I)
+_ATTACK = re.compile(r"напад|форвард|вингер|бомбардир|атак|снайпер|центрфорвард|лучш\w* игрок|лидер|звезд", re.I)
+_DEFENCE = re.compile(r"(?<!полу)защитн|центрбек|либеро", re.I)
+
+
+def player_status(f: dict[str, Any]) -> str | None:
+    status = f.get("status")
+    if status in (None, "n/a") and f.get("kind") in ("injury", "suspension"):
+        status = "out"
+    return status if status in ("out", "doubtful", "available") else None
+
+
+def scoring_effect(f: dict[str, Any], sport: str | None) -> tuple[str, str] | None:
+    """Что факт об игроке значит для счёта: (команда, «scores_less» | «concedes_more» | «scores_more» |
+    «concedes_less»). Нападающий (в баскетболе — любой игрок) выбыл — его команда забьёт меньше; вратарь или
+    защитник выбыл — пропустит больше; вернулся — наоборот. Роль не ясна — None (ставки на тотал это не касается)."""
+    status, team = player_status(f), f.get("team")
+    if not status or team not in ("home", "away") or not f.get("player"):
+        return None
+    raw = f.get("player_role") or f.get("playerRole")
+    role = raw if isinstance(raw, str) else ""
+    out = status != "available"
+    if sport == "basketball":  # в баскетболе «защитник» — тоже набирающий очки игрок
+        return team, "scores_less" if out else "scores_more"
+    if _GOALIE.search(role) or _DEFENCE.search(role):
+        return team, "concedes_more" if out else "concedes_less"
+    if _ATTACK.search(role):
+        return team, "scores_less" if out else "scores_more"
+    return None
+
+
+def _goals_up(effect: str) -> bool:
+    return effect in ("concedes_more", "scores_more")
+
+
+def orient(findings: list[dict[str, Any]], market: str, side: str, sport: str | None = None) -> int:
+    """«За/против» у фактов об игроках — по правилу, а не по ИИ (ИИ путал стороны: потеря соперника шла «против»,
+    возвращение игрока своей команды — тоже «против»).
+    • победа/фора: не сыграет / под вопросом — минус его команде, вернулся — плюс;
+    • тотал, «обе забьют», индивидуальный тотал: по роли игрока (scoring_effect) — больше или меньше голов;
+      если роль не ясна, факт не считается ни «за», ни «против» (neutral).
+    Исходная оценка ИИ — в impact_ai. Возвращает число исправлений."""
+    fixed = 0
     for f in findings:
-        status = f.get("status")
-        if status in (None, "n/a") and f.get("kind") in ("injury", "suspension"):
-            status = "out"
-        if f.get("team") not in ("home", "away") or not f.get("player") or status not in ("out", "doubtful", "available"):
+        if f.get("kind") == "context":
             continue
-        good_for_team = status == "available"
-        impact = "for" if (f["team"] == picked) == good_for_team else "against"
-        if f.get("impact") != impact:
+        impact = None
+        if market in ("win", "handicap") and side in ("home", "away"):
+            status = player_status(f)
+            if f.get("team") not in ("home", "away") or not f.get("player") or not status:
+                continue
+            impact = "for" if (f["team"] == side) == (status == "available") else "against"
+        elif market in ("total", "btts", "individual_total") and sport in ("football", "hockey", "basketball"):
+            if not f.get("player") or not player_status(f) or f.get("team") not in ("home", "away"):
+                continue
+            eff = scoring_effect(f, sport)
+            if eff is None:
+                impact = "neutral"
+            else:
+                team, effect = eff
+                if market == "total" and side in ("over", "under"):
+                    impact = "for" if _goals_up(effect) == (side == "over") else "against"
+                elif market == "btts" and side in ("yes", "no"):
+                    # «обе забьют»: меньше голов у кого-то одного — против «да»; больше — за «да»
+                    impact = "for" if _goals_up(effect) == (side == "yes") else "against"
+                elif market == "individual_total" and "_" in side:
+                    picked, direction = side.split("_", 1)
+                    # голы выбранной команды: её атака (scores_*) или оборона соперника (concedes_*)
+                    if effect.startswith("scores") and team != picked or effect.startswith("concedes") and team == picked:
+                        impact = "neutral"
+                    else:
+                        impact = "for" if _goals_up(effect) == (direction == "over") else "against"
+        if impact and f.get("impact") != impact:
             f.setdefault("impact_ai", f.get("impact"))
             f["impact"] = impact
             fixed += 1
     return fixed
+
+
+STATUS_TEXT = {"out": "не сыграет", "doubtful": "под вопросом", "available": "вернулся, может сыграть"}
+REASON_TEXT = {"injury": "травма", "suspension": "дисквалификация"}
+UNIT_TEXT = {"football": "голов", "hockey": "шайб", "basketball": "очков"}
+
+
+def player_line(f: dict[str, Any], names: dict[str, str | None], market: str | None, side: str | None,
+                sport: str | None) -> str | None:
+    """Строка об игроке из полей факта, а не пересказ ИИ: видно команду, её роль в ставке и что это значит.
+    «Каролина (команда ставки): Андрей Свечников (нападающий) — под вопросом (травма)»,
+    «Монреаль: Иван Демидов (нападающий) — под вопросом (травма) → меньше шайб». Без игрока/статуса — None."""
+    status, team = player_status(f), f.get("team")
+    if not f.get("player") or not status:
+        return None
+    role = _role(f.get("player_role") or f.get("playerRole"))
+    reason = REASON_TEXT.get(f.get("kind") or "") if status != "available" else None
+    who = names.get(team) if team in ("home", "away") else None
+    head = ""
+    if who:
+        tag = ""
+        if market in ("win", "handicap") and side in ("home", "away"):
+            tag = " (команда ставки)" if team == side else " (соперник)"
+        elif market == "individual_total" and side and "_" in side:
+            tag = " (команда ставки)" if team == side.split("_")[0] else " (соперник)"
+        head = f"{who}{tag}: "
+    text = f"{head}{f['player']}{f' ({role})' if role else ''} — {STATUS_TEXT[status]}{f' ({reason})' if reason else ''}"
+    if market in ("total", "btts", "individual_total"):
+        eff = scoring_effect(f, sport)
+        if eff:
+            text += f" → {'больше' if _goals_up(eff[1]) else 'меньше'} {UNIT_TEXT.get(sport or '', 'голов')}"
+    return text
 
 
 # --- правила по нашим данным ------------------------------------------------------------------
@@ -283,7 +373,7 @@ def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, o
         for f in cached.findings:
             f["stale"] = is_stale(f, now)
         fixed = mark_known(cached.findings, match)
-        fixed += orient(cached.findings, quote.market, quote.side)
+        fixed += orient(cached.findings, quote.market, quote.side, match.sport)
         verdict, reasons = decide(cached.findings, cached.flags, now)
         if fixed or (verdict, reasons) != (cached.verdict, cached.reasons):
             cached.verdict, cached.reasons = verdict, reasons
@@ -311,7 +401,7 @@ def check_candidate(db: Session, settings: Settings, match: Match, quote: Any, o
     for f in findings:
         f["stale"] = is_stale(f, now)  # давно известно — показывается, на решение не влияет
     mark_known(findings, match)
-    orient(findings, quote.market, quote.side)
+    orient(findings, quote.market, quote.side, match.sport)
     verdict, reasons = decide(findings, flags, now)
     row = PickCheck(match_id=match.id, selection_key=key, status="ok" if ai and ai["status"] == "ok" else "partial",
                     verdict=verdict, reasons=reasons, findings=findings, dropped=(ai or {}).get("dropped") or [],

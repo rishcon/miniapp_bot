@@ -82,14 +82,14 @@ def test_rationale_points_become_ai_facts() -> None:
 
 def test_news_with_player_role_and_match_context() -> None:
     news = {"findings": [
-        {"kind": "injury", "impact": "for", "player": "Петров", "playerRole": "основной вратарь",
+        {"kind": "injury", "impact": "for", "team": "away", "player": "Петров", "playerRole": "основной вратарь",
          "statement": "Петров не сыграет из-за травмы.", "url": "https://x/1"},
         {"kind": "context", "impact": "neutral", "statement": "Это городское дерби.", "url": "https://x/2"},
         {"kind": "context", "impact": "for", "statement": "Гости сменили тренера, команда в кризисе.", "url": "https://x/3"},
     ]}
     p = rationale.build({}, leg("win", "home", precheck=news))
     texts = {x["kind"]: [y["text"] for y in p if y["kind"] == x["kind"]] for x in p}
-    assert texts["news"] == ["Новости: Петров не сыграет из-за травмы (Петров — основной вратарь)."]
+    assert texts["news"] == ["Новости: Челси (соперник): Петров (основной вратарь) — не сыграет (травма)."]
     assert texts["context"] == ["Контекст: Это городское дерби.", "Контекст: Гости сменили тренера, команда в кризисе."]
     assert [x["stance"] for x in p if x["kind"] == "context"] == ["neutral", "for"]
 
@@ -123,3 +123,42 @@ def test_squad_value_point() -> None:
     leg["selection"] = {"market": "total", "side": "over", "line": 2.5}
     assert {x["kind"]: x for x in rationale.build(card, leg)}["squad"]["stance"] == "neutral"
     assert rationale.money(770_000) == "€770 тыс."
+
+
+def test_player_news_stance_by_rule_for_totals_and_wins() -> None:
+    """Жалоба заказчика: игрок вернулся в свою команду — а в экспрессе «против»; у тоталов «за/против» без смысла.
+    «За/против» об игроках ставит правило, строка показывает команду, её роль в ставке и что это значит для счёта."""
+    from app.services.pick_check import orient, player_line
+
+    names = {"home": "Каролина", "away": "Айлендерс"}
+    back = {"kind": "lineup", "team": "home", "player": "Свечников", "player_role": "нападающий",
+            "status": "available", "impact": "against"}
+    assert orient([back], "win", "home", "hockey") == 1 and back["impact"] == "for" and back["impact_ai"] == "against"
+    assert player_line(back, names, "win", "home", "hockey") == \
+        "Каролина (команда ставки): Свечников (нападающий) — вернулся, может сыграть"
+
+    def fact(team: str, role: str | None, status: str = "out") -> dict:
+        return {"kind": "injury", "team": team, "player": "Игрок", "player_role": role, "status": status, "impact": "for"}
+
+    # тотал: нападающий выбыл — меньше голов (против «больше»), вратарь выбыл — больше голов (за «больше»)
+    att, gk, unknown = fact("home", "лучший бомбардир"), fact("away", "основной вратарь"), fact("home", None)
+    orient([att, gk, unknown], "total", "over", "football")
+    assert (att["impact"], gk["impact"], unknown["impact"]) == ("against", "for", "neutral")
+    assert player_line(att, names, "total", "over", "football").endswith("→ меньше голов")
+    # «обе забьют — да»: атака одной из команд слабее — против
+    att2 = fact("away", "нападающий")
+    orient([att2], "btts", "yes", "football")
+    assert att2["impact"] == "against"
+    # индивидуальный тотал хозяев «меньше»: их нападающий выбыл — за; вратарь гостей выбыл — против;
+    # нападающий гостей на голы хозяев не влияет
+    own, opp_gk, opp_att = fact("home", "форвард"), fact("away", "вратарь"), fact("away", "нападающий")
+    orient([own, opp_gk, opp_att], "individual_total", "home_under", "football")
+    assert (own["impact"], opp_gk["impact"], opp_att["impact"]) == ("for", "against", "neutral")
+    # «полузащитник» — не защитник: атакующий — меньше голов, опорный — роль не ясна
+    am, dm = fact("home", "атакующий полузащитник"), fact("home", "опорный полузащитник")
+    orient([am, dm], "total", "over", "football")
+    assert (am["impact"], dm["impact"]) == ("against", "neutral")
+    # баскетбол: любой выбывший игрок — меньше очков его команды
+    guard = fact("home", "разыгрывающий защитник")
+    orient([guard], "total", "under", "basketball")
+    assert guard["impact"] == "for"

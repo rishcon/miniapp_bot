@@ -70,8 +70,10 @@ def warning_lines(leg: dict[str, Any]) -> list[str]:
         return []
     from app.services.lifecycle import AGAINST_BET, news_lines
 
+    sel = leg.get("selection") or {}
     news = [x for x in news_lines(pc.get("findings") or [], set(),
-                                  {"home": leg.get("participantA") or "", "away": leg.get("participantB") or ""})
+                                  {"home": leg.get("participantA") or "", "away": leg.get("participantB") or ""},
+                                  sel.get("market"), sel.get("side"), leg.get("sport"))
             if x.startswith(AGAINST_BET)]
     return ["❗ <b>ИИ нашёл серьёзные новости против этой ставки</b> — решите, ставить ли её."] + [e(x) for x in news]
 
