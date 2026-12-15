@@ -270,4 +270,11 @@ def test_recheck_runs_fresh_news_and_warns_without_cancelling(monkeypatch) -> No
         assert leg["precheck"]["findings"][0]["playerRole"] == "основной вратарь"
         assert "Против ставки: Хозяева FSODD9 (команда ставки): Иванов (основной вратарь) — не сыграет (травма)." in v.payload["changeHistory"][-1]["reason"]
         assert "серьёзные новости против ставки" in v.payload["changeHistory"][-1]["reason"]
+        # Предматчевый анализ в самом экспрессе: минусы текстом, с командой и ролью в ставке
+        pm = leg["prematch"]
+        assert pm["newsChecked"] is True and pm["checkedAt"] == v.payload["legs"][0]["recheckedAt"]
+        cons = [c["text"] for c in pm["cons"]]
+        assert cons[0].startswith("ИИ нашёл серьёзные новости против")
+        assert "Хозяева FSODD9 (команда ставки): Иванов (основной вратарь) — не сыграет (травма)." in cons
+        assert pm["cons"][1]["url"] == "https://x/1"
         db.rollback()

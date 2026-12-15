@@ -573,6 +573,8 @@ export interface ExpressLeg {
   market?: { bookmakers?: number; probabilityPct: number | null; at?: string };
   /** Оценка рынка после смены кэфов (если есть свежие котировки). */
   marketNow?: { bookmakers?: number; probabilityPct: number | null; at?: string };
+  /** Предматчевый анализ за 30 минут до первого матча экспресса: плюсы и минусы ставки. */
+  prematch?: PrematchReview;
   /** Итог события (сервер): ждёт окончания, идёт или рассчитан. */
   result?: { status: LegResultStatus; actualScore?: string | null; /** Время идущего матча: «68′», «2-й период». */ clock?: string | null };
 }
@@ -885,4 +887,18 @@ export interface ExpertsSummary {
     updatedAt?: string;
   } | null;
   updatedAt?: string;
+}
+
+export interface PrematchItem {
+  text: string;
+  url?: string;
+}
+
+export interface PrematchReview {
+  checkedAt: string;
+  /** Свежий поиск новостей выполнен (иначе показаны утренние новости). */
+  newsChecked: boolean;
+  pros: PrematchItem[];
+  cons: PrematchItem[];
+  info: string[];
 }

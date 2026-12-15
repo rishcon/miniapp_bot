@@ -15,6 +15,7 @@ import { BookTotals } from './ui/BookTotals';
 import { ShareSheet } from './ShareSheet';
 import { WhyDetails } from './ui/WhyList';
 import { LegExperts } from './ui/ExpertsBlock';
+import { PrematchSection } from './ui/PrematchBlock';
 import { CARD, CARD_DIVIDE, expressResultStatus, expressStarted, LegRow } from './ui/ExpressCard';
 import { triggerHaptic } from '../services/telegram';
 import { ExpressPrediction, UserSettings } from '../types/analytics';
@@ -259,6 +260,16 @@ export function ExpressDetailPage({
             )}
           </section>
         )}
+
+        {/* Предматчевый анализ: плюсы и минусы по проверке за 30 минут до первого матча */}
+        <PrematchSection
+          express={express}
+          timeLabel={formatTimeInTimezone(
+            express.legs.find((l) => l.prematch)?.prematch?.checkedAt ?? express.recheckScheduledIso,
+            settings.timezone,
+          )}
+          started={expressStarted(express, new Date())}
+        />
 
         {/* Ключевые данные */}
         <section className="divide-y divide-[#E5E5EA] dark:divide-[#2C2C2E] border-y border-[#E5E5EA] dark:border-[#2C2C2E] text-[15px]">

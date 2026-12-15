@@ -272,6 +272,57 @@ def _fresh_news(db: Session, settings: Settings, match: Match, leg: dict[str, An
     return lines
 
 
+def prematch_review(prev: dict[str, Any], leg: dict[str, Any], news_ok: bool, sport: str | None,
+                    now: datetime) -> dict[str, Any]:
+    """«Предматчевый анализ» события — плюсы и минусы ставки по итогам проверки за 30 минут до матча, текстом в
+    приложении (не ссылками): кэф к матчу, состав, свежие новости об игроках (с командой и ролью в ставке),
+    контекст, снятие котировки. Новости — все свежие (не давние) факты «за/против», а не только новые."""
+    from app.ai.explainer import clean_text
+    from app.services.pick_check import player_line
+
+    pros: list[dict[str, str]] = []
+    cons: list[dict[str, str]] = []
+    info: list[str] = []
+    if leg.get("status") == "cancelled":
+        cons.append({"text": leg.get("changeReason") or "Котировка снята к моменту проверки"})
+    try:
+        old, new = float(prev.get("odds") or 0), float(leg.get("odds") or 0)
+    except (TypeError, ValueError):
+        old = new = 0.0
+    if old and new and abs(new - old) / old >= 0.03:
+        if new < old:
+            pros.append({"text": f"Кэф снизился {old:.2f} → {new:.2f}: рынок сильнее верит в этот исход."})
+        else:
+            cons.append({"text": f"Кэф вырос {old:.2f} → {new:.2f}: рынок верит в исход меньше, чем при сборке."})
+    elif old and new:
+        info.append(f"Кэф почти не изменился: {new:.2f}.")
+    if leg.get("status") == "confirmed":
+        info.append("Официальные составы опубликованы.")
+    elif sport in ("football", "hockey", "basketball"):
+        info.append("Официальный состав к моменту проверки ещё не опубликован.")
+    sel = leg.get("selection") or {}
+    names = {"home": leg.get("participantA") or "", "away": leg.get("participantB") or ""}
+    pc = leg.get("precheck") or {}
+    if pc.get("verdict") == "veto":
+        cons.insert(0, {"text": "ИИ нашёл серьёзные новости против этой ставки — решите, оставлять ли событие."})
+    for f in pc.get("findings") or []:
+        if f.get("stale") or f.get("impact") not in ("for", "against"):
+            continue
+        text = player_line(f, names, sel.get("market"), sel.get("side"), sport)
+        if text is None:
+            text = clean_text(f.get("statement") or "").rstrip(".")
+            if not text or _NOISE.search(text):
+                continue
+            who = names.get(f.get("team") or "")
+            if who and who.lower() not in text.lower():
+                text = f"{who}: {text}"
+            if f.get("kind") == "context":
+                text = f"Контекст: {text}"
+        item = {"text": text + ".", "url": f.get("url") or ""}
+        (pros if f["impact"] == "for" else cons).append(item)
+    return {"checkedAt": _iso(now), "newsChecked": news_ok, "pros": pros[:6], "cons": cons[:6], "info": info}
+
+
 NEWS_KINDS = {"injury", "suspension", "lineup", "rotation", "coach", "conflict"}
 _NOISE = re.compile(r"протокол|опубликова\w* (?:состав|заявк)|матч-центр|https?://|\.ru\b|\.com\b", re.IGNORECASE)
 
@@ -385,11 +436,15 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
                 continue
             else:
                 new_leg, note = _recheck_leg(db, client, match, leg, settings, now)
+            checked_before = (new_leg.get("precheck") or {}).get("checkedAt")
             if new_leg.get("recheckedAt") and new_leg.get("status") != "cancelled" and settings.recheck_news:
                 fresh = _fresh_news(db, settings, match, new_leg, now)
                 if fresh:
                     note = f"{note} Перед матчем: {' '.join(fresh)}".strip()
                     news[leg["matchId"]] = fresh
+            if new_leg.get("recheckedAt"):
+                news_ok = (new_leg.get("precheck") or {}).get("checkedAt") != checked_before
+                new_leg["prematch"] = prematch_review(latest.payload["legs"][i], new_leg, news_ok, match.sport, now)
             payload["legs"][i] = new_leg
             for stage in payload["verificationStages"]:
                 if stage["id"] == f"st-recheck-{leg['matchId']}":
