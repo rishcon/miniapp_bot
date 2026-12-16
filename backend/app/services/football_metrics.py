@@ -31,7 +31,7 @@ def history(db: Session, team_id: int, as_of: datetime, exclude_external: str | 
     stmt = (select(FootballMatch)
             .where(or_(FootballMatch.home_team_id == team_id, FootballMatch.away_team_id == team_id),
                    FootballMatch.status == "finished", FootballMatch.start_time < as_of,
-                   FootballMatch.home_score.is_not(None))
+                   FootballMatch.home_score.is_not(None), FootballMatch.away_score.is_not(None))
             .order_by(FootballMatch.start_time.desc()))
     rows = [r for r in db.scalars(stmt) if r.external_id != exclude_external]
     if strict_knowledge:

@@ -454,3 +454,26 @@ def test_heal_cards_syncs_finished_archive_to_card() -> None:
         db.execute(delete(Match).where(Match.id == "fs-hockey-khl-heal"))
         db.execute(delete(FootballMatch).where(FootballMatch.external_id == "khl-heal"))
         db.commit()
+
+
+
+def test_form_skips_finished_match_with_half_score() -> None:
+    """Завершённый матч, у которого известен счёт только одной команды, не ломает форму и очные встречи."""
+    from app.models.football import Team
+
+    with SessionLocal() as db:
+        a = Team(sport="hockey", name="Half A")
+        b = Team(sport="hockey", name="Half B")
+        db.add_all([a, b]); db.flush()
+        start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        db.add_all([
+            FootballMatch(source="flashscore", external_id="half-1", home_team_id=a.id, away_team_id=b.id,
+                          status="finished", start_time=start, home_score=2, away_score=None, format_version="t"),
+            FootballMatch(source="flashscore", external_id="half-2", home_team_id=b.id, away_team_id=a.id,
+                          status="finished", start_time=start.replace(day=2), home_score=1, away_score=1, format_version="t"),
+        ])
+        db.flush()
+        before = datetime(2026, 12, 10, tzinfo=timezone.utc)
+        assert [m.external_id for m in fs.team_history(db, a.id, before)] == ["half-2"]
+        assert len(fs._h2h(db, a.id, b.id, before, None)) == 1
+        db.rollback()

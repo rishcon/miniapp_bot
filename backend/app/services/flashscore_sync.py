@@ -1114,7 +1114,8 @@ def team_history(db: Session, team_id: int, before: datetime, limit: int | None 
     """Завершённые матчи команды строго до момента `before` (без текущего и последующих)."""
     stmt = (select(FootballMatch).where(or_(FootballMatch.home_team_id == team_id, FootballMatch.away_team_id == team_id),
                                         FootballMatch.status == "finished", FootballMatch.start_time < before,
-                                        FootballMatch.home_score.is_not(None))
+                                        FootballMatch.home_score.is_not(None),
+                                        FootballMatch.away_score.is_not(None))
             .order_by(FootballMatch.start_time.desc()))
     rows = [r for r in db.scalars(stmt) if r.external_id != exclude_external]
     return rows[:limit] if limit else rows
@@ -1141,7 +1142,8 @@ def _h2h(db: Session, a: int, b: int, before: datetime, exclude: str | None, lim
     rows = [r for r in db.scalars(select(FootballMatch).where(
         or_((FootballMatch.home_team_id == a) & (FootballMatch.away_team_id == b),
             (FootballMatch.home_team_id == b) & (FootballMatch.away_team_id == a)),
-        FootballMatch.status == "finished", FootballMatch.start_time < before, FootballMatch.home_score.is_not(None))
+        FootballMatch.status == "finished", FootballMatch.start_time < before, FootballMatch.home_score.is_not(None),
+        FootballMatch.away_score.is_not(None))
         .order_by(FootballMatch.start_time.desc())) if r.external_id != exclude][:limit]
     out = []
     for r in rows:
