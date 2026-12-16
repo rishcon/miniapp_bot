@@ -211,6 +211,7 @@ npm run tunnel        # backend(ENV=prod)+туннель+worker+бот+сбор�
 - **Node.js:** системный v18 (Vite 8 не поддерживает) → Node 22 установлен в `~/.local/node22` (официальный архив, SHA-256 сверен); для npm-команд на сервере: `export PATH=$HOME/.local/node22/bin:$PATH`. `~/.bashrc` не менялся.
 - **Frontend** — в образе (этап `node:22-slim` в `backend/Dockerfile`: lint + тесты + build), FastAPI отдаёт `/app/frontend` с корня (`FRONTEND_DIR`; `index.html` с `Cache-Control: no-cache`). Обновляется вместе с backend через `scripts/server-update.sh`. Контекст сборки — корень репозитория (`.dockerignore` в корне). Прежний способ (GitHub Pages) — только для демо: публикация с компьютера с правами push (на сервере — после `gh auth login && gh auth setup-git`, плюс PATH с Node 22): Git Bash `VITE_DATA_MODE=fastapi VITE_API_BASE_URL=https://<имя>.sslip.io npm run deploy` (кладёт и `api.json` с адресом).
 - Время: systemd-timesyncd, синхронизировано.
+- **Переезд:** `bash scripts/migration-bundle.sh` собирает в `~/sportiq-migration` (права 700) всё, чего нет в git: `backend/.env`, онлайн-копию базы, `media/`, cookie YouTube, сессию Telegram, `research/` (`--no-research` — без него), SHA256SUMS и инструкцию (`scripts/migration-README.txt`). На новом сервере после `git clone` — `bash scripts/migration-restore.sh ~/sportiq-migration` (сверяет суммы, ничего не перезаписывает, предупреждает про uid 1000). В день переезда: остановить контейнеры здесь и пересобрать папку, чтобы база была последней.
 
 GitHub Actions на аккаунте **заблокированы по биллингу** → workflow `.github/workflows/deploy-pages.yml` падает при каждом push (ожидаемо). Pages публикуются из ветки `gh-pages` скриптом.
 
@@ -1534,3 +1535,9 @@ GitHub Actions на аккаунте **заблокированы по билл�
 **Сделано:** (1) 15.12 17:12 цикл Flashscore упал в `_recent_entry`: у завершённого матча был только счёт хозяев (`'>' NoneType`) — `team_history`, `_h2h` и `football_metrics.history` требуют оба счёта, тест. (2) Формат «два экспресса от 3.00» — см. раздел 2. 16.12: worker в 12:00 собрал №2 (Аль-Фейха — Аль-Наср «обе забьют» + МБА — Уралмаш П2, 3.11 Olimpbet); №1 пересобран `build --replace --only exp-2026-12-16-1 --fresh` — Баскония П1 2.03 + Детройт П1 1.52, 3.09 у 1xBet (прежняя версия 2.54 сохранена; копия БД `sportiq-20261216-115754.db`).
 **Проверки:** pytest 377/377 (старый тест «второй только с экспертами» закреплён на прежней настройке), lint; выкатка, настройки в контейнере `[3.0, 3.0] 0.0 False`.
 **Коммиты:** см. `git log`.
+
+### 2026-12-16 — Claude Opus 5.5 (Claude Code) — подготовка к переезду
+**Запрос пользователя:** сложить всё, что не входит в git (секреты, данные), в одну папку для переноса на новый сервер.
+**Сделано:** `scripts/migration-bundle.sh`, `scripts/migration-restore.sh`, `scripts/migration-README.txt` (раздел 4). Папка собрана: `~/sportiq-migration`, 5,0 ГБ (база 4,2 ГБ, research 0,7 ГБ), суммы сходятся.
+**Проверки:** сборка папки на рабочих данных; восстановление — на поддельной папке (раскладка, права, отказ при существующем `.env`).
+**Не сделано / открыто:** перед самим переездом остановить контейнеры и собрать папку заново; на новом сервере проверить доступ к Winline.kz/Olimpbet/Flashscore до переключения бота.
