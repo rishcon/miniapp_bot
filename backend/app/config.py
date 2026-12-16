@@ -76,11 +76,12 @@ class Settings(BaseSettings):
     express_build_min_total_odds: float = 3.0
     # С 10.12.2026 (решение пользователя): если от 3.00 комбинации нет — экспресс от этого порога (0 — не снижать).
     # Предупреждение перед матчем у такого экспресса — ниже порога минус тот же запас (2.5 → 2.4).
-    express_fallback_min_total_odds: float = 2.5
+    # С 16.12.2026 (решение заказчика: оба экспресса от 3.00) — запасного порога нет.
+    express_fallback_min_total_odds: float = 0.0
     # Порог общего кэфа по номеру экспресса дня. 11.12.2026 утро: №1 от 2.20; вечер (заказчик: минимум 2.50) —
-    # №1 от 2.50, №2 от 3.00 (с запасным 2.50). Пусто — у всех build_min/fallback.
+    # №1 от 2.50, №2 от 3.00 (с запасным 2.50). 16.12.2026 (заказчик): оба от 3.00, всегда два. Пусто — у всех build_min/fallback.
     # Запасной порог применяется, только если он ниже порога номера (у №1 запасного нет).
-    express_slot_min_totals: Annotated[list[float], NoDecode] = Field(default_factory=lambda: [2.5, 3.0])
+    express_slot_min_totals: Annotated[list[float], NoDecode] = Field(default_factory=lambda: [3.0, 3.0])
     # Сначала вероятность прохода пары; мнения экспертов решают только среди пар, чья совместная вероятность
     # ниже лучшей не больше чем на express_support_tolerance (11.12.2026, исследование Codex: поддержка раньше
     # вероятности дала пару 31% вместо 41%). С вечера 11.12 — у всех номеров (было только у №1).
@@ -258,8 +259,9 @@ class Settings(BaseSettings):
     # мнения экспертов при отборе событий бота: «против» — событие снимается, «за» — пара с поддержкой предпочтительнее
     express_experts_enabled: bool = True
     express_experts_min_opinions: int = 3
-    # второй экспресс за день — только если каждое его событие поддерживают эксперты (решение заказчика 08.12)
-    express_second_requires_support: bool = True
+    # второй экспресс за день — только если каждое его событие поддерживают эксперты (решение заказчика 08.12);
+    # с 16.12.2026 выключено: заказчик хочет два экспресса каждый день
+    express_second_requires_support: bool = False
     youtube_enabled: bool = True
     youtube_cookies_file: str = ""
     youtube_channels: str = ("@kapper_top,@Overbetting-TV,@BookmakersratingRu,@tennis_bolshoi,@senvik1,@hockey24,"

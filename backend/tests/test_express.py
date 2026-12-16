@@ -412,7 +412,8 @@ def test_express_experts_filter_second_needs_support_and_replace(day) -> None:
     """Эксперты против — событие снимается; второй экспресс — только если все его события поддержаны;
     пересборка дня — новая версия тех же экспрессов, прежняя сохраняется."""
     _api, _client, ids = day
-    s = Settings(**{**settings_for_test().model_dump(), "express_experts_enabled": True, "ai_precheck_enabled": False})
+    s = Settings(**{**settings_for_test().model_dump(), "express_experts_enabled": True, "ai_precheck_enabled": False,
+                    "express_second_requires_support": True})
     with SessionLocal() as db:
         _experts(db, ids[2], AWAY, 4)  # кандидат — победа хозяев, а эксперты за гостей
         built = build_expresses(db, s, DAY, NOW)
