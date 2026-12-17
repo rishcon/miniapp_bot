@@ -224,8 +224,13 @@ def check_ai(db: Session, settings: Settings, now: datetime | None = None) -> bo
         db.add(SyncRun(provider="monitor", sport="all", kind="source_alert", status="down",
                        params={"source": "openai"}, finished_at=now, error=problem[:500]))
         db.commit()
-        hint = (f"Похоже, на счёте {settings.ai_name} закончились средства — пополните баланс."
-                if any(m in problem.lower() for m in NO_MONEY) else f"Проверьте ключ и доступ {settings.ai_name}.")
+        low = problem.lower()
+        if "key limit" in low:  # OpenRouter 403: исчерпан лимит расходов, заданный у самого ключа
+            hint = f"Исчерпан лимит расходов ключа {settings.ai_name} — поднимите лимит в настройках ключа."
+        elif any(m in low for m in NO_MONEY):
+            hint = f"Похоже, на счёте {settings.ai_name} закончились средства — пополните баланс."
+        else:
+            hint = f"Проверьте ключ и доступ {settings.ai_name}."
         _send(db, settings, f"source-down:openai:{now.strftime('%Y%m%d%H%M')}",
               f"⚠️ SPORTIQ: ИИ не отвечает — нет описаний прогнозов и проверки новостей.\n{hint}\n"
               "Экспрессы собираются и рассчитываются как обычно.")

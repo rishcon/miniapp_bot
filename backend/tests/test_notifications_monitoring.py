@@ -190,6 +190,11 @@ def test_ai_down_alert_once_and_recovery() -> None:
         assert monitoring.check_ai(db, s, NOW + timedelta(hours=1, minutes=1)) is False
         alerts = _alerts(db)
         assert len(alerts) == 2 and "снова работает" in alerts[1]
+        # OpenRouter: исчерпан лимит расходов ключа (403) — подсказка про лимит ключа, а не «проверьте ключ»
+        expl("error", ["Нет доступа к модели: Error code: 403 - Key limit exceeded (total limit)."], NOW + timedelta(hours=2))
+        assert monitoring.check_ai(db, s, NOW + timedelta(hours=2, minutes=1)) is True
+        alerts = _alerts(db)
+        assert len(alerts) == 3 and "лимит расходов ключа" in alerts[2]
         db.query(AiExplanation).filter(AiExplanation.report_version_id == v.id).delete()
         db.delete(v)
         db.delete(rep)
