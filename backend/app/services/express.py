@@ -252,7 +252,8 @@ RULE_KEYS = ("express_slot_min_totals", "express_fallback_min_total_odds", "expr
              "express_leg_max_odds", "express_min_bookmakers", "express_min_bookmakers_by_sport",
              "express_football_recal_slope", "express_probability_first", "express_support_tolerance",
              "express_stats_filter", "express_skip_weak_segments", "express_experts_enabled",
-             "express_second_requires_support", "express_block_stale_quotes", "ai_precheck_veto")
+             "express_second_requires_support", "express_block_stale_quotes", "ai_precheck_veto",
+             "express_max_per_day", "express_deprioritized_sports")
 
 
 def rules_snapshot(settings: Settings) -> dict[str, Any]:
@@ -475,6 +476,7 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
     used: set[str] = set()
     # цена конторы экспресса старше часа — пара не берётся (11.12.2026; только когда задано время сборки)
     block_stale = now is not None and getattr(settings, "express_block_stale_quotes", False)
+    late = set(getattr(settings, "express_deprioritized_sports", None) or [])
     for n in range(settings.express_max_per_day):
         best: tuple[tuple, list[Candidate]] | None = None
         available = [c for c in pool if c.match.id not in used]
@@ -495,6 +497,9 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
                     options.append((joint, backed / size, backed == size, -size, pin(list(combo), book)))
             if options and min_leg_prob > 0:
                 options = [o for o in options if all(c.view.median >= min_leg_prob for c in o[4])] or options
+            if options and late:  # футбол в последнюю очередь (21.12.2026): пары с наименьшим числом таких событий
+                fewest = min(sum(getattr(c.match, "sport", None) in late for c in o[4]) for o in options)
+                options = [o for o in options if sum(getattr(c.match, "sport", None) in late for c in o[4]) == fewest]
             if options:
                 best = pick_option(options, settings, slot_offset + n)
                 break
@@ -881,6 +886,9 @@ def shadow_variants(unfiltered: list[Candidate], candidates: list[Candidate], se
             unfiltered, settings, now=now, smap=smap, slot_offset=before)[:slots]]
         out["both55"] = [[_shadow_leg(c) for c in combo] for combo in choose_expresses(
             candidates, settings, now=now, smap=smap, slot_offset=before, min_leg_prob=0.55)[:slots]]
+        if getattr(settings, "express_deprioritized_sports", None):  # 21.12.2026: как было бы с футболом наравне
+            out["footballEqual"] = [[_shadow_leg(c) for c in combo] for combo in choose_expresses(
+                candidates, copy(express_deprioritized_sports=[]), now=now, smap=smap, slot_offset=before)[:slots]]
     except Exception as exc:  # noqa: BLE001 — теневой расчёт не должен мешать сборке
         log.warning("теневые варианты: %s", exc)
     return out

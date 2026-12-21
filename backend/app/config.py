@@ -81,7 +81,12 @@ class Settings(BaseSettings):
     # Порог общего кэфа по номеру экспресса дня. 11.12.2026 утро: №1 от 2.20; вечер (заказчик: минимум 2.50) —
     # №1 от 2.50, №2 от 3.00 (с запасным 2.50). 16.12.2026 (заказчик): оба от 3.00, всегда два. Пусто — у всех build_min/fallback.
     # Запасной порог применяется, только если он ниже порога номера (у №1 запасного нет).
-    express_slot_min_totals: Annotated[list[float], NoDecode] = Field(default_factory=lambda: [3.0, 3.0])
+    # 21.12.2026 (заказчик): один экспресс в день от 2.50.
+    express_slot_min_totals: Annotated[list[float], NoDecode] = Field(default_factory=lambda: [2.5])
+    # Виды спорта «в последнюю очередь» (21.12.2026, заказчик: футбол проходит хуже ожидания — 19 из 49 событий
+    # при ~29, остальные виды — по ожиданию рынка): из пар сначала берутся те, где таких событий меньше всего;
+    # пара с футболом — только если без него ничего не набирается. Пусто — без приоритета.
+    express_deprioritized_sports: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["football"])
     # Сначала вероятность прохода пары; мнения экспертов решают только среди пар, чья совместная вероятность
     # ниже лучшей не больше чем на express_support_tolerance (11.12.2026, исследование Codex: поддержка раньше
     # вероятности дала пару 31% вместо 41%). С вечера 11.12 — у всех номеров (было только у №1).
@@ -105,7 +110,7 @@ class Settings(BaseSettings):
     # Не брать исход, если статистика команд явно против (довод «против» по цифрам и ни одного «за»):
     # например, «Байер забьёт меньше 2.5» при 3 голах за игру в 5 матчах (11.12.2026). rationale.stats_against
     express_stats_filter: bool = True
-    express_max_per_day: int = 2
+    express_max_per_day: int = 1  # с 21.12.2026 (заказчик) — один экспресс в день
     express_leg_min_odds: float = 1.30
     express_leg_max_odds: float = 2.10
     # Минимум букмекеров, котирующих исход, для рыночной оценки
@@ -321,6 +326,13 @@ class Settings(BaseSettings):
             return [int(v) for v in value.replace(" ", "").split(",") if v]
         if isinstance(value, int):
             return [value]
+        return value
+
+    @field_validator("express_deprioritized_sports", mode="before")
+    @classmethod
+    def _split_sports(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [v.strip().lower() for v in value.split(",") if v.strip()]
         return value
 
     @field_validator("express_slot_min_totals", mode="before")

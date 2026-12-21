@@ -191,3 +191,20 @@ def test_football_recalibration_only_without_pinnacle() -> None:
     fb = with_sharp(Candidate(NS(id="f", start_time=NOW, sport="football"), q, view, (q,)), s)
     hk = with_sharp(Candidate(NS(id="h", start_time=NOW, sport="hockey"), q, view, (q,)), s)
     assert fb.probability == recalibrate(0.6, 1.13) and hk.probability == 0.6
+
+
+def test_football_last_priority() -> None:
+    """21.12.2026: пара без футбола берётся, даже если пара с футболом вероятнее; футбол — только если иначе никак."""
+    foot = [cand("m1", {"1xBet": "1.60"}, prob=0.66), cand("m2", {"1xBet": "1.60"}, prob=0.66)]
+    other = [cand("m3", {"1xBet": "1.70"}, prob=0.58), cand("m4", {"1xBet": "1.70"}, prob=0.58)]
+    for c in other:
+        c.match.sport = "hockey"
+    s = cfg(express_slot_min_totals=[2.5], express_deprioritized_sports=["football"])
+    [combo] = choose_expresses(foot + other, s)
+    assert {c.match.id for c in combo} == {"m3", "m4"}
+    [combo] = choose_expresses(foot + other, cfg(express_slot_min_totals=[2.5]))  # без приоритета — вероятнее футбол
+    assert {c.match.id for c in combo} == {"m1", "m2"}
+    [combo] = choose_expresses(foot + other[:1], s)  # без футбола пары нет — меньше футбола: одно событие из двух
+    assert sum(c.match.sport == "football" for c in combo) == 1
+    [combo] = choose_expresses(foot, s)  # только футбол — экспресс всё равно собирается
+    assert {c.match.id for c in combo} == {"m1", "m2"}
