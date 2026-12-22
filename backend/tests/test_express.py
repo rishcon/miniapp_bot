@@ -572,3 +572,30 @@ def test_replace_leg_swaps_one_event_and_keeps_the_rest(day, monkeypatch) -> Non
             pass  # замены больше нет — тоже допустимо, прежний матч не возвращается
         with pytest.raises(ReplaceError):
             replace_leg(db, s, report.id, keep, NOW + timedelta(hours=11))
+
+
+def test_replace_leg_alternatives_and_chosen_option(day, monkeypatch) -> None:
+    """Список вариантов замены: кэф, шанс, общий кэф не ниже порога; замена ставит именно выбранный вариант;
+    устаревший вариант — понятная ошибка, экспресс не меняется."""
+    from app.services import match_refresh
+    from app.services.replace_leg import ReplaceError, alternatives, replace_leg
+
+    monkeypatch.setattr(match_refresh, "refresh_odds", lambda *a, **k: {"refreshed": False})
+    s = settings_for_test()
+    with SessionLocal() as db:
+        report = build_expresses(db, s, DAY, NOW)[0]
+        legs = report.versions[-1].payload["legs"]
+        old = legs[0]["matchId"]
+        alts = alternatives(db, s, report.id, old, NOW)
+        opts = alts["options"]
+        assert opts and all(o["total"] >= alts["minTotal"] - 0.005 for o in opts)
+        assert all(o["matchId"] not in {l["matchId"] for l in legs} for o in opts)
+        assert all(o["probabilityPct"] and o["odds"] and o["bookmaker"] and o["outcomeText"] for o in opts)
+        pick = opts[-1]
+        n = len(report.versions)
+        with pytest.raises(ReplaceError):
+            replace_leg(db, s, report.id, old, NOW, option=pick["matchId"] + "|win|match|nobody|")
+        assert len(db.get(ExpressReport, report.id).versions) == n
+        report = replace_leg(db, s, report.id, old, NOW, option=pick["key"])
+        new = next(l for l in report.versions[-1].payload["legs"] if l["matchId"] == pick["matchId"])
+        assert new["outcomeText"] == pick["outcomeText"]

@@ -28,6 +28,7 @@ from app.services.express import (
     express_payload,
     initial_stages,
     leg_payload,
+    outcome_text,
     save_version,
     stats_filter,
     total_odds,
@@ -107,37 +108,79 @@ def _pool(db: Session, report: ExpressReport, payload: dict[str, Any], rules: Se
     return sorted(out, key=lambda c: (c.probability, c.expected_value), reverse=True)
 
 
-def replace_leg(db: Session, settings: Settings, report_id: str, match_id: str, now: datetime | None = None) -> ExpressReport:
-    now = now or utcnow()
+def _context(db: Session, settings: Settings, report_id: str, match_id: str, now: datetime) -> dict[str, Any]:
     report = db.get(ExpressReport, report_id)
     if report is None or report.is_demo or not report.versions:
         raise ReplaceError("Экспресс не найден.")
-    latest = report.versions[-1]
-    payload = copy.deepcopy(latest.payload)
+    payload = copy.deepcopy(report.versions[-1].payload)
     legs = payload["legs"]
     idx = next((i for i, leg in enumerate(legs) if leg["matchId"] == match_id), None)
     if idx is None:
         raise ReplaceError("Этого события нет в экспрессе.")
     if any(_start(leg) <= now for leg in legs):
         raise ReplaceError("Матч из экспресса уже начался — заменить событие нельзя.")
-    old = legs[idx]
-    fixed = [leg for i, leg in enumerate(legs) if i != idx]
     rules, markets, use_stats = _rules(payload, settings)
-    min_total = _min_total(payload, settings)
-
     replaced = list(payload.get("replacedMatchIds") or [])
     exclude = {leg["matchId"] for leg in legs} | set(replaced)
     if use_stats:  # у бота матчи не повторяются между экспрессами дня
         for r in db.scalars(select(ExpressReport).where(ExpressReport.date == report.date, ExpressReport.id != report.id)):
             if r.versions and not r.id.startswith("my-"):
                 exclude |= {leg["matchId"] for leg in r.versions[-1].payload["legs"]}
+    return {"report": report, "payload": payload, "old": legs[idx],
+            "fixed": [leg for i, leg in enumerate(legs) if i != idx], "rules": rules, "markets": markets,
+            "use_stats": use_stats, "min_total": _min_total(payload, settings), "replaced": replaced, "exclude": exclude}
+
+
+def option_key(c: Candidate) -> str:
+    """Исход кандидата: матч, рынок, период, сторона, линия — чтобы заменить именно выбранный вариант."""
+    q = c.quote
+    return f"{c.match.id}|{q.market}|{q.period}|{q.side}|{'' if q.line is None else float(q.line)}"
+
+
+def alternatives(db: Session, settings: Settings, report_id: str, match_id: str, now: datetime | None = None,
+                 limit: int = 8) -> dict[str, Any]:
+    """Варианты замены по сохранённым кэфам (без запросов): самые вероятные допустимые исходы других матчей дня."""
+    now = now or utcnow()
+    ctx = _context(db, settings, report_id, match_id, now)
+    out = []
+    for c in _pool(db, ctx["report"], ctx["payload"], ctx["rules"], ctx["markets"], ctx["use_stats"], ctx["exclude"], now):
+        b = _best_book(ctx["fixed"], c, ctx["rules"], ctx["min_total"])
+        if b is None:
+            continue
+        q = c.offer(b[0]) or c.quote
+        comp = db.get(Competition, c.match.competition_id)
+        p = c.match.payload
+        out.append({
+            "key": option_key(c), "matchId": c.match.id, "sport": c.match.sport,
+            "country": comp.country if comp else None, "tournament": comp.name if comp else None,
+            "participantA": p["participantA"], "participantB": p["participantB"],
+            "startTimeIso": _iso(_utc(c.match.start_time)),
+            "outcomeText": outcome_text(q.market, q.period, q.side, q.line, p["participantA"], p["participantB"], c.match.sport),
+            "odds": float(q.value), "bookmaker": q.bookmaker, "probabilityPct": round(c.view.median * 100, 1),
+            "total": float(b[1]),
+        })
+        if len(out) >= limit:
+            break
+    return {"minTotal": ctx["min_total"], "options": out}
+
+
+def replace_leg(db: Session, settings: Settings, report_id: str, match_id: str, now: datetime | None = None,
+                option: str | None = None) -> ExpressReport:
+    """option — ключ варианта из alternatives(); нет — самый вероятный допустимый вариант."""
+    now = now or utcnow()
+    ctx = _context(db, settings, report_id, match_id, now)
+    report, payload, old, fixed = ctx["report"], ctx["payload"], ctx["old"], ctx["fixed"]
+    rules, markets, use_stats, min_total = ctx["rules"], ctx["markets"], ctx["use_stats"], ctx["min_total"]
+    replaced, exclude = ctx["replaced"], ctx["exclude"]
+    target = option.split("|", 1)[0] if option else None
 
     from app.services.match_refresh import refresh_odds
 
     chosen: tuple[Candidate, str] | None = None
     tried: set[str] = set()
-    for _ in range(REFRESH_TRIES):
-        pool = [c for c in _pool(db, report, payload, rules, markets, use_stats, exclude, now) if c.match.id not in tried]
+    for _ in range(1 if target else REFRESH_TRIES):
+        pool = [c for c in _pool(db, report, payload, rules, markets, use_stats, exclude, now)
+                if c.match.id not in tried and (target is None or c.match.id == target)]
         found = next(((c, b) for c in pool if (b := _best_book(fixed, c, rules, min_total))), None)
         if found is None:
             break
@@ -149,9 +192,11 @@ def replace_leg(db: Session, settings: Settings, report_id: str, match_id: str, 
         except Exception:  # noqa: BLE001 — без обновления сравниваем по сохранённым кэфам
             pass
         fresh = [x for x in _pool(db, report, payload, rules, markets, use_stats, exclude, now) if x.match.id == c.match.id]
-        if fresh and (b := _best_book(fixed, fresh[0], rules, min_total)):
+        if fresh and (option is None or option_key(fresh[0]) == option) and (b := _best_book(fixed, fresh[0], rules, min_total)):
             chosen = (fresh[0], b[0])
             break
+    if chosen is None and option:
+        raise ReplaceError("Кэфы изменились — этот вариант больше не подходит. Откройте список заново.")
     if chosen is None:
         raise ReplaceError(f"Не нашлось замены: с остальными событиями ни одна контора не даёт общий кэф от {min_total:.2f}.")
 

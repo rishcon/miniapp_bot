@@ -38,7 +38,7 @@ interface TodayPageProps {
   /** «Собрать свой экспресс»: ошибка — исключение с понятным текстом. */
   onBuildCustom?: (params: CustomExpressParams) => Promise<void>;
   onDeleteExpress?: (expressId: string) => Promise<void>;
-  onReplaceLeg?: (expressId: string, matchId: string) => Promise<void>;
+  onReplaceLeg?: (expressId: string, matchId: string, option?: string) => Promise<void>;
   /** «Обновить»: свежие кэфы трёх контор по матчам экспрессов дня и пересчёт общего кэфа; возвращает итог. */
   onRefreshOdds?: (date: string) => Promise<string>;
   /** Виды спорта с предстоящими матчами (для своего экспресса). */

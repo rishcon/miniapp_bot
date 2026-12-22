@@ -418,13 +418,25 @@ def expresses_refresh_odds(_: UserDep, db: DbDep, settings: SettingsDep, date: s
             "notes": notes, "message": message}
 
 
+@router.get("/expresses/{express_id}/legs/{match_id}/alternatives")
+def express_leg_alternatives(express_id: str, match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    """«⋯»: на что можно заменить событие — варианты с кэфом, шансом по рынку и общим кэфом экспресса."""
+    from app.services.replace_leg import ReplaceError, alternatives
+
+    try:
+        return alternatives(db, settings, express_id, match_id)
+    except ReplaceError as exc:
+        raise api_error(422, "cannot_replace", str(exc)) from exc
+
+
 @router.post("/expresses/{express_id}/legs/{match_id}/replace")
-def express_replace_leg(express_id: str, match_id: str, _: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
-    """«⋯» → «Заменить»: вместо события — самый вероятный допустимый исход другого матча дня (новая версия)."""
+def express_replace_leg(express_id: str, match_id: str, _: UserDep, db: DbDep, settings: SettingsDep,
+                        option: str | None = None) -> JsonObject:
+    """«⋯» → «Заменить»: вместо события — выбранный вариант (option) или самый вероятный допустимый (новая версия)."""
     from app.services.replace_leg import ReplaceError, replace_leg
 
     try:
-        report = replace_leg(db, settings, express_id, match_id)
+        report = replace_leg(db, settings, express_id, match_id, option=option)
     except ReplaceError as exc:
         raise api_error(422, "cannot_replace", str(exc)) from exc
     return _with_results(db, report.id, _latest_version(report).payload)

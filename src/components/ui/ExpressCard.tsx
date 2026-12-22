@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { IoEllipsisHorizontal } from 'react-icons/io5';
+import { sportiqApi } from '../../services/api';
 import { triggerHaptic } from '../../services/telegram';
 import { BookmakerIcon } from './BookmakerIcon';
 import { BottomSheet } from './BottomSheet';
 import { BookTotals, staleBooksNote } from './BookTotals';
 import { SportIcon } from './SportPrimitives';
-import { ExpressLeg, ExpressPrediction, LegResultStatus } from '../../types/analytics';
+import { ExpressLeg, ExpressPrediction, LegAlternative, LegAlternatives, LegResultStatus } from '../../types/analytics';
 import { formatTimeInTimezone, matchWhere, getNextScheduledCheck, isOddsQuoteStale, legRisk, LegRiskLevel } from '../../utils/analyticsLogic';
 
 interface ExpressCardProps {
@@ -14,7 +15,7 @@ interface ExpressCardProps {
   onSelectExpress: (expressId: string) => void;
   onSelectMatch: (matchId: string) => void;
   /** «⋯» → «Заменить»: заменить событие (пока ни один матч экспресса не начался). */
-  onReplaceLeg?: (expressId: string, matchId: string) => Promise<void>;
+  onReplaceLeg?: (expressId: string, matchId: string, option?: string) => Promise<void>;
 }
 
 export const MUTED = 'text-[#8E8E93]';
@@ -178,7 +179,8 @@ export function ExpressCard({
             timezone={timezone}
             onSelectMatch={onSelectMatch}
             now={now}
-            onReplace={canReplace && onReplaceLeg ? () => onReplaceLeg(express.id, leg.matchId) : undefined}
+            onReplace={canReplace && onReplaceLeg ? (option) => onReplaceLeg(express.id, leg.matchId, option) : undefined}
+            loadAlternatives={() => sportiqApi.fetchLegAlternatives(express.id, leg.matchId)}
           />
         ))}
       </div>
@@ -198,13 +200,16 @@ export function LegRow({
   now = new Date(),
   detailed = false,
   onReplace,
+  loadAlternatives,
 }: {
   leg: ExpressLeg;
   timezone: string;
   onSelectMatch: (matchId: string) => void;
   now?: Date;
   /** Заменить это событие (кнопка «⋯»); нет — кнопки нет. */
-  onReplace?: () => Promise<void>;
+  onReplace?: (option?: string) => Promise<void>;
+  /** Варианты замены для списка в панели «⋯». */
+  loadAlternatives?: () => Promise<LegAlternatives>;
   /** Показывать турнир и источник коэффициента (экран экспресса). */
   detailed?: boolean;
 }) {
@@ -216,14 +221,33 @@ export function LegRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const doReplace = async () => {
+  const [alts, setAlts] = useState<LegAlternatives | null>(null);
+  const [altsLoading, setAltsLoading] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const openMenu = async () => {
+    setError(null);
+    setPicked(null);
+    setMenuOpen(true);
+    if (!loadAlternatives) return;
+    setAlts(null);
+    setAltsLoading(true);
+    try {
+      setAlts(await loadAlternatives());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить варианты.');
+    } finally {
+      setAltsLoading(false);
+    }
+  };
+  const doReplace = async (option?: string) => {
     if (!onReplace) return;
     setBusy(true);
     setError(null);
     try {
-      await onReplace();
+      await onReplace(option);
       triggerHaptic('success');
       setMenuOpen(false);
+      setPicked(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось заменить событие.');
     } finally {
@@ -298,8 +322,7 @@ export function LegRow({
         type="button"
         onClick={() => {
           triggerHaptic('light');
-          setError(null);
-          setMenuOpen(true);
+          void openMenu();
         }}
         aria-label={`Действия с событием ${leg.participantA} — ${leg.participantB}`}
         className="shrink-0 w-11 flex items-center justify-center text-[#8E8E93] pressable"
@@ -317,23 +340,108 @@ export function LegRow({
               {risk && <RiskTag level={risk.level} pct={risk.pct} label={risk.label} />}
             </p>
           </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void doReplace()}
-            className="w-full min-h-[50px] rounded-[12px] bg-[#F2F2F7] dark:bg-[#2C2C2E] text-[17px] font-semibold text-[#007AFF] dark:text-[#0A84FF] pressable disabled:opacity-60"
-          >
-            {busy ? 'Подбираем замену…' : 'Заменить событие'}
-          </button>
-          <p className={`text-[13px] leading-snug ${MUTED}`}>
-            Если считаете, что событие не пройдёт, бот заменит только его: возьмёт самый вероятный по рынку исход
-            другого матча этого дня, чтобы общий кэф остался не ниже порога экспресса. Остальные события не меняются.
-          </p>
+          {loadAlternatives ? (
+            <div className="space-y-2">
+              <p className="text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7]">Можно заменить на</p>
+              {altsLoading && <p className={`text-[14px] ${MUTED}`}>Подбираем варианты…</p>}
+              {alts && alts.options.length === 0 && (
+                <p className={`text-[14px] ${MUTED}`}>
+                  Замены нет: с остальными событиями общий кэф не набирается от {alts.minTotal.toFixed(2)}.
+                </p>
+              )}
+              {alts && alts.options.length > 0 && (
+                <div className="rounded-[12px] bg-[#F2F2F7] dark:bg-[#2C2C2E] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+                  {alts.options.map((o) => (
+                    <AlternativeRow
+                      key={o.key}
+                      option={o}
+                      timezone={timezone}
+                      selected={picked === o.key}
+                      disabled={busy}
+                      onPick={() => {
+                        triggerHaptic('light');
+                        setPicked(picked === o.key ? null : o.key);
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+              {picked && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void doReplace(picked)}
+                  className="w-full min-h-[50px] rounded-[12px] bg-[#007AFF] dark:bg-[#0A84FF] text-[17px] font-semibold text-white pressable disabled:opacity-60"
+                >
+                  {busy ? 'Заменяем…' : 'Заменить на выбранное'}
+                </button>
+              )}
+              <p className={`text-[13px] leading-snug ${MUTED}`}>
+                Шанс — по рынку, без маржи. Общий кэф — весь экспресс с этим событием у указанной конторы. Перед заменой
+                кэфы проверяются ещё раз.
+              </p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void doReplace()}
+              className="w-full min-h-[50px] rounded-[12px] bg-[#F2F2F7] dark:bg-[#2C2C2E] text-[17px] font-semibold text-[#007AFF] dark:text-[#0A84FF] pressable disabled:opacity-60"
+            >
+              {busy ? 'Подбираем замену…' : 'Заменить событие'}
+            </button>
+          )}
           {error && <p className="text-[14px] text-[#E5352B] dark:text-[#FF453A]">{error}</p>}
         </div>
       </BottomSheet>
     )}
     </div>
+  );
+}
+
+function AlternativeRow({
+  option: o,
+  timezone,
+  selected,
+  disabled,
+  onPick,
+}: {
+  option: LegAlternative;
+  timezone: string;
+  selected: boolean;
+  disabled: boolean;
+  onPick: () => void;
+}) {
+  const level: LegRiskLevel = o.probabilityPct >= 65 ? 'low' : o.probabilityPct >= 55 ? 'mid' : 'high';
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onPick}
+      aria-pressed={selected}
+      className={`w-full text-left px-3 py-2.5 pressable ${selected ? 'bg-[#007AFF]/10 dark:bg-[#0A84FF]/20' : ''}`}
+    >
+      <p className={`flex items-center gap-1.5 text-[12px] ${MUTED} min-w-0`}>
+        <SportIcon sport={o.sport} className="w-[12px] h-[12px] shrink-0" />
+        <span className="truncate">{matchWhere(o)} · {formatTimeInTimezone(o.startTimeIso, timezone)}</span>
+      </p>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[15px] font-semibold text-[#111111] dark:text-[#F5F5F7] truncate">
+          {o.participantA} — {o.participantB}
+        </span>
+        <span className="inline-flex items-center gap-1 text-[16px] font-semibold tabular-nums text-[#111111] dark:text-[#F5F5F7] shrink-0">
+          <BookmakerIcon name={o.bookmaker} size={16} />
+          {o.odds.toFixed(2)}
+        </span>
+      </div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[14px] text-[#3C3C43] dark:text-[#EBEBF5]/75 min-w-0">
+          {o.outcomeText}
+          <span className={`ml-1.5 tabular-nums ${RISK_TONE[level]}`}>· шанс {Math.round(o.probabilityPct)}%</span>
+        </span>
+        <span className={`text-[13px] tabular-nums shrink-0 ${MUTED}`}>общий {o.total.toFixed(2)}</span>
+      </div>
+    </button>
   );
 }
 

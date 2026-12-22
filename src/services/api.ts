@@ -15,6 +15,7 @@ import {
   ExpressHistoryItem,
   CustomExpressParams,
   ExpressPrediction,
+  LegAlternatives,
   FootballDetails,
   MatchItem,
   MatchOddsResponse,
@@ -401,12 +402,21 @@ class SportiqApiService {
 
   /** Удалить свой экспресс (пока ни один матч не начался). */
   /** «⋯» → «Заменить»: заменить одно событие экспресса (бот подберёт другой матч дня). */
-  public async replaceExpressLeg(expressId: string, matchId: string): Promise<ExpressPrediction> {
+  public async replaceExpressLeg(expressId: string, matchId: string, option?: string): Promise<ExpressPrediction> {
     if (!this.useRemoteBackend) throw new ApiServiceError('validation', 'В демо-режиме замена недоступна.');
+    const q = option ? `?option=${encodeURIComponent(option)}` : '';
     return this.requestJson<ExpressPrediction>(
-      `/api/v1/expresses/${encodeURIComponent(expressId)}/legs/${encodeURIComponent(matchId)}/replace`,
+      `/api/v1/expresses/${encodeURIComponent(expressId)}/legs/${encodeURIComponent(matchId)}/replace${q}`,
       { method: 'POST' },
       { timeoutMs: REFRESH_TIMEOUT_MS },
+    );
+  }
+
+  /** Варианты замены события: кэф, шанс по рынку, общий кэф экспресса (по сохранённым кэфам). */
+  public async fetchLegAlternatives(expressId: string, matchId: string): Promise<LegAlternatives> {
+    if (!this.useRemoteBackend) return { minTotal: 0, options: [] };
+    return this.requestJson<LegAlternatives>(
+      `/api/v1/expresses/${encodeURIComponent(expressId)}/legs/${encodeURIComponent(matchId)}/alternatives`,
     );
   }
 

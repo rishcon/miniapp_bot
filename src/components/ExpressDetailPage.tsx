@@ -17,6 +17,7 @@ import { WhyDetails } from './ui/WhyList';
 import { LegExperts } from './ui/ExpertsBlock';
 import { PrematchSection } from './ui/PrematchBlock';
 import { CARD, CARD_DIVIDE, expressResultStatus, expressStarted, LegRow } from './ui/ExpressCard';
+import { sportiqApi } from '../services/api';
 import { triggerHaptic } from '../services/telegram';
 import { ExpressPrediction, UserSettings } from '../types/analytics';
 import {
@@ -47,7 +48,7 @@ interface ExpressDetailPageProps {
   isTelegram: boolean;
   onBack: () => void;
   onSelectMatch: (matchId: string) => void;
-  onReplaceLeg?: (expressId: string, matchId: string) => Promise<void>;
+  onReplaceLeg?: (expressId: string, matchId: string, option?: string) => Promise<void>;
 }
 
 /** «Сегодня» / «Вчера» / «Завтра» или дата экспресса — куда ведёт «Назад» (экран дня этого экспресса). */
@@ -207,7 +208,8 @@ export function ExpressDetailPage({
                 timezone={settings.timezone}
                 onSelectMatch={onSelectMatch}
                 detailed
-                onReplace={onReplaceLeg && !expressStarted(express, new Date()) ? () => onReplaceLeg(express.id, leg.matchId) : undefined}
+                onReplace={onReplaceLeg && !expressStarted(express, new Date()) ? (option) => onReplaceLeg(express.id, leg.matchId, option) : undefined}
+                loadAlternatives={() => sportiqApi.fetchLegAlternatives(express.id, leg.matchId)}
               />
             ))}
           </div>

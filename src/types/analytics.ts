@@ -902,3 +902,26 @@ export interface PrematchReview {
   cons: PrematchItem[];
   info: string[];
 }
+
+/** Вариант замены события экспресса («⋯» → список). */
+export interface LegAlternative {
+  key: string;
+  matchId: string;
+  sport: SportId;
+  country?: string | null;
+  tournament?: string | null;
+  participantA: string;
+  participantB: string;
+  startTimeIso: string;
+  outcomeText: string;
+  odds: number;
+  bookmaker: string;
+  probabilityPct: number;
+  /** Общий кэф экспресса с этим вариантом у конторы bookmaker. */
+  total: number;
+}
+
+export interface LegAlternatives {
+  minTotal: number;
+  options: LegAlternative[];
+}

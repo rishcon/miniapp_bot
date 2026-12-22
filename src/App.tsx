@@ -344,8 +344,8 @@ export default function App() {
   );
 
   const handleReplaceLeg = useCallback(
-    async (expressId: string, matchId: string) => {
-      await sportiqApi.replaceExpressLeg(expressId, matchId);
+    async (expressId: string, matchId: string, option?: string) => {
+      await sportiqApi.replaceExpressLeg(expressId, matchId, option);
       await loadExpresses(selectedDate);
     },
     [selectedDate, loadExpresses],
