@@ -31,6 +31,7 @@ import {
   matchWhere,
 } from '../utils/analyticsLogic';
 import { HistoryStats, StatItem } from './HistoryStats';
+import { TrackRecord } from './TrackRecord';
 import { BookmakerIcon } from './ui/BookmakerIcon';
 import { BookTotals } from './ui/BookTotals';
 import { BottomSheet } from './ui/BottomSheet';
@@ -214,6 +215,7 @@ export function HistoryPage({
 
   // Вкладка «События» убрана (дублировала события экспрессов); статистика — по экспрессам
   const subTab: HistorySubTab = 'expresses';
+  const [view, setView] = useState<'list' | 'record'>('list');
   const [filters, setFilters] = useState<HistoryFilters>(initialFilters);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState<SelectedHistoryDetail>(null);
@@ -269,9 +271,14 @@ export function HistoryPage({
     <div className="px-4 pt-3 pb-4 space-y-4">
       <LargeTitle
         title="История"
-        subtitle={`${formatDisplayDate(filters.dateFrom)} – ${formatDisplayDate(filters.dateTo)}`}
+        subtitle={
+          view === 'record'
+            ? 'Как бот работает на деле'
+            : `${formatDisplayDate(filters.dateFrom)} – ${formatDisplayDate(filters.dateTo)}`
+        }
         actions={
           <>
+            {view === 'list' && (
             <button
               type="button"
               onClick={() => {
@@ -288,6 +295,7 @@ export function HistoryPage({
                 </span>
               )}
             </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -303,8 +311,25 @@ export function HistoryPage({
         }
       />
 
+      {!isDemoMode && (
+        <Segmented
+          label="Раздел истории"
+          value={view}
+          onChange={setView}
+          options={[
+            { id: 'list', label: 'Экспрессы' },
+            { id: 'record', label: 'Учёт' },
+          ]}
+        />
+      )}
 
-      <div key={subTab} className="tab-enter space-y-6">
+      {view === 'record' && (
+        <div className="tab-enter">
+          <TrackRecord reloadKey={expressHistory} />
+        </div>
+      )}
+
+      <div key={subTab} className="tab-enter space-y-6" hidden={view === 'record'}>
         <HistoryStats
           items={statItems}
           kind={subTab}

@@ -694,6 +694,15 @@ def history_events(
     return Page[JsonObject](items=[r.payload for r in rows], next_cursor=next_cursor)
 
 
+@router.get("/history/track-record")
+def history_track_record(user: UserDep, db: DbDep, settings: SettingsDep) -> JsonObject:
+    """«Учёт»: прошло и ожидалось по рынку, итог, замены; запасные варианты отбора — только администраторам."""
+    from app.services.access import is_admin
+    from app.services.track_record import track_record
+
+    return track_record(db, settings, is_admin(settings, user.telegram_id))
+
+
 @router.get("/history/summary")
 def history_summary(
     _: UserDep,

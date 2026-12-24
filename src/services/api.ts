@@ -12,6 +12,7 @@ import {
   DataMode,
   DataSourceHealth,
   EventHistoryItem,
+  TrackRecordData,
   ExpressHistoryItem,
   CustomExpressParams,
   ExpressPrediction,
@@ -561,6 +562,11 @@ class SportiqApiService {
       DEMO_EXPRESS_HISTORY.filter((e) => inRange(e.date, query)),
       query,
     );
+  }
+
+  /** «Учёт»: прошло и ожидалось по рынку, итог, замены (в демо-режиме недоступен). */
+  public async fetchTrackRecord(): Promise<TrackRecordData> {
+    return this.requestJson<TrackRecordData>('/api/v1/history/track-record');
   }
 
   public async fetchEventHistory(

@@ -750,6 +750,53 @@ export interface MatchFilters {
   gender?: GenderCategory | 'all';
 }
 
+/** «Учёт» (GET /api/v1/history/track-record). */
+export interface TrackSummary {
+  decided: number;
+  won: number;
+  /** Сколько должно было пройти по вероятностям рынка на момент выбора. */
+  expected: number;
+  /** Итог при ставке 1 на каждый (у событий не считается). */
+  profit: number;
+  verdict: 'few' | 'normal' | 'better' | 'worse';
+  pending: number;
+}
+
+export interface TrackReplacedLeg {
+  participantA: string;
+  participantB: string;
+  outcomeText: string;
+  odds: number;
+  status: HistoryStatus;
+}
+
+export interface TrackPeriod {
+  id: 'current' | 'before' | 'all';
+  expresses: TrackSummary;
+  events: TrackSummary;
+  replacements: {
+    bot: TrackSummary;
+    final: TrackSummary;
+    items: Array<{
+      date: string;
+      title: string;
+      removed: TrackReplacedLeg[];
+      added: TrackReplacedLeg[];
+      botStatus: HistoryStatus;
+      botOdds: number;
+      finalStatus: HistoryStatus;
+      finalOdds: number;
+    }>;
+  };
+  /** Только администраторам, остальным — null. */
+  variants: Array<{ id: string; label: string; different: number; variant: TrackSummary; bot: TrackSummary }> | null;
+}
+
+export interface TrackRecordData {
+  rulesSince: string;
+  periods: TrackPeriod[];
+}
+
 export type HistoryStatusFilter = 'all' | HistoryStatus;
 
 export interface HistoryFilters {
