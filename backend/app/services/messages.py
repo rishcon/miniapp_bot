@@ -192,10 +192,20 @@ def started(leg: dict[str, Any], refs: list[tuple[Any, dict[str, Any]]]) -> str:
     return "\n".join(lines)
 
 
-def leg_result(report: Any, leg: dict[str, Any], status: str, score: str) -> str:
+def leg_corrected(report: Any, leg: dict[str, Any], status: str, score: str) -> str:
+    """Официальный итог разошёлся с досрочным (отменённый гол, исправленный счёт)."""
+    return "\n".join([
+        f"⚠️ <b>Исправление:</b> {e(teams(leg))}" + (f" <b>{e(score)}</b>" if score else ""),
+        f"{bet_line(leg)} ({e(report.title)})",
+        f"Счёт по ходу матча изменили. Официальный итог: {RESULT_MARK.get(status, '•')} {RESULT_WORD.get(status, status).lower()}.",
+    ])
+
+
+def leg_result(report: Any, leg: dict[str, Any], status: str, score: str, early: bool = False) -> str:
     return "\n".join([
         f"{RESULT_MARK[status]} <b>{RESULT_WORD[status]}</b> — {e(teams(leg))}" + (f" <b>{e(score)}</b>" if score else ""),
         f"{bet_line(leg)} ({e(report.title)})",
+        *(["Матч ещё идёт, но на ставку это уже не повлияет."] if early else []),
     ])
 
 

@@ -671,9 +671,13 @@ def express_result(statuses: list[str]) -> str:
     return "won"
 
 
-def settle(db: Session, settings: Settings) -> int:
+def settle(db: Session, settings: Settings, now: datetime | None = None) -> int:
     """Фактический результат по завершённым матчам. Неуспешные не удаляются, прошлое не правится:
-    запись дополняется только при переходе из «ожидается» в итоговый статус."""
+    запись дополняется только при переходе из «ожидается» в итоговый статус. Исключение — досрочный итог
+    (early: матч ещё шёл, исход уже решён): после матча он сверяется с официальным и при расхождении исправляется."""
+    from app.services.early_result import early_result
+
+    now = now or utcnow()
     updated = 0
     for report in _active_reports(db):
         first, last = report.versions[0].payload, report.versions[-1].payload
@@ -684,6 +688,14 @@ def settle(db: Session, settings: Settings) -> int:
             if match is None:
                 continue
             status, actual = leg_result(match, leg, db)
+            event_id = f"he-{report.id}-{leg['matchId']}"
+            row = db.get(HistoryEvent, event_id)
+            early = False
+            if status == "pending":
+                if row is not None and (row.payload or {}).get("early"):
+                    status, actual, early = row.status, row.payload["actualScore"], True  # уже решено, ждём официальный
+                elif (found := early_result(match, leg["selection"], now)) is not None:
+                    (status, actual), early = found, True
             statuses.append(status)
             initial = first_legs.get(leg["matchId"], leg)
             item = {
@@ -696,11 +708,15 @@ def settle(db: Session, settings: Settings) -> int:
                 "previousOutcomeText": initial["outcomeText"] if initial["outcomeText"] != leg["outcomeText"] else None,
                 "previousOdds": initial["odds"] if initial["odds"] != leg["odds"] else None,
                 "changeReason": leg.get("changeReason"),
+                **({"early": True} if early else {}),
             }
             hist_legs.append(item)
-            event_id = f"he-{report.id}-{leg['matchId']}"
-            row = db.get(HistoryEvent, event_id)
-            if row is None or (row.status == "pending" and status != "pending"):
+            confirmed = row is not None and bool((row.payload or {}).get("early")) and not early
+            if confirmed and row.status != status:
+                logger.warning("Досрочный итог исправлен: %s %s → %s (%s)", event_id, row.status, status, actual)
+                _notify(db, settings, f"leg-corrected:{report.id}:{leg['matchId']}", "matchFinished",
+                        messages.leg_corrected(report, leg, status, actual))
+            if row is None or confirmed or (row.status == "pending" and status != "pending"):
                 data = {**item, "id": event_id, "date": report.date, "outcomeType": leg["outcomeType"],
                         "gamePeriod": leg["gamePeriod"], "isDemo": False,
                         "resultSource": source_label((match.payload.get("provider") or {}).get("name") or "api-sports")}
@@ -734,16 +750,22 @@ def settle(db: Session, settings: Settings) -> int:
             # Экспресс уже решён (обычно проигрыш по первому событию): события, рассчитанные позже, дописываются в
             # карточку — итог экспресса и прочие поля не меняются (13.12.2026: 39 рассчитанных событий в 28
             # карточках «Истории» оставались «ожидается», экран показывал их идущими)
+            # Досрочный итог события, подтверждённый или исправленный после матча, тоже дописывается.
             done = {it["matchId"]: it for it in hist_legs if it["status"] != "pending"}
             legs_old = list(row.payload.get("legs") or [])
-            changed = False
+            changed = reopened = False
             for i, it in enumerate(legs_old):
                 new = done.get(it.get("matchId"))
-                if it.get("status") == "pending" and new is not None:
-                    legs_old[i] = {**it, "status": new["status"], "actualScore": new["actualScore"]}
+                if new is not None and (it.get("status") == "pending" or (it.get("early") and not new.get("early"))):
+                    legs_old[i] = {**{k: v for k, v in it.items() if k != "early"}, "status": new["status"],
+                                   "actualScore": new["actualScore"], **({"early": True} if new.get("early") else {})}
                     changed = True
+                    reopened = reopened or (bool(it.get("early")) and it["status"] != new["status"])
             if changed:
                 row.payload = {**row.payload, "legs": legs_old}
+                if reopened:  # официальный итог события разошёлся с досрочным — пересчитать экспресс
+                    row.status = express_result([it["status"] for it in legs_old])
+                    row.payload = {**row.payload, "status": row.status}
                 updated += 1
     db.commit()
     return updated
@@ -836,7 +858,7 @@ def notify_match_events(db: Session, settings: Settings, now: datetime | None = 
                 if he is not None and he.status in RESULT_WORD:
                     score = (he.payload or {}).get("actualScore") or ""
                     _notify(db, settings, f"leg-result:{report.id}:{leg['matchId']}", "matchFinished",
-                            messages.leg_result(report, leg, he.status, score))
+                            messages.leg_result(report, leg, he.status, score, bool((he.payload or {}).get("early"))))
         last_start = max(_start(leg) for leg in legs)
         hx = db.get(HistoryExpress, f"hx-{report.id}")
         if hx is not None and hx.status in ("won", "lost", "refund") and now - last_start <= EVENT_NOTIFY_WINDOW * 2:
@@ -845,7 +867,12 @@ def notify_match_events(db: Session, settings: Settings, now: datetime | None = 
             for leg in legs:
                 he = db.get(HistoryEvent, f"he-{report.id}-{leg['matchId']}")
                 rows.append((leg, he.status if he else leg.get("status", ""), ((he.payload or {}).get("actualScore") or "") if he else ""))
-            _notify(db, settings, f"express-result:{report.id}", "expressFinished",
+            # после исправления досрочного итога — новое сообщение (статус в ключе), старые ключи не меняются
+            key = f"express-result:{report.id}"
+            earlier = db.scalar(select(NotificationOutbox).where(NotificationOutbox.idempotency_key.like(f"leg-corrected:{report.id}:%")).limit(1))
+            if earlier is not None:
+                key = f"{key}:{hx.status}"
+            _notify(db, settings, key, "expressFinished",
                     messages.express_result(report, p, hx.status, rows))
     for match_id, items in started.items():
         match = db.get(Match, match_id)

@@ -314,6 +314,7 @@ def refresh_match_odds(db: Session, settings: Settings, match_id: str, now: date
 
 
 LIVE_WINDOW = timedelta(hours=5)  # матч начался не раньше чем 5 ч назад и ещё без итога
+LIVE_HISTORY = 5  # сколько последних показаний счёта хранить (досрочный расчёт — app/services/early_result.py)
 LIVE_FRESH = timedelta(minutes=10)  # живой счёт старше — не показывается
 
 
@@ -356,9 +357,9 @@ def live_scores(db: Session, settings: Settings, now: datetime | None = None,
                     continue
                 flip = (lambda p: (p[1], p[0])) if swapped else (lambda p: p)
                 h, a = flip(info["score"])
-                m.payload = {**m.payload, "live": {
-                    "score": f"{h}:{a}", "clock": info["clock"],
-                    "periods": [list(flip(p)) for p in info["periods"]], "updatedAt": now.isoformat()}}
+                seen = {"score": f"{h}:{a}", "periods": [list(flip(p)) for p in info["periods"]], "updatedAt": now.isoformat()}
+                history = [*((m.payload.get("live") or {}).get("history") or []), seen][-LIVE_HISTORY:]
+                m.payload = {**m.payload, "live": {**seen, "clock": info["clock"], "history": history}}
                 updated += 1
         run.status = "ok"
     except (OlimpbetBlocked, OlimpbetBudgetExhausted, httpx.HTTPError) as exc:
