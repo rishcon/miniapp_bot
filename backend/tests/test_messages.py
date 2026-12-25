@@ -42,7 +42,7 @@ def test_recheck_message_shows_summary_odds_change_lineup_and_news() -> None:
                               ["Экспресс переведён в Winline: общий кэф выше."])
     lines = text.splitlines()
     assert lines[0] == "🔄 <b>Экспресс №1 — проверка перед матчами</b>"
-    assert lines[1] == ("Итог: изменился кэф — событие 1; новости против ставки — событие 2; "
+    assert lines[1] == ("Итог: изменился кэф со сборки — событие 1; новости против ставки — событие 2; "
                         "новости в пользу ставки — событие 2.")
     assert lines[2].startswith("❗ <b>Серьёзные новости против ставки — событие 2.</b>")
     assert "Общий кэф <b>2.17 → 2.12</b> — Winline (снизился)" in text

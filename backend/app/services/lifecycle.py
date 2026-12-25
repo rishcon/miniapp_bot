@@ -272,6 +272,80 @@ def _fresh_news(db: Session, settings: Settings, match: Match, leg: dict[str, An
     return lines
 
 
+DOUBT_MIN_AGAINST = 2  # столько мнений против (и больше, чем за) — уже повод предупредить; снятие при сборке строже
+
+
+def build_base(versions: list[Any]) -> dict[str, Any]:
+    """Отчёт, с которым сравнивается проверка перед матчем: первая версия с тем же составом событий — кэфы на момент
+    сборки (или замены), а не после ручного обновления (25.12.2026: 1.86 → 1.75 показывалось как «почти не изменился»)."""
+    def composition(payload: dict[str, Any]) -> list[str]:
+        return sorted(repr([leg["matchId"], *((leg.get("selection") or {}).get(k) for k in ("market", "period", "side", "line"))])
+                      for leg in payload["legs"])
+
+    same = composition(versions[-1].payload)
+    return next(v.payload for v in versions if composition(v.payload) == same)
+
+
+def refresh_experts(db: Session, settings: Settings, legs: list[dict[str, Any]]) -> None:
+    """Свежий подсчёт мнений экспертов о ставке (с учётом линий) — после сборки мнений обычно прибавляется."""
+    if not getattr(settings, "express_experts_enabled", False):
+        return
+    from app.services.experts import stances_for
+
+    picks = {i: (leg["matchId"], leg["selection"]) for i, leg in enumerate(legs)
+             if (leg.get("selection") or {}).get("market") and leg.get("status") != "cancelled"}
+    try:
+        for i, stance in stances_for(db, picks, settings.express_experts_min_opinions).items():
+            legs[i]["experts"] = stance
+    except Exception:  # noqa: BLE001 — без свежих мнений остаётся прежний подсчёт
+        logger.exception("Мнения экспертов перед матчем не обновлены")
+
+
+def experts_against(leg: dict[str, Any]) -> str | None:
+    """Текст предупреждения, если эксперты против ставки; None — не против."""
+    ex = leg.get("experts") or {}
+    against, support, total = ex.get("against", 0), ex.get("support", 0), ex.get("total", 0)
+    if against >= DOUBT_MIN_AGAINST and against > support:
+        return f"против ставки {against} из {total} прогнозов, за — {support}"
+    if ex.get("stance") == "against":
+        return f"вывод ИИ по мнениям экспертов против ставки: {ex['ai']}" if ex.get("ai") else "мнения против ставки"
+    return None
+
+
+def leg_doubt(leg: dict[str, Any]) -> bool:
+    """Есть серьёзные сомнения: новости против (вердикт veto) или эксперты против. Событие не снимается."""
+    return leg.get("status") != "cancelled" and (
+        (leg.get("precheck") or {}).get("verdict") == "veto" or experts_against(leg) is not None)
+
+
+def prematch_shadow(legs: list[dict[str, Any]], options: dict[str, Any] | None) -> dict[str, Any]:
+    """Теневой учёт «убирать сомнительное событие перед матчем»: base — как было, variant — с лучшей заменой;
+    пустой variant — замены нет или сомнительны все события, экспресс был бы пропущен. Экспресс не меняется."""
+    def short(leg: dict[str, Any]) -> dict[str, Any]:
+        sel = leg.get("selection") or {}
+        market = leg.get("marketNow") or leg.get("market") or {}
+        pct = market.get("probabilityPct")
+        return {"matchId": leg["matchId"], "market": sel.get("market"), "period": sel.get("period"), "side": sel.get("side"),
+                "line": sel.get("line"), "odds": leg["odds"], "sport": leg.get("sport"),
+                "marketProbability": round(pct / 100, 4) if pct else None}
+
+    base = [short(leg) for leg in legs]
+    doubtful = {leg["matchId"] for leg in legs if leg_doubt(leg)}
+    if not doubtful:
+        return {"base": base, "variant": base}
+    top = next(iter((options or {}).get("options") or []), None)
+    if len(doubtful) > 1 or top is None:
+        return {"base": base, "variant": []}
+    mid, market, period, side, line = top["key"].split("|")
+    kept = [leg for leg in base if leg["matchId"] not in doubtful]
+    # весь экспресс — у одной конторы: кэф оставшихся событий — такой, чтобы сошёлся общий кэф варианта
+    if len(kept) == 1:
+        kept = [{**kept[0], "odds": round(top["total"] / top["odds"], 4)}]
+    return {"base": base, "variant": kept + [{
+        "matchId": mid, "market": market, "period": period, "side": side, "line": float(line) if line else None,
+        "odds": top["odds"], "sport": top["sport"], "marketProbability": round(top["probabilityPct"] / 100, 4)}]}
+
+
 def prematch_review(prev: dict[str, Any], leg: dict[str, Any], news_ok: bool, sport: str | None,
                     now: datetime) -> dict[str, Any]:
     """«Предматчевый анализ» события — плюсы и минусы ставки по итогам проверки за 30 минут до матча, текстом в
@@ -291,11 +365,11 @@ def prematch_review(prev: dict[str, Any], leg: dict[str, Any], news_ok: bool, sp
         old = new = 0.0
     if old and new and abs(new - old) / old >= 0.03:
         if new < old:
-            pros.append({"text": f"Кэф снизился {old:.2f} → {new:.2f}: рынок сильнее верит в этот исход."})
+            pros.append({"text": f"Кэф со сборки снизился {old:.2f} → {new:.2f}: рынок сильнее верит в этот исход."})
         else:
-            cons.append({"text": f"Кэф вырос {old:.2f} → {new:.2f}: рынок верит в исход меньше, чем при сборке."})
+            cons.append({"text": f"Кэф со сборки вырос {old:.2f} → {new:.2f}: рынок верит в исход меньше."})
     elif old and new:
-        info.append(f"Кэф почти не изменился: {new:.2f}.")
+        info.append(f"Кэф со сборки почти не изменился: {new:.2f}.")
     if leg.get("status") == "confirmed":
         info.append("Официальные составы опубликованы.")
     elif sport in ("football", "hockey", "basketball"):
@@ -303,6 +377,12 @@ def prematch_review(prev: dict[str, Any], leg: dict[str, Any], news_ok: bool, sp
     sel = leg.get("selection") or {}
     names = {"home": leg.get("participantA") or "", "away": leg.get("participantB") or ""}
     pc = leg.get("precheck") or {}
+    ex = leg.get("experts") or {}
+    if against := experts_against(leg):
+        cons.insert(0, {"text": f"Эксперты: {against}."})
+    elif ex.get("stance") == "for":
+        pros.append({"text": f"Эксперты: за ставку {ex.get('support', 0)} из {ex.get('total', 0)} прогнозов."
+                     if ex.get("support") else "Вывод ИИ по мнениям экспертов — за эту ставку."})
     if pc.get("verdict") == "veto":
         cons.insert(0, {"text": "ИИ нашёл серьёзные новости против этой ставки — решите, оставлять ли событие."})
     for f in pc.get("findings") or []:
@@ -320,14 +400,15 @@ def prematch_review(prev: dict[str, Any], leg: dict[str, Any], news_ok: bool, sp
                 text = f"Контекст: {text}"
         item = {"text": text + ".", "url": f.get("url") or ""}
         (pros if f["impact"] == "for" else cons).append(item)
-    return {"checkedAt": _iso(now), "newsChecked": news_ok, "pros": pros[:6], "cons": cons[:6], "info": info}
+    return {"checkedAt": _iso(now), "newsChecked": news_ok, "pros": pros[:6], "cons": cons[:6], "info": info,
+            "doubt": leg_doubt(leg)}
 
 
 NEWS_KINDS = {"injury", "suspension", "lineup", "rotation", "coach", "conflict"}
 _NOISE = re.compile(r"протокол|опубликова\w* (?:состав|заявк)|матч-центр|https?://|\.ru\b|\.com\b", re.IGNORECASE)
 
 
-FOR_BET, AGAINST_BET, SERIOUS = "В пользу ставки: ", "Против ставки: ", "Важно: "
+FOR_BET, AGAINST_BET, SERIOUS, EXPERTS = "В пользу ставки: ", "Против ставки: ", "Важно: ", "Эксперты: "
 
 
 def news_lines(findings: list[dict[str, Any]], known: set[Any], names: dict[str, str] | None = None,
@@ -410,6 +491,7 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
         latest = report.versions[-1]
         payload = copy.deepcopy(latest.payload)
         changed_any, reasons, news = False, [], {}
+        reviewed: dict[int, tuple[bool, str | None]] = {}  # номер события → (новости искали заново, вид спорта)
         # Весь экспресс проверяется один раз — за N минут до САМОГО РАННЕГО матча (к этому времени экспресс уже
         # поставлен, проверка позднего матча после начала первого бесполезна); начавшиеся матчи не трогаются
         first = min((_start(l) for l in payload["legs"]), default=None)
@@ -444,7 +526,7 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
                     news[leg["matchId"]] = fresh
             if new_leg.get("recheckedAt"):
                 news_ok = (new_leg.get("precheck") or {}).get("checkedAt") != checked_before
-                new_leg["prematch"] = prematch_review(latest.payload["legs"][i], new_leg, news_ok, match.sport, now)
+                reviewed[i] = (news_ok, match.sport)
             payload["legs"][i] = new_leg
             for stage in payload["verificationStages"]:
                 if stage["id"] == f"st-recheck-{leg['matchId']}":
@@ -460,6 +542,15 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
             continue
         book_notes = rebalance_bookmaker(payload["legs"], settings, now)
         reasons += book_notes
+        # анализ — после выбора конторы (кэф мог смениться) и со свежими мнениями; сравнение — с кэфами сборки
+        base = build_base(report.versions)
+        base_legs = {leg["matchId"]: leg for leg in base["legs"]}
+        refresh_experts(db, settings, payload["legs"])
+        for i, (news_ok, sport) in reviewed.items():
+            leg = payload["legs"][i]
+            leg["prematch"] = prematch_review(base_legs[leg["matchId"]], leg, news_ok, sport, now)
+            if against := experts_against(leg):
+                news.setdefault(leg["matchId"], []).append(f"{EXPERTS}{against}.")
         from app.services import rationale
 
         rationale.attach(db, payload["legs"])  # обоснование по свежим данным (кэфы, составы, форма)
@@ -477,16 +568,50 @@ def _run_rechecks(db: Session, clients: dict[str, ApiSportsClient], settings: Se
         for key in CARRY_KEYS:
             if key in payload and key not in new_payload:
                 new_payload[key] = payload[key]
-        save_version(db, report, new_payload, now, " ".join(reasons))
-        _notify(db, settings, f"recheck:{report.id}:v{latest.version + 1}", "recheckReady",
-                messages.rechecked(report, latest.payload, new_payload, settings.timezone_default, news,
-                                   book_notes + _total_odds_warning(payload["legs"], settings, payload)))
+        version = save_version(db, report, new_payload, now, " ".join(reasons))
+        db.commit()
+        doubts = [leg for i, leg in enumerate(payload["legs"]) if i in reviewed and leg_doubt(leg)]
+        options = _replacement_options(db, settings, report.id, doubts[0]["matchId"], now) if doubts else None
+        alive = [leg for leg in payload["legs"] if leg.get("status") != "cancelled"]
+        if (not report.id.startswith("my-") and "prematchShadow" not in new_payload and len(alive) == len(payload["legs"])
+                and all(leg.get("recheckedAt") for leg in alive)):
+            new_payload = {**new_payload, "prematchShadow": prematch_shadow(alive, options)}
+            version.payload = new_payload  # версия только что создана в этом же проходе
+        has_options = bool((options or {}).get("options"))
+        _notify(db, settings, f"recheck:{report.id}:v{version.version}", "recheckReady",
+                messages.rechecked(report, base, new_payload, settings.timezone_default, news,
+                                   book_notes + _total_odds_warning(payload["legs"], settings, payload),
+                                   replace=(doubts[0], has_options) if options is not None else None),
+                link=replace_link(settings.webapp_url, report.id, doubts[0]["matchId"]) if has_options else None)
     db.commit()
     return done
 
 
 # Поля отчёта, которых нет в express_payload и которые переходят в новую версию
-CARRY_KEYS = ("rejectedCandidates", "custom", "aiExplanation", "buildMinTotal", "shadow", "replacedMatchIds")
+CARRY_KEYS = ("rejectedCandidates", "custom", "aiExplanation", "buildMinTotal", "shadow", "replacedMatchIds",
+              "prematchShadow")
+
+
+def _replacement_options(db: Session, settings: Settings, report_id: str, match_id: str, now: datetime) -> dict[str, Any] | None:
+    """Варианты замены сомнительного события; None — заменить уже нельзя (матч начался) или подбор не удался."""
+    from app.services.replace_leg import ReplaceError, alternatives
+
+    try:
+        return alternatives(db, settings, report_id, match_id, now)
+    except ReplaceError:
+        return None
+    except Exception:  # noqa: BLE001 — без вариантов сообщение уходит как раньше
+        logger.exception("Варианты замены для %s не подобраны", report_id)
+        return None
+
+
+def replace_link(webapp_url: str, report_id: str, match_id: str) -> str:
+    """Адрес приложения, который сразу открывает варианты замены события."""
+    from urllib.parse import urlencode, urlsplit, urlunsplit
+
+    parts = urlsplit(webapp_url)
+    query = "&".join(q for q in (parts.query, urlencode({"replace": report_id, "leg": match_id})) if q)
+    return urlunsplit(parts._replace(query=query))
 
 
 def _total_odds_warning(legs: list[dict[str, Any]], settings: Settings, payload: dict[str, Any] | None = None) -> list[str]:
@@ -535,6 +660,7 @@ def refresh_express_odds(db: Session, settings: Settings, report: ExpressReport,
     if not touched:
         return False, []
     notes = rebalance_bookmaker(legs, settings, now, cancel=False)
+    refresh_experts(db, settings, legs)
     from app.services import rationale
 
     rationale.attach(db, legs)
@@ -774,7 +900,7 @@ def settle(db: Session, settings: Settings, now: datetime | None = None) -> int:
 # --- уведомления ---------------------------------------------------------------
 
 
-def _notify(db: Session, settings: Settings, key: str, flag: str, text: str) -> None:
+def _notify(db: Session, settings: Settings, key: str, flag: str, text: str, link: str | None = None) -> None:
     from app.services.access import allowed_ids
 
     allowed = allowed_ids(db, settings)
@@ -783,7 +909,7 @@ def _notify(db: Session, settings: Settings, key: str, flag: str, text: str) -> 
             continue
         prefs = (db.get(UserSettings, user.id).data if db.get(UserSettings, user.id) else {}).get("notifications", {})
         if prefs.get(flag, True):
-            notifications.enqueue(db, key=f"{key}:{user.telegram_id}", telegram_id=user.telegram_id, text=text, deep_link=settings.webapp_url)
+            notifications.enqueue(db, key=f"{key}:{user.telegram_id}", telegram_id=user.telegram_id, text=text, deep_link=link or settings.webapp_url)
 
 
 LINEUP_NOTIFY_WINDOW = timedelta(hours=3)

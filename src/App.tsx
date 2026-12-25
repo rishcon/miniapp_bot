@@ -86,6 +86,21 @@ const ENFORCED_MODE = import.meta.env.DEV
   ? undefined
   : { dataMode: BUILD_DATA_MODE, apiBaseUrl: DEFAULT_USER_SETTINGS.apiBaseUrl };
 
+/** Кнопка «Заменить событие» в сообщении бота: ?replace=<экспресс>&leg=<матч>. Адрес сразу очищается,
+ *  чтобы перезагрузка страницы не открывала замену повторно (данные входа Telegram — после #, не трогаются). */
+const REPLACE_LINK = (() => {
+  if (typeof window === 'undefined') return null;
+  const url = new URL(window.location.href);
+  const expressId = url.searchParams.get('replace');
+  const matchId = url.searchParams.get('leg');
+  const date = expressId?.match(/^(?:exp|my)-(\d{4}-\d{2}-\d{2})-\d+$/)?.[1];
+  if (!expressId || !matchId || !date) return null;
+  url.searchParams.delete('replace');
+  url.searchParams.delete('leg');
+  window.history.replaceState(window.history.state, '', url);
+  return { expressId, matchId, date };
+})();
+
 function loadSavedSettings(): UserSettings {
   return loadStoredSettings(DEFAULT_SETTINGS, DEMO_COMPETITIONS, ENFORCED_MODE);
 }
@@ -108,9 +123,10 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<AppTab>('today');
   const [selectedDate, setSelectedDate] = useState<string>(() =>
-    getCurrentGameDay(loadSavedSettings().timezone),
+    REPLACE_LINK?.date ?? getCurrentGameDay(loadSavedSettings().timezone),
   );
-  const [selectedExpressId, setSelectedExpressId] = useState<string | null>(null);
+  const [selectedExpressId, setSelectedExpressId] = useState<string | null>(REPLACE_LINK?.expressId ?? null);
+  const [replaceMatchId, setReplaceMatchId] = useState<string | null>(REPLACE_LINK?.matchId ?? null);
   const matchCloseRef = useRef<(() => void) | null>(null);
   const expressCloseRef = useRef<(() => void) | null>(null);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
@@ -617,6 +633,8 @@ export default function App() {
               onBack={close}
               onSelectMatch={handleSelectMatch}
               onReplaceLeg={settings.dataMode === 'demo' ? undefined : handleReplaceLeg}
+              replaceMatchId={replaceMatchId}
+              onReplaceOpened={() => setReplaceMatchId(null)}
             />
           )}
         </PushPage>

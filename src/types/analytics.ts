@@ -789,7 +789,7 @@ export interface TrackPeriod {
     }>;
   };
   /** Только администраторам, остальным — null. */
-  variants: Array<{ id: string; label: string; different: number; variant: TrackSummary; bot: TrackSummary }> | null;
+  variants: Array<{ id: string; label: string; different: number; skipped: number; variant: TrackSummary; bot: TrackSummary }> | null;
 }
 
 export interface TrackRecordData {
@@ -948,6 +948,8 @@ export interface PrematchReview {
   pros: PrematchItem[];
   cons: PrematchItem[];
   info: string[];
+  /** Серьёзные сомнения (новости или эксперты против) — предлагаем замену. */
+  doubt?: boolean;
 }
 
 /** Вариант замены события экспресса («⋯» → список). */

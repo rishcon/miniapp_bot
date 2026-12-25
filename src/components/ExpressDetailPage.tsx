@@ -49,6 +49,9 @@ interface ExpressDetailPageProps {
   onBack: () => void;
   onSelectMatch: (matchId: string) => void;
   onReplaceLeg?: (expressId: string, matchId: string, option?: string) => Promise<void>;
+  /** Матч, для которого сразу открыть варианты замены (кнопка «Заменить событие» в сообщении бота). */
+  replaceMatchId?: string | null;
+  onReplaceOpened?: () => void;
 }
 
 /** «Сегодня» / «Вчера» / «Завтра» или дата экспресса — куда ведёт «Назад» (экран дня этого экспресса). */
@@ -116,7 +119,10 @@ export function ExpressDetailPage({
   onBack,
   onSelectMatch,
   onReplaceLeg,
+  replaceMatchId,
+  onReplaceOpened,
 }: ExpressDetailPageProps) {
+  const [replaceTarget, setReplaceTarget] = useState<string | null>(replaceMatchId ?? null);
   const [shareOpen, setShareOpen] = useState(false);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     conclusion: true,
@@ -210,6 +216,11 @@ export function ExpressDetailPage({
                 detailed
                 onReplace={onReplaceLeg && !expressStarted(express, new Date()) ? (option) => onReplaceLeg(express.id, leg.matchId, option) : undefined}
                 loadAlternatives={() => sportiqApi.fetchLegAlternatives(express.id, leg.matchId)}
+                openReplace={replaceTarget === leg.matchId}
+                onReplaceOpened={() => {
+                  setReplaceTarget(null);
+                  onReplaceOpened?.();
+                }}
               />
             ))}
           </div>
@@ -271,6 +282,7 @@ export function ExpressDetailPage({
             settings.timezone,
           )}
           started={expressStarted(express, new Date())}
+          onReplace={onReplaceLeg && !expressStarted(express, new Date()) ? setReplaceTarget : undefined}
         />
 
         {/* Ключевые данные */}

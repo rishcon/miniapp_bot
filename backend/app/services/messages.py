@@ -110,12 +110,13 @@ def _nums(ns: list[int]) -> str:
 
 
 def rechecked(report: Any, old: dict[str, Any], new: dict[str, Any], tz: str, news: dict[str, list[str]],
-              extra: list[str]) -> str:
+              extra: list[str], replace: tuple[dict[str, Any], bool] | None = None) -> str:
     """Итог проверки перед матчами. Сначала одной строкой — что изменилось (или «ничего»), затем по каждому
-    событию: ставка, кэф «было → стало», что нового; у события без перемен — «Без изменений»."""
+    событию: ставка, кэф «было → стало», что нового; у события без перемен — «Без изменений». old — отчёт
+    на момент сборки. replace — (сомнительное событие, есть ли варианты замены): подсказка о кнопке «Заменить»."""
     old_legs = {l["matchId"]: l for l in old.get("legs") or []}
     blocks: list[list[str]] = []
-    cancelled, moved, against, pro, serious = [], [], [], [], []
+    cancelled, moved, against, pro, serious, experts = [], [], [], [], [], []
     for n, leg in enumerate(new.get("legs") or [], start=1):
         was = old_legs.get(leg["matchId"]) or {}
         block = leg_block(n, leg, tz, was.get("odds"))
@@ -135,6 +136,9 @@ def rechecked(report: Any, old: dict[str, Any], new: dict[str, Any], tz: str, ne
             if item.startswith("Важно:"):
                 serious.append(n)
                 notes.append(f"❗ {e(item)}")
+            elif item.startswith("Эксперты:"):
+                experts.append(n)
+                notes.append(f"❗ {e(item)}")
             elif item.startswith("В пользу ставки:"):
                 pro.append(n)
                 notes.append(f"➕ {e(item)}")
@@ -149,11 +153,13 @@ def rechecked(report: Any, old: dict[str, Any], new: dict[str, Any], tz: str, ne
     if cancelled:
         parts.append("снято " + _nums(cancelled))
     if moved:
-        parts.append("изменился кэф — " + _nums(moved))
+        parts.append("изменился кэф со сборки — " + _nums(moved))
     if against:
         parts.append("новости против ставки — " + _nums(sorted(set(against))))
     if pro:
         parts.append("новости в пользу ставки — " + _nums(sorted(set(pro))))
+    if experts:
+        parts.append("эксперты против — " + _nums(experts))
     if new.get("status") == "cancelled":
         summary = "⛔ Экспресс отменён."
     elif not parts:
@@ -163,6 +169,11 @@ def rechecked(report: Any, old: dict[str, Any], new: dict[str, Any], tz: str, ne
     lines = [f"🔄 <b>{e(report.title)} — проверка перед матчами</b>", e(summary)]
     if serious:
         lines.append(f"❗ <b>Серьёзные новости против ставки — {_nums(sorted(set(serious)))}.</b> Решите, оставлять ли.")
+    if replace is not None:
+        leg, has_options = replace
+        first = min(l["startTimeIso"] for l in new["legs"])
+        lines.append(f"🔁 Можно заменить «{e(teams(leg))}» до {hm(first, tz)} — кнопка ниже." if has_options
+                     else f"Подходящей замены для «{e(teams(leg))}» сейчас нет.")
     total = total_line(new, old.get("totalOdds"))
     if (d := _moved(old.get("totalOdds"), new.get("totalOdds"))):
         total += f" ({d})"

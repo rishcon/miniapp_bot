@@ -25,7 +25,13 @@ VARIANTS = {
     "supportFirst": "Сначала мнения экспертов",
     "statsWarnOnly": "Без фильтра статистики",
     "footballEqual": "Футбол наравне со всеми",
+    "allOutcomes": "Все исходы матча, а не один",
+    "vetoNews": "Убирать при серьёзных новостях (утром)",
+    "vetoPrematch": "Убирать при сомнениях (за 30 минут)",
 }
+
+
+CAN_SKIP = ("vetoNews", "vetoPrematch")  # пустой вариант — экспресса не было бы
 
 
 def _prob(leg: dict[str, Any]) -> float:
@@ -121,14 +127,24 @@ def _collect(db: Session, admin: bool) -> list[dict[str, Any]]:
                                       "removed": _short(bot["legs"], bot_st, keys),
                                       "added": _short(last["legs"], statuses, bot_keys)}
         if admin:
+            variants: dict[str, tuple] = {}  # вариант → (выбор бота, его события, вариант или None — пропуск, события)
             start = max((i for i, r in enumerate(reasons) if (r or "").startswith(REBUILT)), default=0)
             built = db.get(ExpressReportVersion, versions[start][0]).payload  # варианты посчитаны на ценах сборки
-            shadow = {k: v for k, v in (built.get("shadow") or {}).items() if k in VARIANTS and v}
+            shadow = {k: v for k, v in (built.get("shadow") or {}).items() if k in VARIANTS and (v or k in CAN_SKIP)}
+
+            def outcome(legs: list[dict[str, Any]]) -> dict[str, Any]:
+                return _entry(legs, _settle(db, [{**x, "status": "", "selection": x} for x in legs]))
+
             if shadow:
                 own = _entry(built["legs"], _settle(db, built["legs"]), built.get("totalOdds"))
-                row["shadow"] = {"own": own, "ownKeys": {_key(x) for x in built["legs"]}, "variants": {
-                    k: (_entry(v, _settle(db, [{**x, "status": "", "selection": x} for x in v])), {_key(x) for x in v})
-                    for k, v in shadow.items()}}
+                own_keys = {_key(x) for x in built["legs"]}
+                for k, v in shadow.items():
+                    variants[k] = (own, own_keys, outcome(v) if v else None, {_key(x) for x in v})
+            if pre := last.get("prematchShadow"):  # решение за 30 минут: сравнивается с составом на тот момент
+                variants["vetoPrematch"] = (outcome(pre["base"]), {_key(x) for x in pre["base"]},
+                                            outcome(pre["variant"]) if pre["variant"] else None,
+                                            {_key(x) for x in pre["variant"]})
+            row["shadow"] = variants or None
         rows.append(row)
     return rows
 
@@ -138,15 +154,16 @@ def _triple(e: dict[str, Any]) -> tuple[str, float, float]:
 
 
 def _variants(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Каждый вариант сравнивается с выбором бота только на тех же сборках, где решены оба."""
+    """Каждый вариант сравнивается с выбором бота только на тех же сборках, где решены оба.
+    Пропуск экспресса (вариант убрал бы событие, а замены нет) — итог 0, в «прошло из» не входит."""
     out = []
     for key, label in VARIANTS.items():
-        pairs = [(r["shadow"]["own"], *r["shadow"]["variants"][key], r["shadow"]["ownKeys"])
-                 for r in rows if r["shadow"] and key in r["shadow"]["variants"]]
-        pairs = [p for p in pairs if p[0]["status"] in DECIDED and p[1]["status"] in DECIDED]
+        pairs = [r["shadow"][key] for r in rows if r["shadow"] and key in r["shadow"]]
+        pairs = [p for p in pairs if p[0]["status"] in DECIDED and (p[2] is None or p[2]["status"] in DECIDED)]
         if pairs:
-            out.append({"id": key, "label": label, "different": sum(p[2] != p[3] for p in pairs),
-                        "variant": _summary([_triple(p[1]) for p in pairs]),
+            out.append({"id": key, "label": label, "different": sum(p[1] != p[3] for p in pairs),
+                        "skipped": sum(p[2] is None for p in pairs),
+                        "variant": _summary([_triple(p[2]) for p in pairs if p[2] is not None]),
                         "bot": _summary([_triple(p[0]) for p in pairs])})
     return out
 

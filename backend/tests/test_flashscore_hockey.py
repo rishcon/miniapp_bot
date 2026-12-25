@@ -7,6 +7,7 @@ results/fixtures, счёт по периодам BA…BF, овертайм BG/BH
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -239,7 +240,7 @@ def test_recheck_of_api_sports_leg_uses_api_sports(monkeypatch) -> None:  # noqa
     monkeypatch.setattr(lifecycle, "ApiSportsClient", FakeClient)
     monkeypatch.setattr(lifecycle, "_recheck_leg", fake_api)
     monkeypatch.setattr(lifecycle, "_recheck_leg_flashscore", fake_fs)
-    monkeypatch.setattr(lifecycle, "save_version", lambda *a, **kw: None)
+    monkeypatch.setattr(lifecycle, "save_version", lambda *a, **kw: SimpleNamespace(version=2, payload={}))
     monkeypatch.setattr(lifecycle, "update_match_prediction", lambda *a, **kw: None)
     monkeypatch.setattr(lifecycle, "_notify", lambda *a, **kw: None)
     monkeypatch.setattr(lifecycle, "express_payload", lambda *a, **kw: {})

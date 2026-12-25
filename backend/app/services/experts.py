@@ -379,7 +379,7 @@ def summary(db: Session, match: Match) -> dict[str, Any] | None:
     out = [{"author": t.author or "Автор", "role": t.author_role, "stats": author_line(t),
             "pick": pick_text(t.selection, t.pick_raw, home, away, match.sport),
             "odds": float(t.odds) if t.odds is not None else None, "direction": direction(t.selection),
-            "text": snippet(t.text, 600), "url": t.url, "result": t.result,
+            "selection": t.selection, "text": snippet(t.text, 600), "url": t.url, "result": t.result,
             "publishedAt": _utc(t.published_at).isoformat() if t.published_at else None} for t in ordered[:CARD_TIPS]]
     block: dict[str, Any] = {"count": len(tips), "sites": len({t.site for t in tips}), "groups": groups, "tips": out,
                              "updatedAt": utcnow().isoformat()}
@@ -541,7 +541,14 @@ def leg_points(card: dict[str, Any], leg: dict[str, Any]) -> list[dict[str, str]
     support = counts.get(mine, 0)
     total = sum(counts.get(k, 0) for k in family)
     points: list[dict[str, str]] = []
-    if total >= 2:
+    aware = leg.get("experts") or {}  # подсчёт с учётом линии (stances_for): «больше 4.5» и «меньше 5.5» совместимы
+    if aware.get("total", 0) >= 2:
+        yes, no, n = aware.get("support", 0), aware.get("against", 0), aware["total"]
+        points.append({"kind": "experts", "stance": "for" if yes * 2 > n else ("against" if no > yes else "neutral"),
+                       "text": f"Эксперты: за ставку {yes}, против {no} из {n} прогнозов "
+                               f"{'на тотал' if mine in ('over', 'under') else 'на исход матча'}"
+                               + (" (остальные с ней совместимы)." if yes + no < n else ".")})
+    elif total >= 2:
         fallback = {"home": f"за {card.get('participantA') or 'хозяев'}", "away": f"за {card.get('participantB') or 'гостей'}",
                     "draw": "ничья", "over": "тотал больше", "under": "тотал меньше"}[mine]
         label = next((g["label"] for g in block["groups"] if g["key"] == mine), "") or fallback
@@ -556,7 +563,10 @@ def leg_points(card: dict[str, Any], leg: dict[str, Any]) -> list[dict[str, str]
         points.append({"kind": "experts_ai", "stance": stance,
                        "text": f"Вывод ИИ по мнениям экспертов: {ai['pick']}. {snippet(ai.get('summary') or '', 260)}".strip()})
     for want, stance in ((lambda d: d == mine, "for"), (lambda d: d in family and d != mine, "against")):
+        # «против» — только прогноз, который не может пройти вместе с нашей ставкой (линии учитываются)
         tip = next((t for t in block.get("tips") or [] if t.get("direction") and want(t["direction"])
+                    and (stance == "for" or not t.get("selection")
+                         or relation(t["selection"], leg.get("selection")) == "against")
                     and len(t.get("text") or "") >= 80), None)
         if tip:
             points.append({"kind": "expert", "stance": stance, "url": tip.get("url") or "",

@@ -100,6 +100,18 @@ def open_app_keyboard(url: str) -> InlineKeyboardMarkup:
     )
 
 
+def notification_keyboard(link: str) -> InlineKeyboardMarkup:
+    """Кнопка уведомления; ссылка на замену события (?replace=…) — «Заменить событие» и обычный вход."""
+    parts = urlsplit(link)
+    if "replace=" not in parts.query:
+        return open_app_keyboard(link)
+    plain_url = urlunsplit(parts._replace(query="&".join(
+        q for q in parts.query.split("&") if not q.startswith(("replace=", "leg=")))))
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Заменить событие", web_app=WebAppInfo(url=link))],
+        [InlineKeyboardButton(text="Открыть приложение", web_app=WebAppInfo(url=plain_url))]])
+
+
 def build_dispatcher(settings: Settings) -> Dispatcher:
     dp = Dispatcher()
 
@@ -213,7 +225,7 @@ async def deliver_notifications(bot: Bot, settings: Settings) -> None:
         try:
             batch = await asyncio.to_thread(_load_pending)
             for item_id, chat_id, text, link in batch:
-                markup = open_app_keyboard(link) if link else None
+                markup = notification_keyboard(link) if link else None
                 try:
                     await send_formatted(bot, chat_id, text, markup)
                     await asyncio.to_thread(_mark, item_id, None)

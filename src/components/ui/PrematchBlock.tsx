@@ -2,7 +2,13 @@ import { ExpressPrediction } from '../../types/analytics';
 import { CARD, CARD_DIVIDE } from './ExpressCard';
 
 /** «Предматчевый анализ»: проверка за 30 минут до первого матча — плюсы и минусы каждой ставки текстом. */
-export function PrematchSection({ express, timeLabel, started }: { express: ExpressPrediction; timeLabel: string; started: boolean }) {
+export function PrematchSection({ express, timeLabel, started, onReplace }: {
+  express: ExpressPrediction;
+  timeLabel: string;
+  started: boolean;
+  /** Открыть варианты замены события; нет — заменить уже нельзя. */
+  onReplace?: (matchId: string) => void;
+}) {
   const reviewed = express.legs.filter((l) => l.prematch);
   if (!reviewed.length && started) return null;
   return (
@@ -33,6 +39,15 @@ export function PrematchSection({ express, timeLabel, started }: { express: Expr
                   <p className="text-[13px] leading-snug text-[#8E8E93]">
                     {[...r.info, ...(r.newsChecked ? [] : ['Свежий поиск новостей не удался — показаны новости утренней проверки.'])].join(' ')}
                   </p>
+                )}
+                {r.doubt && onReplace && leg.status !== 'cancelled' && (
+                  <button
+                    type="button"
+                    onClick={() => onReplace(leg.matchId)}
+                    className="min-h-[44px] text-[16px] font-semibold text-[#007AFF] dark:text-[#0A84FF] pressable"
+                  >
+                    Заменить событие
+                  </button>
                 )}
               </div>
             );

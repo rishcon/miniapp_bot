@@ -138,6 +138,7 @@ function Period({ p }: { p: TrackPeriod }) {
                 </div>
                 <div className={`text-[14px] ${MUTED}`}>
                   {v.different === 0 ? 'Выбор ни разу не отличался' : `Выбор отличался: ${v.different}`}
+                  {v.skipped > 0 && ` · из них без экспресса: ${v.skipped}`}
                 </div>
               </div>
             ))}

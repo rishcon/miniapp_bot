@@ -277,4 +277,7 @@ def test_recheck_runs_fresh_news_and_warns_without_cancelling(monkeypatch) -> No
         assert cons[0].startswith("ИИ нашёл серьёзные новости против")
         assert "Хозяева FSODD9 (команда ставки): Иванов (основной вратарь) — не сыграет (травма)." in cons
         assert pm["cons"][1]["url"] == "https://x/1"
+        # серьёзные сомнения: предложена замена, а «убрать событие» записано только в теневой учёт
+        assert pm["doubt"] is True and v.payload["prematchShadow"]["base"][0]["matchId"] == leg["matchId"]
+        assert all(x["matchId"] != leg["matchId"] for x in v.payload["prematchShadow"]["variant"])
         db.rollback()

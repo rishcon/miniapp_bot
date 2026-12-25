@@ -190,15 +190,15 @@ def with_sharp(cand: Candidate, settings: Settings) -> Candidate | None:
     return cand if float(cand.odds) * cand.view.median >= 0.95 else None
 
 
-def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Candidate | None:
-    """Лучший допустимый исход матча. Вероятность — медиана всех контор без маржи; коэффициент — самый высокий
+def match_candidates(match: Match, quotes: list[Quote], settings: Settings) -> list[Candidate]:
+    """Все допустимые исходы матча. Вероятность — медиана всех контор без маржи; коэффициент — самый высокий
     среди предпочтительных контор (1xBet, Winline): по нему проверяются диапазон и выгодность."""
     views = consensus(quotes)
     offers: dict[tuple, list[Quote]] = {}
     for q in quotes:
         if is_preferred(q.bookmaker, settings.odds_bookmakers) and q.selectable:
             offers.setdefault((q.market, q.period, q.side, q.line), []).append(q)
-    best: Candidate | None = None
+    found: list[Candidate] = []
     for key, qs in offers.items():
         qs = sorted(qs, key=lambda x: x.value, reverse=True)
         fitting = [x for x in qs if _in_range(x, settings)]
@@ -214,9 +214,13 @@ def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Can
         cand = with_sharp(Candidate(match, q, view, tuple(qs)), settings)
         if cand is None:  # коэффициент заметно хуже честной цены (Pinnacle) или рынка
             continue
-        if best is None or (cand.probability, cand.expected_value) > (best.probability, best.expected_value):
-            best = cand
-    return best
+        found.append(cand)
+    return found
+
+
+def best_candidate(match: Match, quotes: list[Quote], settings: Settings) -> Candidate | None:
+    """Лучший допустимый исход матча — самый вероятный (при равенстве — с большим ожиданием)."""
+    return max(match_candidates(match, quotes, settings), key=lambda c: (c.probability, c.expected_value), default=None)
 
 
 class _AtMostBooks:
@@ -448,6 +452,53 @@ def slot_levels(settings: Settings, slot: int) -> list[float]:
     return [first] + ([fallback] if 0 < fallback < first else [])
 
 
+def _with_min_total(settings: Settings, minimum: float) -> Settings:
+    if minimum == settings.express_min_total_odds:
+        return settings
+    return (settings.model_copy(update={"express_min_total_odds": minimum}) if hasattr(settings, "model_copy")
+            else SimpleNamespace(**{**vars(settings), "express_min_total_odds": minimum}))  # type: ignore[return-value]
+
+
+def _combo_book(combo: tuple[Candidate, ...], settings: Settings, level: Settings, now: datetime | None) -> BookTotal | None:
+    """Контора, у которой комбинация проходит правила: все события, порог, честная цена каждого, не устаревшая цена."""
+    # цена конторы экспресса старше часа — пара не берётся (11.12.2026; только когда задано время сборки)
+    block_stale = now is not None and getattr(settings, "express_block_stale_quotes", False)
+    totals = [t if not t.eligible or (all(value_ok(c, q, settings) for c, q in zip(combo, t.quotes))
+                                      and not (t.stale and block_stale))
+              else replace(t, eligible=False) for t in combo_book_totals(list(combo), level, now)]
+    return best_book(totals)  # цена проверяется у той конторы, где экспресс оформляется
+
+
+WIDE_POOL_MAX = 40
+
+
+def wide_pool(candidates: list[Candidate], settings: Settings, slot: int, now: datetime | None) -> list[Candidate]:
+    """Пул для теневого варианта «все исходы матча» (25.12.2026): события лучших допустимых пар. Обычный отбор
+    берёт из матча один исход и перебирает 40 самых вероятных; здесь исходов сотни, а у самых вероятных кэф ~1.3 —
+    пара из них не набирает порог. Поэтому пары идут по убыванию шанса, пока он в пределах допуска от лучшей."""
+    minimum = slot_levels(settings, slot)[0]
+    level = _with_min_total(settings, minimum)
+    late = set(getattr(settings, "express_deprioritized_sports", None) or [])
+    tolerance = getattr(settings, "express_support_tolerance", 0.02)
+    rows = [(c, c.probability, max(float(q.value) for q in c.compare), getattr(c.match, "sport", None) in late)
+            for c in candidates]
+    for n_late in range(3):  # сначала пары без футбола
+        pairs = sorted(((a[1] * b[1], i, j) for (i, a), (j, b) in itertools.combinations(enumerate(rows), 2)
+                        if a[3] + b[3] == n_late and a[2] * b[2] >= minimum - 0.005 and a[0].match.id != b[0].match.id),
+                       reverse=True)
+        top, found = None, {}
+        for joint, i, j in pairs:
+            if top is not None and (joint < top - tolerance or len(found) >= WIDE_POOL_MAX):
+                break
+            if _combo_book((rows[i][0], rows[j][0]), settings, level, now) is None:
+                continue
+            top = joint if top is None else top
+            found[i], found[j] = rows[i][0], rows[j][0]
+        if found:
+            return list(found.values())
+    return []
+
+
 def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int = 40,
                      now: datetime | None = None, smap: dict[tuple, dict[str, Any]] | None = None,
                      slot_offset: int = 0, min_leg_prob: float = 0.0) -> list[list[Candidate]]:
@@ -462,34 +513,23 @@ def choose_expresses(candidates: list[Candidate], settings: Settings, top_k: int
     # Пороги — по номеру экспресса дня (slot_levels: №1 от 2.50, №2 от 3.00, затем 2.50).
     sizes = sorted({n for n in getattr(settings, "express_leg_counts", (2, 3)) if n >= 2}) or [2]
 
-    def at(minimum: float) -> Settings:
-        if minimum == settings.express_min_total_odds:
-            return settings
-        return (settings.model_copy(update={"express_min_total_odds": minimum}) if hasattr(settings, "model_copy")
-                else SimpleNamespace(**{**vars(settings), "express_min_total_odds": minimum}))
-
     # с учётом экспертов: сначала пары, где больше событий поддерживают эксперты, затем — по вероятности рынка
     support = {ckey(c): 1 if (smap or {}).get(ckey(c), {}).get("stance") == "for" else 0 for c in candidates}
     # исходы с поддержкой экспертов — в пуле всегда (их кэфы ~1.8–2.1, по вероятности они в конце списка)
     pool += [c for c in candidates if support[ckey(c)] and c not in pool]
     chosen: list[list[Candidate]] = []
     used: set[str] = set()
-    # цена конторы экспресса старше часа — пара не берётся (11.12.2026; только когда задано время сборки)
-    block_stale = now is not None and getattr(settings, "express_block_stale_quotes", False)
     late = set(getattr(settings, "express_deprioritized_sports", None) or [])
     for n in range(settings.express_max_per_day):
         best: tuple[tuple, list[Candidate]] | None = None
         available = [c for c in pool if c.match.id not in used]
-        for level in [at(x) for x in slot_levels(settings, slot_offset + n)]:
+        for level in [_with_min_total(settings, x) for x in slot_levels(settings, slot_offset + n)]:
             options: list[tuple] = []
             for size in sizes:
                 for combo in itertools.combinations(available, size):
                     if len({c.match.id for c in combo}) < size:  # два исхода одного матча — нельзя
                         continue
-                    totals = [t if not t.eligible or (all(value_ok(c, q, settings) for c, q in zip(combo, t.quotes))
-                                                      and not (t.stale and block_stale))
-                              else replace(t, eligible=False) for t in combo_book_totals(list(combo), level, now)]
-                    book = best_book(totals)  # цена проверяется у той конторы, где экспресс оформляется
+                    book = _combo_book(combo, settings, level, now)
                     if book is None:
                         continue
                     joint = math.prod(c.probability for c in combo)
@@ -871,10 +911,13 @@ def _shadow_leg(c: Candidate) -> dict[str, Any]:
 
 
 def shadow_variants(unfiltered: list[Candidate], candidates: list[Candidate], settings: Settings, now: datetime,
-                    smap: dict, before: int, slots: int) -> dict[str, list[list[dict[str, Any]]]]:
+                    smap: dict, before: int, slots: int, vetoed: set[str] | None = None,
+                    wide: tuple[list[Candidate], dict] | None = None) -> dict[str, list[list[dict[str, Any]]]]:
     """Теневые варианты отбора на тех же ценах (не публикуются, хранятся в отчёте как payload.shadow и в журнале
     сборки) — для честного сравнения через 2–3 недели (11.12.2026, предложение Codex): «сначала поддержка
-    экспертов» у №1, «статистика только предупреждает» (без фильтра); с 13.12 — «оба события от 55%» (both55)."""
+    экспертов» у №1, «статистика только предупреждает» (без фильтра); с 13.12 — «оба события от 55%» (both55);
+    с 25.12 — «все исходы матча» (allOutcomes: wide — исходы и мнения о них) и «снять при серьёзных новостях»
+    (vetoNews: vetoed — матчи с серьёзными доводами против; None — новости не проверялись, пустой список — пары нет)."""
     def copy(**kw: Any) -> Any:
         return (settings.model_copy(update=kw) if hasattr(settings, "model_copy") else SimpleNamespace(**{**vars(settings), **kw}))
 
@@ -889,6 +932,14 @@ def shadow_variants(unfiltered: list[Candidate], candidates: list[Candidate], se
         if getattr(settings, "express_deprioritized_sports", None):  # 21.12.2026: как было бы с футболом наравне
             out["footballEqual"] = [[_shadow_leg(c) for c in combo] for combo in choose_expresses(
                 candidates, copy(express_deprioritized_sports=[]), now=now, smap=smap, slot_offset=before)[:slots]]
+        if vetoed is not None:
+            combos = choose_expresses([c for c in candidates if c.match.id not in vetoed], settings, now=now, smap=smap,
+                                      slot_offset=before)[:slots]
+            out["vetoNews"] = [[_shadow_leg(c) for c in combo] for combo in combos] + [[]] * (slots - len(combos))
+        if wide is not None:
+            pool, wide_smap = wide
+            out["allOutcomes"] = [[_shadow_leg(c) for c in combo] for combo in choose_expresses(
+                wide_pool(pool, settings, before, now), settings, now=now, smap=wide_smap, slot_offset=before)[:slots]]
     except Exception as exc:  # noqa: BLE001 — теневой расчёт не должен мешать сборке
         log.warning("теневые варианты: %s", exc)
     return out
@@ -986,6 +1037,16 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
         sr = stats_filter(cands, settings)
         return cands, sm, er, sr, unfiltered
 
+    def collect_wide() -> tuple[list[Candidate], dict]:
+        """Все допустимые исходы каждого матча — только для теневого варианта, те же фильтры."""
+        cands = [c for m in matches for c in match_candidates(m, quotes[m.id], settings)]
+        sm = experts_map(db, cands, settings) if use_experts else {}
+        if use_experts:
+            experts_filter(cands, sm)
+        stats_filter(cands, settings)
+        return cands, sm
+
+    refreshed_ids: set[str] = set()
     candidates, smap, experts_rejected, stats_rejected, unfiltered = collect()
     if stats is not None:
         stats.update(matches=len(matches), candidates=len(candidates))
@@ -1005,6 +1066,7 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
                 refreshed = 0
             if stats is not None:
                 stats["refreshed"] = refreshed
+            refreshed_ids = set(top_ids)
             for mid in top_ids:
                 quotes[mid] = latest_quotes(db, mid)
             candidates, smap, experts_rejected, stats_rejected, unfiltered = collect()
@@ -1014,7 +1076,21 @@ def build_expresses(db: Session, settings: Settings, local_date: str, now: datet
                                           fresh=fresh, slot_offset=before)
     combos = choose_expresses(candidates, settings, now=now, smap=smap, slot_offset=before)[:slots]
     slot_of = {id(c): before + i for i, c in enumerate(combos)}  # номер экспресса дня, под который подобран порог
-    shadow = shadow_variants(unfiltered, candidates, settings, now, smap, before, slots)
+    wide = None
+    try:  # теневой вариант «все исходы матча»: опубликованная пара уже выбрана, на неё это не влияет
+        wide = collect_wide()
+        if refresh is not None:  # цены его лучшей пары — такие же свежие, как у опубликованной
+            pair = choose_expresses(wide_pool(wide[0], settings, before, None), settings, smap=wide[1], slot_offset=before)[:slots]
+            ids = {c.match.id for combo in pair for c in combo} - refreshed_ids
+            if ids:
+                refresh([m for m in matches if m.id in ids])
+                for mid in ids:
+                    quotes[mid] = latest_quotes(db, mid)
+                wide = collect_wide()
+    except Exception as exc:  # noqa: BLE001 — теневой расчёт не должен мешать сборке
+        log.warning("теневой вариант «все исходы»: %s", exc)
+    vetoed = {key[0] for key, row in checks.items() if row.verdict == "veto"} if checks else None
+    shadow = shadow_variants(unfiltered, candidates, settings, now, smap, before, slots, vetoed, wide)
     if stats is not None:  # журнал попытки — и для дней без опубликованного экспресса
         stats.update(
             candidates=len(candidates), candidatesBySport=dict(Counter(c.match.sport for c in candidates)),

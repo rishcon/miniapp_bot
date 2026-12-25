@@ -532,7 +532,7 @@ def test_two_pass_build_refreshes_top_pairs_and_keeps_shadow(day) -> None:
         legs = {leg["matchId"] for r in reports for leg in r.versions[-1].payload["legs"]}
         assert legs <= set(asked)  # опубликованы только пары, чьи цены перепроверены
         shadow = reports[0].versions[-1].payload["shadow"]
-        assert set(shadow) == {"supportFirst", "statsWarnOnly", "both55"} and shadow["supportFirst"][0]["matchId"]
+        assert set(shadow) == {"supportFirst", "statsWarnOnly", "both55", "allOutcomes", "vetoNews"} and shadow["supportFirst"][0]["matchId"]
         # журнал попытки: правила, счётчики по шагам, найденные пары и теневые варианты (13.12.2026)
         assert stats["rules"]["method"] == "market-v1" and len(stats["rules"]["hash"]) == 8
         assert stats["candidates"] >= 2 and stats["combos"] and set(stats["shadow"]) == set(shadow)

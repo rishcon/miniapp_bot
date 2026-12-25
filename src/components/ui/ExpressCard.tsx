@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { IoEllipsisHorizontal } from 'react-icons/io5';
 import { sportiqApi } from '../../services/api';
 import { triggerHaptic } from '../../services/telegram';
@@ -201,6 +201,8 @@ export function LegRow({
   detailed = false,
   onReplace,
   loadAlternatives,
+  openReplace = false,
+  onReplaceOpened,
 }: {
   leg: ExpressLeg;
   timezone: string;
@@ -210,6 +212,9 @@ export function LegRow({
   onReplace?: (option?: string) => Promise<void>;
   /** Варианты замены для списка в панели «⋯». */
   loadAlternatives?: () => Promise<LegAlternatives>;
+  /** Открыть варианты замены без нажатия «⋯» (кнопка в сообщении бота или в «Предматчевом анализе»). */
+  openReplace?: boolean;
+  onReplaceOpened?: () => void;
   /** Показывать турнир и источник коэффициента (экран экспресса). */
   detailed?: boolean;
 }) {
@@ -239,6 +244,14 @@ export function LegRow({
       setAltsLoading(false);
     }
   };
+  const canReplace = Boolean(onReplace);
+  useEffect(() => {
+    if (!openReplace || !canReplace) return;
+    void openMenu();
+    onReplaceOpened?.();
+    // открывается один раз на запрос: родитель сбрасывает openReplace
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openReplace, canReplace]);
   const doReplace = async (option?: string) => {
     if (!onReplace) return;
     setBusy(true);
