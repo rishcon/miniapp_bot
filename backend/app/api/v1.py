@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date as date_type
 from datetime import datetime, timezone
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import Select, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import Select, func, select, update
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import (
     api_error,
@@ -47,6 +49,7 @@ from app.ai.explainer import latest_ok
 from app.security import InitDataError, TelegramUser, issue_session, validate_init_data
 from app.services.history import summarize
 
+logger = logging.getLogger("sportiq.api")
 router = APIRouter(prefix="/api/v1")
 
 DbDep = Annotated[Session, Depends(get_db)]
@@ -96,7 +99,17 @@ def health(settings: SettingsDep) -> HealthResponse:
     return HealthResponse(status="ok", env=settings.env, time=utcnow())
 
 
-def _login(db: Session, settings: Settings, tg_user: TelegramUser) -> SessionResponse:
+def _touch_login(session: sessionmaker[Session], user_id: int, tg_user: TelegramUser) -> None:
+    try:
+        with session() as db:
+            db.execute(update(User).where(User.id == user_id).values(
+                first_name=tg_user.first_name, username=tg_user.username, last_login_at=utcnow()))
+            db.commit()
+    except OperationalError:
+        logger.warning("Время входа не записано: база занята")
+
+
+def _login(db: Session, settings: Settings, tg_user: TelegramUser, background: BackgroundTasks) -> SessionResponse:
     from app.services.access import has_access
 
     if not has_access(db, settings, tg_user.id) and not (
@@ -108,10 +121,10 @@ def _login(db: Session, settings: Settings, tg_user: TelegramUser) -> SessionRes
     if user is None:
         user = User(telegram_id=tg_user.id)
         db.add(user)
-    user.first_name = tg_user.first_name
-    user.username = tg_user.username
-    user.last_login_at = utcnow()
-    db.commit()
+        user.first_name, user.username, user.last_login_at = tg_user.first_name, tg_user.username, utcnow()
+        db.commit()
+    else:  # имя и время входа — после ответа: вход не должен ждать, пока база занята фоновой записью
+        background.add_task(_touch_login, sessionmaker(bind=db.get_bind()), user.id, tg_user)
 
     token, exp = issue_session(user.id, user.telegram_id, session_secret(settings), settings.session_ttl_sec)
     return SessionResponse(token=token, expires_at=datetime.fromtimestamp(exp, tz=timezone.utc))
@@ -122,29 +135,29 @@ def _login(db: Session, settings: Settings, tg_user: TelegramUser) -> SessionRes
     response_model=SessionResponse,
     dependencies=[Depends(auth_rate_limit)],
 )
-def auth_telegram(body: TelegramAuthRequest, db: DbDep, settings: SettingsDep) -> SessionResponse:
+def auth_telegram(body: TelegramAuthRequest, background: BackgroundTasks, db: DbDep, settings: SettingsDep) -> SessionResponse:
     try:
         tg_user = validate_init_data(body.init_data, settings.bot_token, settings.initdata_max_age_sec)
     except InitDataError as exc:
         raise api_error(status.HTTP_401_UNAUTHORIZED, "unauthorized", str(exc)) from exc
-    return _login(db, settings, tg_user)
+    return _login(db, settings, tg_user, background)
 
 
 @router.post("/auth/public", response_model=SessionResponse, dependencies=[Depends(auth_rate_limit)])
-def auth_public(db: DbDep, settings: SettingsDep) -> SessionResponse:
+def auth_public(background: BackgroundTasks, db: DbDep, settings: SettingsDep) -> SessionResponse:
     """Вход без Telegram, если владелец включил PUBLIC_ACCESS=true (иначе 404). Сессия — от имени владельца."""
     uid = settings.public_access_user_id
     if uid is None:
         raise api_error(status.HTTP_404_NOT_FOUND, "not_found", "Не найдено")
-    return _login(db, settings, TelegramUser(id=uid, first_name="browser"))
+    return _login(db, settings, TelegramUser(id=uid, first_name="browser"), background)
 
 
 @router.post("/auth/dev", response_model=SessionResponse, include_in_schema=False)
-def auth_dev(db: DbDep, settings: SettingsDep) -> SessionResponse:
+def auth_dev(background: BackgroundTasks, db: DbDep, settings: SettingsDep) -> SessionResponse:
     """Вход без Telegram для локальной разработки. Существует только при ENV=dev и DEV_AUTH_USER_ID."""
     if not settings.dev_auth_enabled:
         raise api_error(status.HTTP_404_NOT_FOUND, "not_found", "Не найдено")
-    return _login(db, settings, TelegramUser(id=settings.dev_auth_user_id or 0, first_name="dev"))
+    return _login(db, settings, TelegramUser(id=settings.dev_auth_user_id or 0, first_name="dev"), background)
 
 
 # --- settings -------------------------------------------------------------

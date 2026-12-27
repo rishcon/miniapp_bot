@@ -70,3 +70,31 @@ def test_bot_request_flow() -> None:
         assert access.has_access(db, settings, GUEST) and GUEST in access.allowed_ids(db, settings)
         assert access.request(db, settings, GUEST, None, None) is False
     _clean()
+
+
+def test_login_works_while_database_is_locked(client: TestClient) -> None:
+    """Фоновая запись держит базу — вход всё равно проходит и не ждёт её освобождения."""
+    import time
+
+    from app.db import engine
+
+    admin = get_settings().allowed_telegram_ids[0]
+    assert isinstance(_login(client, admin), dict)  # пользователь уже есть
+    # ожидание блокировки — в фоне после ответа; здесь оно сокращено, чтобы тест не длился 30 с
+    from sqlalchemy import event
+
+    def fast(conn, *_):  # noqa: ANN001, ANN202
+        conn.execute("PRAGMA busy_timeout=200")
+
+    event.listen(engine, "checkout", fast)
+    lock = engine.raw_connection()
+    try:
+        lock.driver_connection.execute("BEGIN IMMEDIATE")
+        started = time.monotonic()
+        assert isinstance(_login(client, admin), dict)
+        assert time.monotonic() - started < 5
+    finally:
+        lock.driver_connection.rollback()
+        lock.close()
+        event.remove(engine, "checkout", fast)
+        engine.dispose()

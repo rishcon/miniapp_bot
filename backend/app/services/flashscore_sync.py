@@ -1356,25 +1356,39 @@ def lineup_block(db: Session, match: Match, fm: FootballMatch, lineups: dict[str
             "squad": {s: q for s in ("home", "away") if (q := squad(s))}}
 
 
+REFRESH_BATCH = 50
+
+
 def refresh_cards(db: Session, sports: tuple[str, ...] = ("football",)) -> int:
+    """Блоки всех карточек. Фиксируется порциями, карточка перечитывается перед изменением: проход идёт минуты,
+    за это время другие шаги пишут в базу и меняют те же карточки."""
     from app.services.match_context import completeness
 
+    db.commit()
     n = 0
-    for fm in db.scalars(select(FootballMatch).where(FootballMatch.source == PROVIDER, FootballMatch.match_id.is_not(None))):
-        m = db.get(Match, fm.match_id)
-        if m is None:
-            continue
+
+    def apply(m: Match) -> None:
+        nonlocal n
         payload = apply_card_blocks(db, m, dict(m.payload))
         m.payload = {**payload, "limitations": completeness(_PayloadView(m, payload))}
         n += 1
+        if n % REFRESH_BATCH == 0:
+            db.commit()
+
+    for match_id in db.scalars(select(FootballMatch.match_id).where(FootballMatch.source == PROVIDER,
+                                                                   FootballMatch.match_id.is_not(None))).all():
+        m = db.get(Match, match_id, populate_existing=True)
+        if m is not None:
+            apply(m)
+    db.commit()
     # будущие матчи тех же команд (форма/H2H из архива), даже без связанного матча Flashscore
-    for m in db.scalars(select(Match).where(Match.sport.in_(sports), Match.is_demo.is_(False), Match.status == "upcoming")):
-        home, away = match_teams(db, m)
-        if home is None and away is None:
+    for match_id in db.scalars(select(Match.id).where(Match.sport.in_(sports), Match.is_demo.is_(False),
+                                                      Match.status == "upcoming")).all():
+        m = db.get(Match, match_id, populate_existing=True)
+        if m is None or match_teams(db, m) == (None, None):
             continue
-        payload = apply_card_blocks(db, m, dict(m.payload))
-        m.payload = {**payload, "limitations": completeness(_PayloadView(m, payload))}
-        n += 1
+        apply(m)
+    db.commit()
     return n
 
 

@@ -192,9 +192,13 @@ def current_quotes(db: Session, fm: FootballMatch) -> tuple[list[NormalizedOdd],
     return out, _utc(fetched)
 
 
-def mirror_to_snapshots(db: Session, fm: FootballMatch) -> int:
+_UNKNOWN = object()
+
+
+def mirror_to_snapshots(db: Session, fm: FootballMatch, prev_stamp: Any = _UNKNOWN) -> int:
     """Переносит текущие котировки матча Flashscore в odds_snapshots карточки SPORTIQ.
-    Повторный вызов без нового ответа источника ничего не меняет (идемпотентно)."""
+    Повторный вызов без нового ответа источника ничего не меняет (идемпотентно).
+    prev_stamp — время прошлого переноса, если оно уже известно (mirror_all читает журнал один раз)."""
     from app.services.odds import record_presence, store_odds
 
     if not fm.match_id or db.get(Match, fm.match_id) is None:
@@ -203,10 +207,12 @@ def mirror_to_snapshots(db: Session, fm: FootballMatch) -> int:
     if not odds or fetched is None:
         return 0
     stamp = fetched.isoformat()
-    prev = db.scalar(select(SyncRun).where(SyncRun.provider == PROVIDER, SyncRun.kind == "odds",
-                                           SyncRun.params["matchId"].as_string() == fm.match_id)
-                     .order_by(SyncRun.id.desc()).limit(1))
-    if prev is not None and (prev.details or {}).get("fetchedAt") == stamp:
+    if prev_stamp is _UNKNOWN:
+        prev = db.scalar(select(SyncRun).where(SyncRun.provider == PROVIDER, SyncRun.kind == "odds",
+                                               SyncRun.params["matchId"].as_string() == fm.match_id)
+                         .order_by(SyncRun.id.desc()).limit(1))
+        prev_stamp = (prev.details or {}).get("fetchedAt") if prev is not None else None
+    if prev_stamp == stamp:
         return 0
     saved = store_odds(db, fm.match_id, odds, fetched, provider=PROVIDER)
     sport = match_sport(db, fm)
@@ -220,14 +226,19 @@ def mirror_to_snapshots(db: Session, fm: FootballMatch) -> int:
 
 
 def mirror_all(db: Session) -> int:
-    """Перенос для всех связанных матчей (после создания новых карточек и для уже накопленных данных)."""
+    """Перенос для всех связанных матчей (после создания новых карточек и для уже накопленных данных).
+    Журнал читается одним запросом, запись фиксируется после каждого матча: проход идёт по всему архиву, и одна
+    транзакция на весь проход минутами не давала писать в базу остальным (27.12.2026 — не открывалось приложение)."""
     n = 0
+    stamps = {mid: stamp for mid, stamp in db.execute(
+        select(SyncRun.params["matchId"].as_string(), SyncRun.details["fetchedAt"].as_string())
+        .where(SyncRun.provider == PROVIDER, SyncRun.kind == "odds").order_by(SyncRun.id))}
     ids = db.scalars(select(OddsOpenLatest.football_match_id).distinct())
     for fm_id in list(ids):
         fm = db.get(FootballMatch, fm_id)
         if fm is not None and fm.source == PROVIDER and fm.match_id:
-            n += mirror_to_snapshots(db, fm)
-    db.commit()
+            n += mirror_to_snapshots(db, fm, stamps.get(fm.match_id))
+            db.commit()
     return n
 
 

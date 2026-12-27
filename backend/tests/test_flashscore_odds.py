@@ -281,3 +281,35 @@ def test_recheck_runs_fresh_news_and_warns_without_cancelling(monkeypatch) -> No
         assert pm["doubt"] is True and v.payload["prematchShadow"]["base"][0]["matchId"] == leg["matchId"]
         assert all(x["matchId"] != leg["matchId"] for x in v.payload["prematchShadow"]["variant"])
         db.rollback()
+
+
+def test_mirror_all_commits_after_each_match(monkeypatch) -> None:
+    """Проход по архиву не держит базу: перед следующим матчем прошлая запись уже зафиксирована."""
+    from app.db import engine
+    from app.services import flashscore_odds as fo
+
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        _cleanup(db)
+        for ext in ("FSODDA", "FSODDB"):
+            add_quotes(db, make_match(db, ext, now + timedelta(hours=12)), now, MARKET)
+        db.commit()
+        real, free = fo.current_quotes, []
+
+        def spy(session, fm):  # noqa: ANN001, ANN202
+            other = engine.raw_connection()
+            try:
+                other.driver_connection.execute("PRAGMA busy_timeout=100")
+                other.driver_connection.execute("BEGIN IMMEDIATE")  # «database is locked», если запись не зафиксирована
+                other.driver_connection.rollback()
+                free.append(fm.external_id)
+            finally:
+                other.driver_connection.execute("PRAGMA busy_timeout=30000")
+                other.close()
+            return real(session, fm)
+
+        monkeypatch.setattr(fo, "current_quotes", spy)
+        assert fo.mirror_all(db) > 0
+        assert {"FSODDA", "FSODDB"} <= set(free)
+        assert fo.mirror_all(db) == 0  # журнал прочитан одним запросом — повторного переноса нет
+        _cleanup(db)
